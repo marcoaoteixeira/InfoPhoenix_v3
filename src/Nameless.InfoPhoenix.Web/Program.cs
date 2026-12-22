@@ -9,6 +9,8 @@ using Nameless.InfoPhoenix.Web.Components;
 using Nameless.InfoPhoenix.Web.Data;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 using Nameless.InfoPhoenix.Web.Theming;
+using Serilog;
+using Serilog.Extensions.Logging;
 
 namespace Nameless.InfoPhoenix.Web;
 
@@ -36,6 +38,19 @@ public sealed class Program {
         builder.Services.AddSingleton<AppPaths>();
         builder.Services.AddSingleton<UiPreferencesStore>();
 
+        // One more provider next to the default ones. The tray App relies on the folder and the "web-" prefix.
+        builder.Services.AddSingleton<ILoggerProvider>(sp => new SerilogLoggerProvider(
+            new LoggerConfiguration()
+                .MinimumLevel.Verbose() // Logging:LogLevel decides what is logged
+                .WriteTo.File(Path.Combine(sp.GetRequiredService<AppPaths>().LogsDirectory, "web-.log"),
+                              outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}",
+                              formatProvider: CultureInfo.InvariantCulture,
+                              rollingInterval: RollingInterval.Day,
+                              rollOnFileSizeLimit: true,
+                              fileSizeLimitBytes: 10 * 1024 * 1024,
+                              retainedFileCountLimit: 14)
+                .CreateLogger(), dispose: true));
+
         // Pooling=False releases the file as soon as a context is disposed (lets tests delete their temp folder).
         builder.Services.AddDbContextFactory<InfoPhoenixDbContext>((sp, options) =>
             options.UseSqlite(new SqliteConnectionStringBuilder {
@@ -47,6 +62,9 @@ public sealed class Program {
         builder.Services.AddSingleton<CollectionService>();
 
         var app = builder.Build();
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            app.Logger.LogCritical(e.ExceptionObject as Exception, "The Web crashed.");
 
         // SQLite creates the file, not the folder. A migration failure crashes startup on purpose.
         Directory.CreateDirectory(app.Services.GetRequiredService<AppPaths>().DataDirectory);
