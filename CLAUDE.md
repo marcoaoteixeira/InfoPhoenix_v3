@@ -83,7 +83,8 @@ dotnet build InfoPhoenix_v3.slnx
 dotnet test --solution InfoPhoenix_v3.slnx
 dotnet run --project src/Nameless.InfoPhoenix.Web   # use the launch profile (Development): package static assets
                                                     # (MudBlazor, blazor.web.js) are only served in Development or after publish
-dotnet run --project src/Nameless.InfoPhoenix.App
+dotnet run --project src/Nameless.InfoPhoenix.App   # build the solution first: the App does not reference the Web.
+                                                    # INFOPHOENIX_WEB_PATH overrides the Web exe path (set by the launch profile)
 ```
 
 ## POC lessons (`poc/README.md`)

@@ -62,6 +62,9 @@ public sealed class Program {
         app.MapRazorComponents<App>()
            .AddInteractiveServerRenderMode();
 
+        // Contract with the tray App, which reads this line from stdout.
+        app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"INFOPHOENIX_URL={app.Urls.FirstOrDefault()}"));
+
         await app.RunAsync();
     }
 }
