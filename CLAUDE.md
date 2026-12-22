@@ -24,7 +24,7 @@ Each project has a mirrored test project: `src/<Project>` → `tests/<Project>.T
 ### App – tray context menu
 
 Open InfoPhoenix · ─ · View application logs · Check for updates · ─ · Back up database ·
-Restore database · ─ · Exit
+Restore database · ─ · Fechar
 
 Backup/restore: stop Web → copy/restore SQLite (and the index, if applicable) → start Web.
 Logs: both App and Web.
@@ -108,9 +108,9 @@ projects, but the lessons still apply:
 - **Web is `OutputType=Exe`**, started by the App with `CreateNoWindow=true` / `UseShellExecute=false`
   (avoids the `blazor.web.js`-in-`WinExe` issue seen in the POC). The App owns the process lifecycle.
 - **Control API protection – per-run shared key**: on each Web start the App generates a random key
-  (32 bytes) and passes it to the Web via an environment variable of the child process only. Control calls
+  (32 bytes) and passes it to the Web via `INFOPHOENIX_CONTROL_KEY`, an environment variable of the child process only. Control calls
   send `Authorization: Bearer <key>`; Web compares in constant time. No `/connect/token` endpoint, no JWT.
-  Applies to the control API only; the Blazor UI is not covered.
+  Applies to the control API only (`POST /api/control/shutdown`); the Blazor UI is not covered.
 - **Updates**: the App queries the GitHub API for the repository's latest release. Release version
   (semver tag) greater than the installed one → update available.
 - **Applying updates – Web only**: the App downloads the Web release asset, stops the Web, replaces its
