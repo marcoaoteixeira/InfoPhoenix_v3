@@ -19,7 +19,7 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
     ///     Returns the URL of the running Web, starting it first if it is neither starting nor running.
     /// </summary>
     public Task<string> GetUrlAsync() {
-        if (_url is null || _url.IsFaulted || (_url.IsCompleted && _process?.HasExited != false)) {
+        if (_url is null || (_url.IsCompleted && _process?.HasExited != false)) {
             _url = StartAsync();
         }
 
