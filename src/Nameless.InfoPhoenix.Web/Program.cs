@@ -1,5 +1,6 @@
 using MudBlazor.Services;
 using Nameless.InfoPhoenix.Web.Components;
+using Nameless.InfoPhoenix.Web.Theming;
 
 namespace Nameless.InfoPhoenix.Web;
 
@@ -13,6 +14,7 @@ public sealed class Program {
                .AddInteractiveServerComponents();
 
         builder.Services.AddMudServices();
+        builder.Services.AddScoped<UserPreferences>();
 
         var app = builder.Build();
 
