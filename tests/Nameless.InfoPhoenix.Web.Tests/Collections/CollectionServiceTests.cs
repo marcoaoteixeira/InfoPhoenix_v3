@@ -227,7 +227,7 @@ public class CollectionServiceTests {
     }
 
     [Fact]
-    public async Task WhenDeletingMiddleThenAdding_ThenNewGetsMaxPlusOne() {
+    public async Task WhenDeletingMiddleThenAdding_ThenPositionsStayContiguous() {
         // arrange
         using var factory = new InfoPhoenixWebFactory();
         var service = GetService(factory);
@@ -240,8 +240,10 @@ public class CollectionServiceTests {
         var fourth = await service.CreateAsync("D", CreateFolder(factory, "d"), Ct);
 
         // assert
-        Assert.Equal(3, fourth.Collection!.Position);
-        Assert.Equal([0, 2, 3], (await service.ListAsync(Ct)).Select(item => item.Position));
+        Assert.Equal(2, fourth.Collection!.Position);
+        var list = await service.ListAsync(Ct);
+        Assert.Equal([0, 1, 2], list.Select(item => item.Position));
+        Assert.Equal(["A", "C", "D"], list.Select(item => item.Name));
     }
 
     [Fact]
@@ -339,5 +341,24 @@ public class CollectionServiceTests {
 
         // act & assert
         Assert.False(await GetService(factory).DeleteAsync(Guid.NewGuid(), Ct));
+    }
+
+    [Fact]
+    public async Task WhenReordering_ThenListFollowsNewOrderWithContiguousPositions() {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var service = GetService(factory);
+        var a = (await service.CreateAsync("A", CreateFolder(factory, "a"), Ct)).Collection!;
+        var b = (await service.CreateAsync("B", CreateFolder(factory, "b"), Ct)).Collection!;
+        var c = (await service.CreateAsync("C", CreateFolder(factory, "c"), Ct)).Collection!;
+
+        // act
+        var result = await service.ReorderAsync([c.Id, a.Id, b.Id], Ct);
+
+        // assert
+        var list = await service.ListAsync(Ct);
+        Assert.True(result);
+        Assert.Equal(["C", "A", "B"], list.Select(item => item.Name));
+        Assert.Equal([0, 1, 2], list.Select(item => item.Position));
     }
 }
