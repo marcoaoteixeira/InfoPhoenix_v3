@@ -15,7 +15,7 @@ partial class InfoPhoenixDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222123547_InitialCreate";
+    public override string LastMigrationId => "20261222210230_AddDocuments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -44,6 +44,45 @@ partial class InfoPhoenixDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Collections");
+            });
+
+        modelBuilder.Entity("Nameless.InfoPhoenix.Web.Documents.DocumentFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("CollectionId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTimeOffset>("FileModifiedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FilePath")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FilePathKey")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTimeOffset?>("LastIndexedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CollectionId", "FilePathKey")
+                    .IsUnique();
+
+                b.ToTable("Documents");
+            });
+
+        modelBuilder.Entity("Nameless.InfoPhoenix.Web.Documents.DocumentFile", b =>
+            {
+                b.HasOne("Nameless.InfoPhoenix.Web.Collections.Collection", null)
+                    .WithMany()
+                    .HasForeignKey("CollectionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

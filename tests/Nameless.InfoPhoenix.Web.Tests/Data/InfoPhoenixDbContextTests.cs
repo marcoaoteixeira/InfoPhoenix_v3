@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Nameless.InfoPhoenix.Web.Collections;
+using Nameless.InfoPhoenix.Web.Documents;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 
 namespace Nameless.InfoPhoenix.Web.Data;
@@ -107,6 +108,50 @@ public class InfoPhoenixDbContextTests {
 
         // Not in a finally: a stuck host keeps the database open, and the IOException would hide the TimeoutException.
         await factory.DisposeAsync();
+        Directory.Delete(dataDirectory, recursive: true);
+    }
+
+    [Fact]
+    public async Task WhenUpgradingFromInitialCreate_ThenKeepsCollectionsAndAddsAnEmptyDocumentsTable() {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dataDirectory);
+        var options = new DbContextOptionsBuilder<InfoPhoenixDbContext>()
+            .UseSqlite($"Data Source={Path.Combine(dataDirectory, "infophoenix.db")};Pooling=False")
+            .Options;
+        Collection[] collections = [
+            new() {
+                Id = Guid.NewGuid(),
+                Name = "Coleção",
+                DirectoryPath = @"C:\Docs",
+                Position = 0,
+                LastIndexedAt = new DateTimeOffset(2026, 5, 17, 10, 30, 0, TimeSpan.Zero)
+            },
+            new() { Id = Guid.NewGuid(), Name = "Relatórios", DirectoryPath = @"C:\Reports", Position = 1 }
+        ];
+
+        await using (var db = new InfoPhoenixDbContext(options)) {
+            await db.GetService<IMigrator>().MigrateAsync("InitialCreate", cancellationToken);
+            db.Collections.AddRange(collections);
+            await db.SaveChangesAsync(cancellationToken);
+            Assert.NotEmpty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+        }
+
+        // act
+        await using (var factory = new InfoPhoenixWebFactory(dataDirectory)) {
+            _ = factory.Services;
+        }
+
+        // assert
+        await using (var db = new InfoPhoenixDbContext(options)) {
+            Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+            Assert.Equal(collections.Select(c => (c.Id, c.Name, c.DirectoryPath, c.Position, c.LastIndexedAt)),
+                         (await db.Collections.OrderBy(c => c.Position).ToListAsync(cancellationToken))
+                         .Select(c => (c.Id, c.Name, c.DirectoryPath, c.Position, c.LastIndexedAt)));
+            Assert.Empty(await db.Documents.ToListAsync(cancellationToken));
+        }
+
         Directory.Delete(dataDirectory, recursive: true);
     }
 
