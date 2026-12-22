@@ -79,14 +79,13 @@ public class WebProcessTests {
 
     [Fact]
     public async Task GetUrlAsync_WhenUrlDoesNotArriveInTime_ThenKillsTheWebAndTheNextCallStartsItAgain() {
-        // arrange: the fake leaves a marker behind if it is still alive after about three seconds
-        using var fake = new FakeWeb("ping -n 4 127.0.0.1 >nul", "echo alive>\"%~dp0alive\"", FakeWeb.Wait);
+        // arrange: the fake holds a file open for as long as it is alive
+        using var fake = new FakeWeb($"{FakeWeb.Wait} 9>\"%~dp0running\"");
         using var webProcess = new WebProcess(fake.ExecutablePath, TimeSpan.FromSeconds(1));
 
         // act & assert
         await Assert.ThrowsAsync<TimeoutException>(webProcess.GetUrlAsync);
-        await Task.Delay(TimeSpan.FromSeconds(4), TestContext.Current.CancellationToken);
-        Assert.False(File.Exists(Path.Combine(fake.Folder, "alive")));
+        await AssertReleasedAsync(Path.Combine(fake.Folder, "running"));
 
         await Assert.ThrowsAsync<TimeoutException>(webProcess.GetUrlAsync);
         Assert.Equal(2, fake.Starts);
@@ -113,5 +112,23 @@ public class WebProcessTests {
 
         // assert
         Assert.True(File.Exists(done));
+    }
+
+    // Waits for the file to be closed: child processes of a killed fake may take a moment to die.
+    private static async Task AssertReleasedAsync(string path) {
+        Assert.True(File.Exists(path), "The fake never opened the file.");
+
+        var elapsed = Stopwatch.StartNew();
+
+        while (true) {
+            try {
+                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+
+                return;
+            }
+            catch (IOException) when (elapsed.Elapsed < TimeSpan.FromSeconds(10)) {
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+            }
+        }
     }
 }
