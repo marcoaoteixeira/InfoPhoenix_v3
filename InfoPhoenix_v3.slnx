@@ -1,1 +1,10 @@
-<Solution />
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Nameless.InfoPhoenix.App/Nameless.InfoPhoenix.App.csproj" />
+    <Project Path="src/Nameless.InfoPhoenix.Web/Nameless.InfoPhoenix.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nameless.InfoPhoenix.App.Tests/Nameless.InfoPhoenix.App.Tests.csproj" />
+    <Project Path="tests/Nameless.InfoPhoenix.Web.Tests/Nameless.InfoPhoenix.Web.Tests.csproj" />
+  </Folder>
+</Solution>
