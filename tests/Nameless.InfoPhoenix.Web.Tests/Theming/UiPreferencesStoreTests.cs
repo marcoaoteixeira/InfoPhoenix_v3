@@ -6,28 +6,20 @@ namespace Nameless.InfoPhoenix.Web.Theming;
 
 public sealed class UiPreferencesStoreTests : IDisposable {
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));
-    private readonly UiPreferencesStore _sut;
-
-    public UiPreferencesStoreTests() {
-        var configuration = new ConfigurationBuilder()
-                           .AddInMemoryCollection(new Dictionary<string, string?> { [AppPaths.DataDirectoryKey] = _dataDirectory })
-                           .Build();
-
-        _sut = new UiPreferencesStore(new AppPaths(configuration), NullLogger<UiPreferencesStore>.Instance);
-    }
 
     public void Dispose() {
-        _sut.Dispose();
-
         if (Directory.Exists(_dataDirectory)) {
             Directory.Delete(_dataDirectory, recursive: true);
         }
     }
 
     [Fact]
-    public async Task WhenNothingWasSaved_ThenReturnsDefaults() {
-        // arrange & act
-        var preferences = await _sut.GetAsync(TestContext.Current.CancellationToken);
+    public void WhenNothingWasSaved_ThenReturnsDefaults() {
+        // arrange
+        var sut = CreateStore();
+
+        // act
+        var preferences = sut.Get();
 
         // assert
         Assert.Equal(new UiPreferences(), preferences);
@@ -37,37 +29,72 @@ public sealed class UiPreferencesStoreTests : IDisposable {
     [InlineData("antwarp-blue", true)]
     [InlineData("burnt-sienna", false)]
     [InlineData("raw-sienna", null)]
-    public async Task WhenSaved_ThenReadsBackTheSameValues(string themeKey, bool? isDarkMode) {
+    public void WhenUpdated_ThenANewStoreReadsBackTheSameValues(string themeKey, bool? isDarkMode) {
         // arrange
         var expected = new UiPreferences(themeKey, isDarkMode);
 
         // act
-        await _sut.SaveAsync(expected, TestContext.Current.CancellationToken);
-        var actual = await _sut.GetAsync(TestContext.Current.CancellationToken);
+        CreateStore().Update(_ => expected);
+        var actual = CreateStore().Get();
 
         // assert
         Assert.Equal(expected, actual);
     }
 
     [Fact]
-    public async Task WhenFileIsCorrupt_ThenReturnsDefaults() {
+    public void WhenUpdatingOneField_ThenKeepsTheOtherField() {
         // arrange
-        Directory.CreateDirectory(_dataDirectory);
-        await File.WriteAllTextAsync(Path.Combine(_dataDirectory, UiPreferencesStore.FileName), "{ not json", TestContext.Current.CancellationToken);
+        var sut = CreateStore();
+        sut.Update(preferences => preferences with { IsDarkMode = true });
 
         // act
-        var preferences = await _sut.GetAsync(TestContext.Current.CancellationToken);
+        sut.Update(preferences => preferences with { ThemeKey = "antwarp-blue" });
+
+        // assert
+        Assert.Equal(new UiPreferences("antwarp-blue", IsDarkMode: true), CreateStore().Get());
+    }
+
+    [Fact]
+    public void WhenFileIsCorrupt_ThenReturnsDefaults() {
+        // arrange
+        Directory.CreateDirectory(_dataDirectory);
+        File.WriteAllText(Path.Combine(_dataDirectory, UiPreferencesStore.FileName), "{ not json");
+
+        // act
+        var preferences = CreateStore().Get();
 
         // assert
         Assert.Equal(new UiPreferences(), preferences);
     }
 
     [Fact]
-    public async Task WhenSaved_ThenLeavesNoTemporaryFile() {
+    public void WhenUpdated_ThenLeavesNoTemporaryFile() {
         // arrange & act
-        await _sut.SaveAsync(new UiPreferences("raw-sienna", IsDarkMode: true), TestContext.Current.CancellationToken);
+        CreateStore().Update(_ => new UiPreferences("raw-sienna", IsDarkMode: true));
 
         // assert
         Assert.Equal([UiPreferencesStore.FileName], Directory.GetFiles(_dataDirectory).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task WhenUpdatedConcurrently_ThenNoChangeIsLost() {
+        // arrange
+        var sut = CreateStore();
+
+        // act
+        await Task.WhenAll(
+            Task.Run(() => sut.Update(preferences => preferences with { ThemeKey = "burnt-sienna" }), TestContext.Current.CancellationToken),
+            Task.Run(() => sut.Update(preferences => preferences with { IsDarkMode = false }), TestContext.Current.CancellationToken));
+
+        // assert
+        Assert.Equal(new UiPreferences("burnt-sienna", IsDarkMode: false), CreateStore().Get());
+    }
+
+    private UiPreferencesStore CreateStore() {
+        var configuration = new ConfigurationBuilder()
+                           .AddInMemoryCollection(new Dictionary<string, string?> { [AppPaths.DataDirectoryKey] = _dataDirectory })
+                           .Build();
+
+        return new UiPreferencesStore(new AppPaths(configuration), NullLogger<UiPreferencesStore>.Instance);
     }
 }

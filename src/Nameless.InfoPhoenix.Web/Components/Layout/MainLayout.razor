@@ -22,7 +22,7 @@
             <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
                            Color="Color.Inherit"
                            aria-label="Toggle dark mode"
-                           OnClick="ToggleDarkModeAsync" />
+                           OnClick="ToggleDarkMode" />
         </MudTooltip>
 
         <MudMenu Icon="@Icons.Material.Filled.Palette"
@@ -31,7 +31,7 @@
                  TransformOrigin="Origin.TopRight"
                  aria-label="Choose theme">
             @foreach (var theme in ThemeCatalog.All) {
-                <MudMenuItem OnClick="() => SelectThemeAsync(theme)">
+                <MudMenuItem OnClick="() => SelectTheme(theme)">
                     <div class="d-flex align-center gap-3">
                         <span class="theme-swatch" style="background-color: @theme.Swatch"></span>
                         <MudText Typo="Typo.body2">@theme.DisplayName</MudText>
@@ -71,8 +71,9 @@
     private bool _followSystemDarkMode;
     private bool _drawerOpen = true;
 
-    protected override async Task OnInitializedAsync() {
-        var preferences = await PreferencesStore.GetAsync();
+    protected override void OnInitialized() {
+        // Synchronous on purpose: the stored theme is applied before the first render (no flash).
+        var preferences = PreferencesStore.Get();
 
         _theme = ThemeCatalog.GetOrDefault(preferences.ThemeKey);
         _isDarkMode = preferences.IsDarkMode ?? false;
@@ -94,20 +95,17 @@
         _drawerOpen = !_drawerOpen;
     }
 
-    private Task ToggleDarkModeAsync() {
+    private void ToggleDarkMode() {
         _isDarkMode = !_isDarkMode;
         _followSystemDarkMode = false;
 
-        return SavePreferencesAsync();
+        var isDarkMode = _isDarkMode;
+        PreferencesStore.Update(preferences => preferences with { IsDarkMode = isDarkMode });
     }
 
-    private Task SelectThemeAsync(AppTheme theme) {
+    private void SelectTheme(AppTheme theme) {
         _theme = theme;
 
-        return SavePreferencesAsync();
-    }
-
-    private Task SavePreferencesAsync() {
-        return PreferencesStore.SaveAsync(new UiPreferences(_theme.Key, _followSystemDarkMode ? null : _isDarkMode));
+        PreferencesStore.Update(preferences => preferences with { ThemeKey = theme.Key });
     }
 }
