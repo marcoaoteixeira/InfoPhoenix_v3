@@ -40,7 +40,7 @@ Logs: both App and Web.
 ## Stack
 
 - .NET 11 (SDK 11.0.101 installed), C# with `Nullable` and `ImplicitUsings` enabled.
-- Web: ASP.NET Core Minimal API + Blazor (Server interactivity) + **MudBlazor**; **SQLite**; **Lucene.NET**.
+- Web: ASP.NET Core Minimal API + Blazor (Server interactivity) + **MudBlazor**; **EF Core** + **SQLite**; **Lucene.NET**.
 - App: WinForms.
 - **No `Nameless.*` packages**: everything is built from scratch inside this solution, only as needed.
   Packages come from nuget.org only (`nuget.config`, committed).

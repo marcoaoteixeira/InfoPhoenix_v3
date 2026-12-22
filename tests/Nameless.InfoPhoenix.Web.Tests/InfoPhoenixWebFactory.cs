@@ -8,7 +8,24 @@ namespace Nameless.InfoPhoenix.Web;
 ///     Hosts the Web app in-process with an isolated, temporary data directory.
 /// </summary>
 public sealed class InfoPhoenixWebFactory : WebApplicationFactory<Program> {
-    public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));
+    private readonly bool _ownsDataDirectory;
+
+    /// <summary>
+    ///     Creates a factory over a new temporary data directory, deleted on dispose.
+    /// </summary>
+    public InfoPhoenixWebFactory() {
+        _ownsDataDirectory = true;
+        DataDirectory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));
+    }
+
+    /// <summary>
+    ///     Creates a factory over an existing data directory, which is left to its owner on dispose.
+    /// </summary>
+    internal InfoPhoenixWebFactory(string dataDirectory) {
+        DataDirectory = dataDirectory;
+    }
+
+    public string DataDirectory { get; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) {
         builder.UseSetting(AppPaths.DataDirectoryKey, DataDirectory);
@@ -17,7 +34,7 @@ public sealed class InfoPhoenixWebFactory : WebApplicationFactory<Program> {
     protected override void Dispose(bool disposing) {
         base.Dispose(disposing);
 
-        if (disposing && Directory.Exists(DataDirectory)) {
+        if (disposing && _ownsDataDirectory && Directory.Exists(DataDirectory)) {
             Directory.Delete(DataDirectory, recursive: true);
         }
     }

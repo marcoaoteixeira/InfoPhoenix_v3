@@ -19,4 +19,9 @@ public sealed class AppPaths {
     ///     Directory for the database, search index and other user data.
     /// </summary>
     public string DataDirectory { get; }
+
+    /// <summary>
+    ///     SQLite database file.
+    /// </summary>
+    public string DatabasePath => Path.Combine(DataDirectory, "infophoenix.db");
 }
