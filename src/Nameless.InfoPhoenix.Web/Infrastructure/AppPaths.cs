@@ -35,6 +35,11 @@ public sealed class AppPaths {
     public string LogsDirectory { get; }
 
     /// <summary>
+    ///     Directory of the search index.
+    /// </summary>
+    public string IndexDirectory => Path.Combine(DataDirectory, "index");
+
+    /// <summary>
     ///     SQLite database file.
     /// </summary>
     public string DatabasePath => Path.Combine(DataDirectory, "infophoenix.db");
