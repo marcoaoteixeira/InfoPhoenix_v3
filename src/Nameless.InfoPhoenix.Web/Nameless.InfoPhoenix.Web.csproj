@@ -5,6 +5,7 @@
 		     The App starts this process with CreateNoWindow, so no console is shown. -->
 		<OutputType>Exe</OutputType>
 		<RootNamespace>Nameless.InfoPhoenix.Web</RootNamespace>
+		<NeutralLanguage>pt-BR</NeutralLanguage>
 		<BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<SelfContained>true</SelfContained>
@@ -13,6 +14,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="MudBlazor" />
+		<PackageReference Include="MudBlazor.Translations" />
 	</ItemGroup>
 
 	<ItemGroup>

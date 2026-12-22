@@ -1,4 +1,7 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Localization;
 using MudBlazor.Services;
+using MudBlazor.Translations;
 using Nameless.InfoPhoenix.Web.Components;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 using Nameless.InfoPhoenix.Web.Theming;
@@ -15,6 +18,17 @@ public sealed class Program {
                .AddInteractiveServerComponents();
 
         builder.Services.AddMudServices();
+        builder.Services.AddMudTranslations();
+
+        // The UI is pt-BR only: every request (and Blazor circuit) runs as pt-BR whatever the browser asks for.
+        builder.Services.AddLocalization();
+        builder.Services.Configure<RequestLocalizationOptions>(options => {
+            var culture = new CultureInfo("pt-BR");
+
+            options.DefaultRequestCulture = new RequestCulture(culture);
+            options.SupportedCultures = [culture];
+            options.SupportedUICultures = [culture];
+        });
         builder.Services.AddSingleton<AppPaths>();
         builder.Services.AddSingleton<UiPreferencesStore>();
 
@@ -24,6 +38,7 @@ public sealed class Program {
             app.UseExceptionHandler("/Error", createScopeForErrors: true);
         }
 
+        app.UseRequestLocalization();
         app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
         app.UseAntiforgery();
 

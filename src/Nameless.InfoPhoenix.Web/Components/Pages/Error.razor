@@ -2,14 +2,14 @@
 @attribute [ExcludeFromInteractiveRouting]
 @using System.Diagnostics
 
-<PageTitle>Error · InfoPhoenix</PageTitle>
+<PageTitle>@L["Error_Title"] · InfoPhoenix</PageTitle>
 
-<MudText Typo="Typo.h4" Color="Color.Error" GutterBottom="true">Something went wrong</MudText>
-<MudText Typo="Typo.body1" GutterBottom="true">An error occurred while processing your request.</MudText>
+<MudText Typo="Typo.h4" Color="Color.Error" GutterBottom="true">@L["Error_Title"]</MudText>
+<MudText Typo="Typo.body1" GutterBottom="true">@L["Error_Description"]</MudText>
 
 @if (!string.IsNullOrEmpty(RequestId)) {
     <MudText Typo="Typo.body2">
-        <strong>Request ID:</strong> <code>@RequestId</code>
+        <strong>@L["Error_RequestId"]</strong> <code>@RequestId</code>
     </MudText>
 }
 

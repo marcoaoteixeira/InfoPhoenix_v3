@@ -21,7 +21,6 @@ public static class ThemeCatalog {
     /// </summary>
     public static AppTheme RawSienna { get; } = new(
         Key: "raw-sienna",
-        DisplayName: "Raw Sienna",
         Swatch: "#bb7125",
         Theme: Create(
             light: new PaletteLight {
@@ -65,7 +64,6 @@ public static class ThemeCatalog {
     /// </summary>
     public static AppTheme BurntSienna { get; } = new(
         Key: "burnt-sienna",
-        DisplayName: "Burnt Sienna",
         Swatch: "#ae5224",
         Theme: Create(
             light: new PaletteLight {
@@ -109,7 +107,6 @@ public static class ThemeCatalog {
     /// </summary>
     public static AppTheme AntwarpBlue { get; } = new(
         Key: "antwarp-blue",
-        DisplayName: "Antwarp Blue",
         Swatch: "#007190",
         Theme: Create(
             light: new PaletteLight {
