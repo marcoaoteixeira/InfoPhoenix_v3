@@ -14,7 +14,7 @@
                           HelperText="@L["Collections_Field_PathHelp"]"
                           Value="_path" ValueChanged="OnPathChanged" Immediate="true"
                           Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.FolderOpen"
-                          AdornmentAriaLabel="@L["Collections_Browse"]" OnAdornmentClick="BrowseAsync" 
+                          AdornmentAriaLabel="@L["Collections_Browse"]" OnAdornmentClick="BrowseAsync"
                           Required="true" RequiredError="@L["Collections_Error_PathRequired"]"
                           Error="@(_pathError is not null)" @bind-ErrorText="_pathError"
                           OnKeyDown="OnKeyDownAsync" />
