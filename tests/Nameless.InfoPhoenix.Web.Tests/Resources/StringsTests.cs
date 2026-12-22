@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Theming;
 
 namespace Nameless.InfoPhoenix.Web.Resources;
@@ -55,6 +56,18 @@ public partial class StringsTests {
 
         // assert
         Assert.True(missing.Length == 0, $"Theme keys missing from Strings.resx: {string.Join(", ", missing)}");
+    }
+
+    [Fact]
+    public void WhenListingCollectionErrors_ThenEachHasATranslatedMessage() {
+        // arrange
+        var defined = ReadResources().Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+
+        // act
+        var missing = Enum.GetValues<CollectionError>().Select(error => $"Collections_Error_{error}").Where(key => !defined.Contains(key)).ToArray();
+
+        // assert
+        Assert.True(missing.Length == 0, $"Collection error keys missing from Strings.resx: {string.Join(", ", missing)}");
     }
 
     [GeneratedRegex(@"\bL\[""([^""]+)""")]

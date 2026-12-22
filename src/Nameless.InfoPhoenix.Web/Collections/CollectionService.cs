@@ -1,0 +1,98 @@
+namespace Nameless.InfoPhoenix.Web.Collections;
+
+/// <summary>
+///     Collection rules: validation, normalization and positioning. Expected failures are returned as
+///     <see cref="CollectionError" /> codes, never thrown.
+/// </summary>
+public sealed class CollectionService(CollectionStore store) {
+    public Task<IReadOnlyList<Collection>> ListAsync(CancellationToken cancellationToken = default) {
+        return store.ListAsync(cancellationToken);
+    }
+
+    public Task<Collection?> GetAsync(Guid id, CancellationToken cancellationToken = default) {
+        return store.GetAsync(id, cancellationToken);
+    }
+
+    public async Task<CollectionResult> CreateAsync(string? name, string? directoryPath, CancellationToken cancellationToken = default) {
+        var existing = await store.ListAsync(cancellationToken);
+        var (errors, cleanName, fullPath) = Validate(name, directoryPath, existing, ignoreId: null);
+
+        if (errors.Count > 0) {
+            return CollectionResult.Failure([.. errors]);
+        }
+
+        var collection = new Collection {
+            Id = Guid.NewGuid(),
+            Name = cleanName,
+            DirectoryPath = fullPath,
+            Position = existing.Count == 0 ? 0 : existing.Max(item => item.Position) + 1
+        };
+
+        await store.AddAsync(collection, cancellationToken);
+
+        return CollectionResult.Success(collection);
+    }
+
+    public async Task<CollectionResult> UpdateAsync(Guid id, string? name, string? directoryPath, CancellationToken cancellationToken = default) {
+        var existing = await store.ListAsync(cancellationToken);
+        var current = existing.FirstOrDefault(item => item.Id == id);
+
+        if (current is null) {
+            return CollectionResult.Failure(CollectionError.NotFound);
+        }
+
+        var (errors, cleanName, fullPath) = Validate(name, directoryPath, existing, ignoreId: id);
+
+        if (errors.Count > 0) {
+            return CollectionResult.Failure([.. errors]);
+        }
+
+        // Position and LastIndexedAt are kept as loaded.
+        current.Name = cleanName;
+        current.DirectoryPath = fullPath;
+
+        await store.UpdateAsync(current, cancellationToken);
+
+        return CollectionResult.Success(current);
+    }
+
+    /// <summary>
+    ///     Removes the collection record only; the folder and its files are never touched.
+    /// </summary>
+    public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) {
+        return store.DeleteAsync(id, cancellationToken);
+    }
+
+    private static (List<CollectionError> Errors, string Name, string Path) Validate(
+        string? name, string? directoryPath, IReadOnlyList<Collection> existing, Guid? ignoreId) {
+        var others = existing.Where(item => item.Id != ignoreId).ToList();
+        var errors = new List<CollectionError>();
+
+        var cleanName = name?.Trim() ?? string.Empty;
+
+        if (cleanName.Length == 0) {
+            errors.Add(CollectionError.NameRequired);
+        } else if (others.Any(item => string.Equals(item.Name, cleanName, StringComparison.OrdinalIgnoreCase))) {
+            errors.Add(CollectionError.NameTaken);
+        }
+
+        var fullPath = string.Empty;
+        var rawPath = directoryPath?.Trim() ?? string.Empty;
+
+        if (rawPath.Length == 0) {
+            errors.Add(CollectionError.PathRequired);
+        } else if (rawPath.Contains('\0') || !Path.IsPathFullyQualified(rawPath)) {
+            errors.Add(CollectionError.PathInvalid);
+        } else {
+            fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawPath));
+
+            if (!Directory.Exists(fullPath)) {
+                errors.Add(CollectionError.PathNotFound);
+            } else if (others.Any(item => string.Equals(item.DirectoryPath, fullPath, StringComparison.OrdinalIgnoreCase))) {
+                errors.Add(CollectionError.PathTaken);
+            }
+        }
+
+        return (errors, cleanName, fullPath);
+    }
+}
