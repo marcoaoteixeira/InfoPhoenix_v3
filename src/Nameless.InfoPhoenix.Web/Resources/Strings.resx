@@ -21,7 +21,27 @@
   <data name="Search_Title" xml:space="preserve"><value>Pesquisa</value></data>
   <data name="Search_Description" xml:space="preserve"><value>Pesquise em todas as coleções de documentos. Em breve.</value></data>
   <data name="Collections_Title" xml:space="preserve"><value>Coleções</value></data>
-  <data name="Collections_Description" xml:space="preserve"><value>Gerencie as coleções de documentos. Em breve.</value></data>
+  <data name="Collections_Description" xml:space="preserve"><value>Pastas de documentos que o InfoPhoenix indexa e pesquisa.</value></data>
+  <data name="Collections_Add" xml:space="preserve"><value>Nova coleção</value></data>
+  <data name="Collections_Empty" xml:space="preserve"><value>Nenhuma coleção cadastrada. Clique em "Nova coleção" para começar.</value></data>
+  <data name="Collections_Column_Name" xml:space="preserve"><value>Nome</value></data>
+  <data name="Collections_Column_Path" xml:space="preserve"><value>Pasta</value></data>
+  <data name="Collections_Column_LastIndexed" xml:space="preserve"><value>Última indexação</value></data>
+  <data name="Collections_NeverIndexed" xml:space="preserve"><value>Nunca</value></data>
+  <data name="Collections_Edit" xml:space="preserve"><value>Editar</value></data>
+  <data name="Collections_Delete" xml:space="preserve"><value>Excluir</value></data>
+  <data name="Collections_Dialog_CreateTitle" xml:space="preserve"><value>Nova coleção</value></data>
+  <data name="Collections_Dialog_EditTitle" xml:space="preserve"><value>Editar coleção</value></data>
+  <data name="Collections_Field_Name" xml:space="preserve"><value>Nome</value></data>
+  <data name="Collections_Field_Path" xml:space="preserve"><value>Pasta</value></data>
+  <data name="Collections_Field_PathHelp" xml:space="preserve"><value>Caminho completo da pasta, por exemplo C:\Documentos.</value></data>
+  <data name="Common_Save" xml:space="preserve"><value>Salvar</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Collections_Delete_Title" xml:space="preserve"><value>Excluir coleção</value></data>
+  <data name="Collections_Delete_Message" xml:space="preserve"><value>Excluir a coleção "{0}"? Os arquivos da pasta não serão apagados nem alterados.</value></data>
+  <data name="Collections_Created" xml:space="preserve"><value>Coleção criada.</value></data>
+  <data name="Collections_Updated" xml:space="preserve"><value>Coleção atualizada.</value></data>
+  <data name="Collections_Deleted" xml:space="preserve"><value>Coleção excluída.</value></data>
   <data name="Collections_Error_NameRequired" xml:space="preserve"><value>Informe o nome da coleção.</value></data>
   <data name="Collections_Error_NameTaken" xml:space="preserve"><value>Já existe uma coleção com este nome.</value></data>
   <data name="Collections_Error_PathRequired" xml:space="preserve"><value>Informe a pasta da coleção.</value></data>
