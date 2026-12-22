@@ -1,5 +1,5 @@
 @inherits LayoutComponentBase
-@inject UserPreferences Preferences
+@inject UiPreferencesStore PreferencesStore
 
 <MudThemeProvider @ref="_themeProvider" Theme="_theme.Theme" @bind-IsDarkMode="_isDarkMode" />
 <MudPopoverProvider />
@@ -68,15 +68,24 @@
     private MudThemeProvider _themeProvider = null!;
     private AppTheme _theme = ThemeCatalog.Default;
     private bool _isDarkMode;
+    private bool _followSystemDarkMode;
     private bool _drawerOpen = true;
 
+    protected override async Task OnInitializedAsync() {
+        var preferences = await PreferencesStore.GetAsync();
+
+        _theme = ThemeCatalog.GetOrDefault(preferences.ThemeKey);
+        _isDarkMode = preferences.IsDarkMode ?? false;
+        _followSystemDarkMode = preferences.IsDarkMode is null;
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender) {
-        if (!firstRender) {
+        // The OS dark mode is only available through JS interop, i.e. after the first interactive render.
+        if (!firstRender || !_followSystemDarkMode || !RendererInfo.IsInteractive) {
             return;
         }
 
-        _theme = ThemeCatalog.GetOrDefault(await Preferences.GetThemeKeyAsync());
-        _isDarkMode = await Preferences.GetDarkModeAsync() ?? await _themeProvider.GetSystemDarkModeAsync();
+        _isDarkMode = await _themeProvider.GetSystemDarkModeAsync();
 
         StateHasChanged();
     }
@@ -85,15 +94,20 @@
         _drawerOpen = !_drawerOpen;
     }
 
-    private async Task ToggleDarkModeAsync() {
+    private Task ToggleDarkModeAsync() {
         _isDarkMode = !_isDarkMode;
+        _followSystemDarkMode = false;
 
-        await Preferences.SetDarkModeAsync(_isDarkMode);
+        return SavePreferencesAsync();
     }
 
-    private async Task SelectThemeAsync(AppTheme theme) {
+    private Task SelectThemeAsync(AppTheme theme) {
         _theme = theme;
 
-        await Preferences.SetThemeKeyAsync(theme.Key);
+        return SavePreferencesAsync();
+    }
+
+    private Task SavePreferencesAsync() {
+        return PreferencesStore.SaveAsync(new UiPreferences(_theme.Key, _followSystemDarkMode ? null : _isDarkMode));
     }
 }

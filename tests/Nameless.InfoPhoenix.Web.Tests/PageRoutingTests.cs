@@ -1,9 +1,8 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Nameless.InfoPhoenix.Web;
 
-public class PageRoutingTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>> {
+public class PageRoutingTests(InfoPhoenixWebFactory factory) : IClassFixture<InfoPhoenixWebFactory> {
     [Theory]
     [InlineData("/")]
     [InlineData("/collections")]
@@ -32,5 +31,29 @@ public class PageRoutingTests(WebApplicationFactory<Program> factory) : IClassFi
 
         // assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenRequestingErrorPage_ThenItIsRenderedOnTheServer() {
+        // arrange
+        using var client = factory.CreateClient();
+
+        // act
+        var html = await client.GetStringAsync("/Error", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Contains("Something went wrong", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenRequestingInteractivePage_ThenItIsNotPrerendered() {
+        // arrange
+        using var client = factory.CreateClient();
+
+        // act
+        var html = await client.GetStringAsync("/settings", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.DoesNotContain("Application settings", html, StringComparison.Ordinal);
     }
 }

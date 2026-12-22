@@ -124,7 +124,7 @@ projects, but the lessons still apply:
   ├─ Nameless.InfoPhoenix.App.exe   App (root, updated manually)
   ├─ web\                           Web binaries (replaced by updates)
   ├─ web.previous\                  previous Web version (rollback)
-  ├─ data\                          SQLite database + Lucene index
+  ├─ data\                          SQLite database, Lucene index, ui-preferences.json
   ├─ logs\                          App and Web logs
   └─ backups\                       database backups
   ```
