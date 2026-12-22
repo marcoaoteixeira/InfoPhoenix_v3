@@ -27,4 +27,13 @@ public class AppPathsTests {
         // assert
         Assert.Equal(Path.Combine(dataDirectory, "logs"), paths.LogsDirectory);
     }
+
+    [Fact]
+    public void IndexDirectory_ThenIsTheIndexFolderOfTheDataDirectory() {
+        // arrange
+        var paths = new AppPaths(new ConfigurationBuilder().Build());
+
+        // act & assert
+        Assert.Equal(Path.Combine(paths.DataDirectory, "index"), paths.IndexDirectory);
+    }
 }

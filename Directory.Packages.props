@@ -22,6 +22,11 @@
 		<PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
 	</ItemGroup>
 
+	<!-- Search -->
+	<ItemGroup>
+		<PackageVersion Include="Lucene.Net.QueryParser" Version="4.8.0-beta00018" />
+	</ItemGroup>
+
 	<!-- Testing -->
 	<ItemGroup>
 		<PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />

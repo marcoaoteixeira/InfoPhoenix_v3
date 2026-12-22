@@ -8,6 +8,7 @@ using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Components;
 using Nameless.InfoPhoenix.Web.Data;
 using Nameless.InfoPhoenix.Web.Documents;
+using Nameless.InfoPhoenix.Web.Indexing;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 using Nameless.InfoPhoenix.Web.Theming;
 using Serilog;
@@ -63,6 +64,7 @@ public sealed class Program {
 
         builder.Services.AddSingleton<CollectionStore>();
         builder.Services.AddSingleton<CollectionService>();
+        builder.Services.AddSingleton<DocumentIndex>();
 
         var app = builder.Build();
 
