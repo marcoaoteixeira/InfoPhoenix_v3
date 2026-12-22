@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Nameless.InfoPhoenix.App.Web;
 
 /// <summary>
@@ -9,6 +11,13 @@ internal sealed class FakeWeb : IDisposable {
     ///     Keeps the fake alive until it is killed.
     /// </summary>
     public const string Wait = "ping -n 60 127.0.0.1 >nul";
+
+    /// <summary>
+    ///     Reports <paramref name="url"/> and stays alive, holding the file <c>running</c> open until it is killed.
+    /// </summary>
+    public static string Serve(string url) {
+        return $"(echo INFOPHOENIX_URL={url}& {Wait}) 9>\"%~dp0running\"";
+    }
 
     public FakeWeb(params string[] commands) {
         Directory.CreateDirectory(Folder);
@@ -25,6 +34,18 @@ internal sealed class FakeWeb : IDisposable {
         : 0;
 
     public void Dispose() {
-        Directory.Delete(Folder, recursive: true);
+        var elapsed = Stopwatch.StartNew();
+
+        // Child processes of a killed fake may take a moment to die, and the folder is their working directory.
+        while (true) {
+            try {
+                Directory.Delete(Folder, recursive: true);
+
+                return;
+            }
+            catch (IOException) when (elapsed.Elapsed < TimeSpan.FromSeconds(10)) {
+                Thread.Sleep(50);
+            }
+        }
     }
 }

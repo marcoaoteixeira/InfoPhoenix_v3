@@ -32,7 +32,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(logs);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Exit", image: null, (_, _) => ExitThread());
+        menu.Items.Add(Strings.TrayClose, image: null, (_, _) => Close());
 
         _notifyIcon = new NotifyIcon {
             Icon = LoadIcon(),
@@ -71,10 +71,30 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         return new Icon(stream);
     }
 
+    // Event handler: nothing awaits it, and the App must end whatever happens to the Web.
+    private async void Close() {
+        // The menu goes with the icon, so nothing else can be clicked while the Web stops.
+        _notifyIcon.Visible = false;
+
+        try {
+            await _webProcess.StopAsync();
+        }
+        catch (Exception exception) {
+            _logger.Warning(exception, "Could not ask the Web to stop; it was killed.");
+        }
+
+        ExitThread();
+    }
+
     // Event handler: nothing awaits it, so every failure ends here and is shown to the user.
     private async void OpenWeb() {
         try {
             var url = await _webProcess.GetUrlAsync();
+
+            // "Fechar" was clicked while the Web was starting: it is about to stop.
+            if (!_notifyIcon.Visible) {
+                return;
+            }
 
             using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }

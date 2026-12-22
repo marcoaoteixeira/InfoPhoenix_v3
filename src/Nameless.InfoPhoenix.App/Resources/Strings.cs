@@ -12,6 +12,8 @@ internal static class Strings {
 
     public static string TrayOpenFailed => Manager.GetString("Tray_OpenFailed")!;
 
+    public static string TrayClose => Manager.GetString("Tray_Close")!;
+
     public static string TrayViewLogs => Manager.GetString("Tray_ViewLogs")!;
 
     public static string TrayViewLogsWeb => Manager.GetString("Tray_ViewLogsWeb")!;
