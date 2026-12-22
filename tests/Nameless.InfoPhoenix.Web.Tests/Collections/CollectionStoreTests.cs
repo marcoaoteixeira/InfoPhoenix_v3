@@ -76,4 +76,30 @@ public class CollectionStoreTests {
         // act & assert
         Assert.Null(await store.GetAsync(Guid.NewGuid(), TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    public async Task WhenDeletingExistingId_ThenReturnsTrueAndGetReturnsNull() {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var store = factory.Services.GetRequiredService<CollectionStore>();
+        var collection = NewCollection("Docs", 0);
+        await store.AddAsync(collection, TestContext.Current.CancellationToken);
+
+        // act
+        var deleted = await store.DeleteAsync(collection.Id, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.True(deleted);
+        Assert.Null(await store.GetAsync(collection.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task WhenDeletingUnknownId_ThenReturnsFalse() {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var store = factory.Services.GetRequiredService<CollectionStore>();
+
+        // act & assert
+        Assert.False(await store.DeleteAsync(Guid.NewGuid(), TestContext.Current.CancellationToken));
+    }
 }

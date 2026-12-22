@@ -91,13 +91,15 @@ public class CollectionServiceTests {
         Assert.Equal([CollectionError.PathRequired], result.Errors);
     }
 
-    [Fact]
-    public async Task WhenPathIsRelative_ThenPathInvalid() {
+    [Theory]
+    [InlineData(@"docs\a")]
+    [InlineData("C:\\docs\0x")]
+    public async Task WhenPathIsRelativeOrHasNul_ThenPathInvalid(string path) {
         // arrange
         using var factory = new InfoPhoenixWebFactory();
 
         // act
-        var result = await GetService(factory).CreateAsync("Docs", @"docs\a", Ct);
+        var result = await GetService(factory).CreateAsync("Docs", path, Ct);
 
         // assert
         Assert.Equal([CollectionError.PathInvalid], result.Errors);
@@ -182,6 +184,7 @@ public class CollectionServiceTests {
 
     [Fact]
     public async Task WhenPathIsDriveRoot_ThenTrailingSeparatorKept() {
+        // Relies on the temp path's drive root existing; only the temp database is written.
         // arrange
         using var factory = new InfoPhoenixWebFactory();
         var root = Path.GetPathRoot(Path.GetTempPath())!;

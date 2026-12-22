@@ -81,7 +81,7 @@ public sealed class CollectionService(CollectionStore store) {
 
         if (rawPath.Length == 0) {
             errors.Add(CollectionError.PathRequired);
-        } else if (!Path.IsPathFullyQualified(rawPath)) {
+        } else if (rawPath.Contains('\0') || !Path.IsPathFullyQualified(rawPath)) {
             errors.Add(CollectionError.PathInvalid);
         } else {
             fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawPath));
