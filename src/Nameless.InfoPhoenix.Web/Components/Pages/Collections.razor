@@ -1,4 +1,6 @@
 @page "/collections"
+@using System.Data.Common
+@using Microsoft.EntityFrameworkCore
 @using Nameless.InfoPhoenix.Web.Collections
 @inject CollectionService Service
 @inject IDialogService Dialogs
@@ -75,7 +77,12 @@
 
         _collections = reordered;
 
-        if (!await Service.ReorderAsync([.. reordered.Select(item => item.Id)])) {
+        // A database error must not break the circuit: report it like a failed reorder and reload the real order.
+        try {
+            if (!await Service.ReorderAsync([.. reordered.Select(item => item.Id)])) {
+                Snackbar.Add(L["Collections_Reorder_Failed"], Severity.Error);
+            }
+        } catch (Exception ex) when (ex is DbException or DbUpdateException) {
             Snackbar.Add(L["Collections_Reorder_Failed"], Severity.Error);
         }
 
