@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
 using MudBlazor.Translations;
+using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Components;
 using Nameless.InfoPhoenix.Web.Data;
 using Nameless.InfoPhoenix.Web.Infrastructure;
@@ -41,6 +42,9 @@ public sealed class Program {
                 DataSource = sp.GetRequiredService<AppPaths>().DatabasePath,
                 Pooling = false
             }.ToString()));
+
+        builder.Services.AddSingleton<CollectionStore>();
+        builder.Services.AddSingleton<CollectionService>();
 
         var app = builder.Build();
 
