@@ -67,20 +67,27 @@ public class InfoPhoenixDbContextTests {
     public void WhenDisposingFactory_ThenDeletesItsOwnDataDirectory() {
         // arrange
         var factory = new InfoPhoenixWebFactory();
-        var other = new InfoPhoenixWebFactory();
         _ = factory.Services;
 
         // act
         factory.Dispose();
-        other.Dispose();
 
         // assert
         Assert.False(Directory.Exists(factory.DataDirectory));
-        Assert.NotEqual(factory.DataDirectory, other.DataDirectory);
     }
 
     [Fact]
-    public async Task WhenModelChanges_ThenMigrationIsNotPending() {
+    public void WhenCreatingTwoFactories_ThenUseDistinctDataDirectories() {
+        // arrange & act
+        using var first = new InfoPhoenixWebFactory();
+        using var second = new InfoPhoenixWebFactory();
+
+        // assert
+        Assert.NotEqual(first.DataDirectory, second.DataDirectory);
+    }
+
+    [Fact]
+    public async Task WhenModelIsCurrent_ThenHasNoPendingModelChanges() {
         // arrange
         using var factory = new InfoPhoenixWebFactory();
         await using var db = CreateContext(factory);

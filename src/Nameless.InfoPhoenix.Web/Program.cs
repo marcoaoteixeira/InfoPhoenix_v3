@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
 using MudBlazor.Translations;
@@ -36,7 +37,10 @@ public sealed class Program {
 
         // Pooling=False releases the file as soon as a context is disposed (lets tests delete their temp folder).
         builder.Services.AddDbContextFactory<InfoPhoenixDbContext>((sp, options) =>
-            options.UseSqlite($"Data Source={sp.GetRequiredService<AppPaths>().DatabasePath};Pooling=False"));
+            options.UseSqlite(new SqliteConnectionStringBuilder {
+                DataSource = sp.GetRequiredService<AppPaths>().DatabasePath,
+                Pooling = false
+            }.ToString()));
 
         var app = builder.Build();
 
