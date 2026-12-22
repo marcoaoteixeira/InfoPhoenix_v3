@@ -131,28 +131,30 @@ public class InfoPhoenixDbContextTests {
             new() { Id = Guid.NewGuid(), Name = "Relatórios", DirectoryPath = @"C:\Reports", Position = 1 }
         ];
 
-        await using (var db = new InfoPhoenixDbContext(options)) {
-            await db.GetService<IMigrator>().MigrateAsync("InitialCreate", cancellationToken);
-            db.Collections.AddRange(collections);
-            await db.SaveChangesAsync(cancellationToken);
-            Assert.NotEmpty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-        }
+        try {
+            await using (var db = new InfoPhoenixDbContext(options)) {
+                await db.GetService<IMigrator>().MigrateAsync("InitialCreate", cancellationToken);
+                db.Collections.AddRange(collections);
+                await db.SaveChangesAsync(cancellationToken);
+                Assert.NotEmpty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+            }
 
-        // act
-        await using (var factory = new InfoPhoenixWebFactory(dataDirectory)) {
-            _ = factory.Services;
-        }
+            // act
+            await using (var factory = new InfoPhoenixWebFactory(dataDirectory)) {
+                _ = factory.Services;
+            }
 
-        // assert
-        await using (var db = new InfoPhoenixDbContext(options)) {
-            Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-            Assert.Equal(collections.Select(c => (c.Id, c.Name, c.DirectoryPath, c.Position, c.LastIndexedAt)),
-                         (await db.Collections.OrderBy(c => c.Position).ToListAsync(cancellationToken))
-                         .Select(c => (c.Id, c.Name, c.DirectoryPath, c.Position, c.LastIndexedAt)));
-            Assert.Empty(await db.Documents.ToListAsync(cancellationToken));
+            // assert
+            await using (var db = new InfoPhoenixDbContext(options)) {
+                Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+                Assert.Equal(collections.Select(c => (c.Id, c.Name, c.DirectoryPath, c.Position, c.LastIndexedAt)),
+                             (await db.Collections.OrderBy(c => c.Position).ToListAsync(cancellationToken))
+                             .Select(c => (c.Id, c.Name, c.DirectoryPath, c.Position, c.LastIndexedAt)));
+                Assert.Empty(await db.Documents.ToListAsync(cancellationToken));
+            }
+        } finally {
+            Directory.Delete(dataDirectory, recursive: true);
         }
-
-        Directory.Delete(dataDirectory, recursive: true);
     }
 
     [Fact]
