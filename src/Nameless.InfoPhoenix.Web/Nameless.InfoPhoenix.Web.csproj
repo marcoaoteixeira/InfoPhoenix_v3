@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+	<PropertyGroup>
+		<!-- Must be Exe (not WinExe): blazor.web.js is only registered for OutputType=Exe (see POC).
+		     The App starts this process with CreateNoWindow, so no console is shown. -->
+		<OutputType>Exe</OutputType>
+		<RootNamespace>Nameless.InfoPhoenix.Web</RootNamespace>
+		<BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+		<SelfContained>true</SelfContained>
+		<IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="MudBlazor" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="Nameless.InfoPhoenix.Web.Tests" />
+	</ItemGroup>
+
+</Project>

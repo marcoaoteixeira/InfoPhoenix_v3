@@ -1,0 +1,17 @@
+<Project>
+	<PropertyGroup>
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+		<CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+	</PropertyGroup>
+
+	<!-- UI -->
+	<ItemGroup>
+		<PackageVersion Include="MudBlazor" Version="9.16.0" />
+	</ItemGroup>
+
+	<!-- Testing -->
+	<ItemGroup>
+		<PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
+		<PackageVersion Include="xunit.v3" Version="4.0.4" />
+	</ItemGroup>
+</Project>

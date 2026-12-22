@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net11.0-windows</TargetFramework>
+		<UseWindowsForms>true</UseWindowsForms>
+		<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+		<RootNamespace>Nameless.InfoPhoenix.App</RootNamespace>
+		<ApplicationIcon>..\..\resources\icons\application.ico</ApplicationIcon>
+	</PropertyGroup>
+
+	<!-- Avoid clashes with common type names; import explicitly where needed. -->
+	<ItemGroup>
+		<Using Remove="System.Drawing" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="..\..\resources\icons\application.ico" LogicalName="Nameless.InfoPhoenix.App.application.ico" Link="Assets\application.ico" />
+	</ItemGroup>
+
+	<ItemGroup>
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="Nameless.InfoPhoenix.App.Tests" />
+	</ItemGroup>
+
+</Project>

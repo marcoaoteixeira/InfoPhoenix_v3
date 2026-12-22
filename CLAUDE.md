@@ -16,7 +16,7 @@ and previewed.
 | `Nameless.InfoPhoenix.Web` | ASP.NET Core (Minimal API + Blazor/MudBlazor), .NET 11 | Main application at `http://127.0.0.1:<port>`. Blazor = user UI; Minimal API = control channel used by the App. |
 | `Nameless.InfoPhoenix.App` | WinForms, .NET 11 | System tray icon (`NotifyIcon`). Starts/stops the Web process, backs up/restores the database, opens logs and the UI. Based on the POC (`poc/`). |
 
-Each project has a mirrored test project (`<Project>.Tests`).
+Each project has a mirrored test project: `src/<Project>` → `tests/<Project>.Tests`.
 
 ### App – tray context menu
 
@@ -37,17 +37,17 @@ Logs: both App and Web.
 ## Stack
 
 - .NET 11 (SDK 11.0.101 installed), C# with `Nullable` and `ImplicitUsings` enabled.
-- Web: ASP.NET Core Minimal API + Blazor (Server interactivity) + **MudBlazor**; **SQLite**;
-  Lucene via `Nameless.Common`; `Nameless.Web` package.
-- App: WinForms; `Nameless.Common` package.
-- `Nameless.*` packages come from **GitHub Packages** (GitHub NuGet registry) – requires a `nuget.config`
-  with the source; the credential (token) stays out of the repository.
+- Web: ASP.NET Core Minimal API + Blazor (Server interactivity) + **MudBlazor**; **SQLite**; **Lucene.NET**.
+- App: WinForms.
+- **No `Nameless.*` packages**: everything is built from scratch inside this solution, only as needed.
+  Packages come from nuget.org only (`nuget.config`, committed).
 - Web is published **self-contained** (win-x64).
 
 ## Physical structure
 
 ```
-src/        .csproj projects + mirrored test projects
+src/        application projects (.csproj)
+tests/      mirrored test projects (<Project>.Tests)
 build/      GitHub Actions (build per PR, release)
 resources/  icons, images, libs, sample documents
 docs/       specs, plans, ADRs and other documents Claude creates
@@ -60,17 +60,24 @@ InfoPhoenix_v3.slnx   solution (slnx format)
 - **Central Package Management**: versions only in `Directory.Packages.props`; `PackageReference` without `Version`.
   Shared properties in `Directory.Build.props`.
 - New projects must be added to `InfoPhoenix_v3.slnx` (`dotnet sln add`).
-- Tests: xUnit. Write tests alongside the change.
+- Tests: xUnit v3 on Microsoft.Testing.Platform (opted in via `global.json`). Write tests alongside the change.
+- `Directory.Build.props` enables analyzers with `TreatWarningsAsErrors`; code style comes from `.editorconfig`
+  (K&R braces, `Program.Main` style – no top-level statements).
 - Documents (specs/plans/ADRs) go in `docs/`.
 - `.gitignore`, `.gitattributes` and similar files are provided by the user – do not create/change them unless asked.
-- Git: never commit or push without an explicit request. Commits follow Conventional Commits.
+- Git: never commit or push without an explicit request.
+- **Every commit message follows [Conventional Commits](https://www.conventionalcommits.org/)**
+  (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `build:`, `ci:` …, optional scope, e.g. `feat(web): …`).
+- **Work tracking**: features are tracked in the GitHub Project **"InfoPhoenix v3"**
+  (owner `marcoaoteixeira`, repository `InfoPhoenix_v3`).
 
 ## Commands
 
 ```powershell
 dotnet build InfoPhoenix_v3.slnx
-dotnet test  InfoPhoenix_v3.slnx
-dotnet run --project src/Nameless.InfoPhoenix.Web
+dotnet test --solution InfoPhoenix_v3.slnx
+dotnet run --project src/Nameless.InfoPhoenix.Web   # use the launch profile (Development): package static assets
+                                                    # (MudBlazor, blazor.web.js) are only served in Development or after publish
 dotnet run --project src/Nameless.InfoPhoenix.App
 ```
 
