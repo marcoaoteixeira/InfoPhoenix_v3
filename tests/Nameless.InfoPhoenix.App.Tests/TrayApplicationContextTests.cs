@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Reflection;
 using Nameless.InfoPhoenix.App.Logging;
 using Nameless.InfoPhoenix.App.Tray;
+using Nameless.InfoPhoenix.App.Web;
 using Serilog.Core;
 
 namespace Nameless.InfoPhoenix.App;
@@ -49,7 +51,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
                               Assert.Equal(["Web", "Win"], SubItems(item).Select(subItem => subItem.Text));
                           },
                           item => Assert.IsType<ToolStripSeparator>(item),
-                          item => Assert.Equal("Exit", item.Text));
+                          item => Assert.Equal("Fechar", item.Text));
     }
 
     [Fact]
@@ -77,12 +79,70 @@ public sealed class TrayApplicationContextTests : IDisposable {
         Assert.Contains("No log file with prefix web- to open.", ReadAppLog(), StringComparison.Ordinal);
     }
 
-    private static ToolStripItem[] MenuItems(TrayApplicationContext context) {
-        var notifyIcon = (NotifyIcon)typeof(TrayApplicationContext)
-                                     .GetField("_notifyIcon", BindingFlags.Instance | BindingFlags.NonPublic)!
-                                     .GetValue(context)!;
+    [Fact]
+    public void Close_WhenTheWebWasNeverStarted_ThenTheThreadExitsAndTheIconIsHidden() {
+        // arrange
+        using var context = CreateContext("web.exe");
+        var exited = false;
+        context.ThreadExit += (_, _) => exited = true;
 
-        return notifyIcon.ContextMenuStrip!.Items.Cast<ToolStripItem>().ToArray();
+        // act
+        Click(context, "Fechar");
+
+        // assert
+        PumpUntil(() => exited);
+        Assert.False(NotifyIconOf(context).Visible);
+    }
+
+    [Fact]
+    public void Close_WhenTheWebCannotBeAskedToStop_ThenItIsKilledTheWarningLoggedAndTheThreadExits() {
+        // arrange: nothing listens on port 1, so the shutdown call fails
+        using var fake = new FakeWeb(FakeWeb.Serve("http://127.0.0.1:1"));
+        using var context = CreateContext(fake.ExecutablePath);
+        var webProcess = (WebProcess)Field("_webProcess").GetValue(context)!;
+        // Not through "Abrir InfoPhoenix", which would open the browser.
+        var start = webProcess.GetUrlAsync();
+        PumpUntil(() => start.IsCompletedSuccessfully);
+        var exited = false;
+        context.ThreadExit += (_, _) => exited = true;
+
+        // act
+        Click(context, "Fechar");
+
+        // assert
+        PumpUntil(() => exited);
+        Assert.False(NotifyIconOf(context).Visible);
+        Assert.Contains("[WRN] Could not ask the Web to stop; it was killed.", ReadAppLog(), StringComparison.Ordinal);
+        var released = WebProcessTests.AssertReleasedAsync(Path.Combine(fake.Folder, "running"));
+        PumpUntil(() => released.IsCompleted);
+        Assert.True(released.IsCompletedSuccessfully);
+    }
+
+    // The test thread has no message loop: this runs what was posted to it, such as the code after an await.
+    private static void PumpUntil(Func<bool> condition) {
+        var elapsed = Stopwatch.StartNew();
+
+        while (!condition()) {
+            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(20), "Timed out.");
+            Application.DoEvents();
+            Thread.Sleep(20);
+        }
+    }
+
+    private static FieldInfo Field(string name) {
+        return typeof(TrayApplicationContext).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!;
+    }
+
+    private static NotifyIcon NotifyIconOf(TrayApplicationContext context) {
+        return (NotifyIcon)Field("_notifyIcon").GetValue(context)!;
+    }
+
+    private static void Click(TrayApplicationContext context, string text) {
+        MenuItems(context).Single(item => item.Text == text).PerformClick();
+    }
+
+    private static ToolStripItem[] MenuItems(TrayApplicationContext context) {
+        return NotifyIconOf(context).ContextMenuStrip!.Items.Cast<ToolStripItem>().ToArray();
     }
 
     private static IEnumerable<ToolStripItem> SubItems(ToolStripItem item) {

@@ -6,6 +6,7 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Tray_Open" xml:space="preserve"><value>Abrir InfoPhoenix</value></data>
   <data name="Tray_OpenFailed" xml:space="preserve"><value>Não foi possível abrir o InfoPhoenix.</value></data>
+  <data name="Tray_Close" xml:space="preserve"><value>Fechar</value></data>
   <data name="Tray_ViewLogs" xml:space="preserve"><value>Ver logs da aplicação</value></data>
   <data name="Tray_ViewLogsWeb" xml:space="preserve"><value>Web</value></data>
   <data name="Tray_ViewLogsWin" xml:space="preserve"><value>Win</value></data>
