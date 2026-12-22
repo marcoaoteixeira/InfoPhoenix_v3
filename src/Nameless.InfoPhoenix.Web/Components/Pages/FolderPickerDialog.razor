@@ -1,0 +1,57 @@
+@using Nameless.InfoPhoenix.Web.Collections
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+            <MudTooltip Text="@L["Collections_Picker_Up"]">
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" aria-label="@L["Collections_Picker_Up"]"
+                               Disabled="@(_current is null)" OnClick="GoUp" />
+            </MudTooltip>
+            <MudText Typo="Typo.subtitle1" Style="overflow-wrap: anywhere;">@(_current ?? L["Collections_Picker_Drives"])</MudText>
+        </MudStack>
+        @if (_items.Count == 0) {
+            <MudText Color="Color.Secondary">@L["Collections_Picker_Empty"]</MudText>
+        } else {
+            <MudList T="string" Style="max-height: 50vh; overflow-y: auto;">
+                @foreach (var item in _items) {
+                    var path = item;
+                    <MudListItem T="string" Icon="@Icons.Material.Filled.Folder" OnClick="@(() => Open(path))">
+                        @(_current is null ? path : Path.GetFileName(path))
+                    </MudListItem>
+                }
+            </MudList>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">@L["Common_Cancel"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(_current is null)" OnClick="Select">@L["Collections_Picker_Select"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The folder to start in; <see langword="null"/> starts at the list of drives.</summary>
+    [Parameter] public string? InitialPath { get; set; }
+
+    // null means the drives list.
+    private string? _current;
+    private IReadOnlyList<string> _items = [];
+
+    protected override void OnInitialized() => Open(InitialPath);
+
+    private void Open(string? path) {
+        _current = path;
+        _items = path is null ? FolderBrowser.GetDrives() : FolderBrowser.GetSubfolders(path);
+    }
+
+    private void GoUp() {
+        if (_current is not null) {
+            Open(FolderBrowser.GetParent(_current));
+        }
+    }
+
+    private void Select() => MudDialog.Close(DialogResult.Ok(_current));
+
+    private void Cancel() => MudDialog.Cancel();
+}

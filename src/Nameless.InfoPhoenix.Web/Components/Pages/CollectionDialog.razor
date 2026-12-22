@@ -1,5 +1,6 @@
 @using Nameless.InfoPhoenix.Web.Collections
 @inject CollectionService Collections
+@inject IDialogService Dialogs
 
 <MudDialog>
     <DialogContent>
@@ -12,6 +13,8 @@
             <MudTextField T="string" Label="@L["Collections_Field_Path"]"
                           HelperText="@L["Collections_Field_PathHelp"]"
                           Value="_path" ValueChanged="OnPathChanged" Immediate="true"
+                          Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.FolderOpen"
+                          AdornmentAriaLabel="@L["Collections_Browse"]" OnAdornmentClick="BrowseAsync" 
                           Required="true" RequiredError="@L["Collections_Error_PathRequired"]"
                           Error="@(_pathError is not null)" @bind-ErrorText="_pathError"
                           OnKeyDown="OnKeyDownAsync" />
@@ -54,6 +57,22 @@
     private async Task OnKeyDownAsync(KeyboardEventArgs args) {
         if (args.Key == "Enter") {
             await SaveAsync();
+        }
+    }
+
+    private async Task BrowseAsync() {
+        if (_saving) {
+            return;
+        }
+
+        var parameters = new DialogParameters<FolderPickerDialog> { { x => x.InitialPath, FolderBrowser.ResolveStart(_path) } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = true };
+
+        var dialog = await Dialogs.ShowAsync<FolderPickerDialog>(L["Collections_Picker_Title"], parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: string path }) {
+            OnPathChanged(path);
         }
     }
 
