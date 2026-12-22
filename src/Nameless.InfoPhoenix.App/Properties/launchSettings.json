@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "Nameless.InfoPhoenix.App": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "INFOPHOENIX_WEB_PATH": "..\\..\\..\\..\\Nameless.InfoPhoenix.Web\\bin\\Debug\\net11.0\\win-x64\\Nameless.InfoPhoenix.Web.exe"
+      }
+    }
+  }
+}

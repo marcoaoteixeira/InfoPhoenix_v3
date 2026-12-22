@@ -6,6 +6,7 @@
 		<UseWindowsForms>true</UseWindowsForms>
 		<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
 		<RootNamespace>Nameless.InfoPhoenix.App</RootNamespace>
+		<NeutralLanguage>pt-BR</NeutralLanguage>
 		<ApplicationIcon>..\..\resources\icons\application.ico</ApplicationIcon>
 	</PropertyGroup>
 
