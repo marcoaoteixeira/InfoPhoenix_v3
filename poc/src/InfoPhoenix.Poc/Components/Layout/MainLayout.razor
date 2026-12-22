@@ -1,0 +1,21 @@
+@inherits LayoutComponentBase
+
+<div class="page">
+    <header class="topbar">
+        <span class="brand">InfoPhoenix</span>
+        <nav>
+            <NavLink href="" Match="NavLinkMatch.All">Início</NavLink>
+            <NavLink href="counter">Contador</NavLink>
+        </nav>
+    </header>
+
+    <main class="content">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Ocorreu um erro inesperado.
+    <a href="." class="reload">Recarregar</a>
+    <span class="dismiss">🗙</span>
+</div>

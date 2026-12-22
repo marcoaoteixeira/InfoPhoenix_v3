@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/InfoPhoenix.Poc/InfoPhoenix.Poc.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/InfoPhoenix.Poc.Tests/InfoPhoenix.Poc.Tests.csproj" />
+  </Folder>
+</Solution>

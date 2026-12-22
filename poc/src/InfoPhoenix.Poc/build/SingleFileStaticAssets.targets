@@ -1,0 +1,131 @@
+<Project>
+
+  <!--
+    Problema 0 (independe do single-file): no .NET 10 o _framework/blazor.web.js vem do pacote
+    Microsoft.AspNetCore.App.Internal.Assets, cujo target _AddBlazorFrameworkStaticWebAssets tem
+    Condition="'$(OutputType)' == 'Exe'". Como este app é WinExe (sem console), o script não vira
+    static web asset e a página carrega sem interatividade (404 em /_framework/blazor.web.js).
+    Aqui repetimos o mesmo registro para WinExe. AfterTargets roda mesmo quando o target original
+    é pulado pela condição.
+  -->
+  <Target Name="IpAddBlazorFrameworkStaticWebAssetsForWinExe"
+          AfterTargets="_AddBlazorFrameworkStaticWebAssets"
+          Condition="'$(OutputType)' == 'WinExe' And '$(UsingMicrosoftNETSdkWeb)' == 'true' And '$(BlazorFrameworkStaticWebAssetRoot)' != ''">
+
+    <ItemGroup>
+      <_IpFrameworkAssetCandidate Include="$(BlazorFrameworkStaticWebAssetRoot)\blazor.web.js" RelativePath="_framework/blazor.web.js" />
+      <_IpFrameworkAssetCandidate Include="$(BlazorFrameworkStaticWebAssetRoot)\blazor.server.js" RelativePath="_framework/blazor.server.js" />
+      <_IpFrameworkAssetCandidate Remove="@(_IpFrameworkAssetCandidate)" Condition="!Exists('%(Identity)')" />
+    </ItemGroup>
+
+    <Error Condition="'@(_IpFrameworkAssetCandidate)' == ''"
+           Text="blazor.web.js não encontrado em $(BlazorFrameworkStaticWebAssetRoot)." />
+
+    <DefineStaticWebAssets CandidateAssets="@(_IpFrameworkAssetCandidate)"
+                           ContentRoot="$(BlazorFrameworkStaticWebAssetRoot)"
+                           SourceId="$(PackageId)"
+                           SourceType="Discovered"
+                           AssetKind="All"
+                           AssetMode="CurrentProject"
+                           AssetRole="Primary"
+                           FingerprintCandidates="true"
+                           BasePath="$(StaticWebAssetBasePath)">
+      <Output TaskParameter="Assets" ItemName="_IpFrameworkStaticWebAsset" />
+    </DefineStaticWebAssets>
+
+    <DefineStaticWebAssetEndpoints CandidateAssets="@(_IpFrameworkStaticWebAsset)"
+                                   ExistingEndpoints=""
+                                   ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+      <Output TaskParameter="Endpoints" ItemName="_IpFrameworkStaticAssetEndpoint" />
+    </DefineStaticWebAssetEndpoints>
+
+    <ItemGroup>
+      <StaticWebAsset Include="@(_IpFrameworkStaticWebAsset)" />
+      <StaticWebAssetEndpoint Include="@(_IpFrameworkStaticAssetEndpoint)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    Problema (.NET 10, PublishSingleFile):
+      Os static web assets não passam por ResolvedFileToPublish. O SDK gera o bundle dentro de
+      ComputeFilesToPublish (GenerateSingleFileBundle -> PrepareForBundle -> _ComputeFilesToBundle) e só
+      DEPOIS, em CopyStaticWebAssetsToPublishDirectory (BeforeTargets=ComputeAndCopyFilesToPublishDirectory),
+      copia os assets "soltos" para $(PublishDir)wwwroot\ e o <App>.staticwebassets.endpoints.json ao lado.
+      Resultado: o .exe sozinho não tem CSS/JS nem o manifesto que o MapStaticAssets() exige.
+
+    Solução:
+      1) IpIncludeStaticWebAssetsInBundle roda antes de _ComputeFilesToBundle. Ele força a preparação
+         dos assets de publish (os mesmos targets dos quais CopyStaticWebAssetsToPublishDirectory depende;
+         depois eles são pulados por já terem rodado), calcula os TargetPath com as mesmas tasks do SDK e
+         injeta tudo, mais o manifesto de endpoints, em ResolvedFileToPublish. Com
+         IncludeAllContentForSelfExtract=true esses arquivos são extraídos junto com o resto e
+         AppContext.BaseDirectory aponta para a pasta de extração.
+      2) IpSuppressLooseStaticWebAssets esvazia as listas da cópia solta e IpRemoveLooseStaticWebAssets
+         apaga o manifesto solto. Na pasta de publish fica só o .exe.
+  -->
+
+  <Target Name="IpIncludeStaticWebAssetsInBundle"
+          BeforeTargets="_ComputeFilesToBundle"
+          DependsOnTargets="$(CopyStaticWebAssetsToPublishDirectoryDependsOn);GenerateStaticWebAssetsPublishManifest"
+          Condition="'$(PublishSingleFile)' == 'true'">
+
+    <PropertyGroup>
+      <_IpStaticWebAssetsPathPrefix>wwwroot</_IpStaticWebAssetsPathPrefix>
+      <_IpStaticWebAssetsPathPrefix Condition="'$(StaticWebAssetProjectMode)' == 'Root'">wwwroot/$(StaticWebAssetBasePath)</_IpStaticWebAssetsPathPrefix>
+    </PropertyGroup>
+
+    <!-- Mesmo cálculo de _SplitPublishStaticWebAssetsByCopyOptions (Microsoft.NET.Sdk.StaticWebAssets.Publish.targets). -->
+    <ComputeStaticWebAssetsForCurrentProject Assets="@(StaticWebAsset)"
+                                             ProjectMode="$(StaticWebAssetProjectMode)"
+                                             AssetKind="Publish"
+                                             Source="$(PackageId)">
+      <Output TaskParameter="StaticWebAssets" ItemName="_IpStaticWebAssetForPublish" />
+    </ComputeStaticWebAssetsForCurrentProject>
+
+    <ComputeStaticWebAssetsTargetPaths Assets="@(_IpStaticWebAssetForPublish)" PathPrefix="$(_IpStaticWebAssetsPathPrefix)">
+      <Output TaskParameter="AssetsWithTargetPath" ItemName="_IpStaticWebAssetWithTargetPath" />
+    </ComputeStaticWebAssetsTargetPaths>
+
+    <ItemGroup>
+      <_IpStaticWebAssetWithTargetPath Remove="@(_IpStaticWebAssetWithTargetPath)"
+                                       Condition="'%(_IpStaticWebAssetWithTargetPath.CopyToPublishDirectory)' == 'Never'" />
+
+      <ResolvedFileToPublish Include="@(_IpStaticWebAssetWithTargetPath->'%(FullPath)')"
+                             RelativePath="$([System.String]::Copy('%(_IpStaticWebAssetWithTargetPath.TargetPath)').Replace('/', '\'))"
+                             CopyToPublishDirectory="PreserveNewest"
+                             ExcludeFromSingleFile="false" />
+
+      <ResolvedFileToPublish Include="$(StaticWebAssetEndpointsPublishManifestPath)"
+                             RelativePath="$(TargetName).staticwebassets.endpoints.json"
+                             CopyToPublishDirectory="PreserveNewest"
+                             ExcludeFromSingleFile="false" />
+    </ItemGroup>
+
+    <Error Condition="!Exists('$(StaticWebAssetEndpointsPublishManifestPath)')"
+           Text="Manifesto de endpoints não encontrado: $(StaticWebAssetEndpointsPublishManifestPath)" />
+
+    <Message Importance="high"
+             Text="[single-file] @(_IpStaticWebAssetWithTargetPath->Count()) static web asset(s) + endpoints manifest incluídos no bundle." />
+  </Target>
+
+  <!-- Roda logo após o SDK separar os assets por modo de cópia e antes dos _PublishCopyStaticWebAssets*. -->
+  <Target Name="IpSuppressLooseStaticWebAssets"
+          BeforeTargets="_PublishCopyStaticWebAssetsPreserveNewest;_PublishCopyStaticWebAssetsAlways;_PublishCopyStaticWebAssetsIfDifferent"
+          AfterTargets="_SplitPublishStaticWebAssetsByCopyOptions"
+          Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <_PublishStaticWebAssetsPreserveNewest Remove="@(_PublishStaticWebAssetsPreserveNewest)" />
+      <_PublishStaticWebAssetsCopyAlways Remove="@(_PublishStaticWebAssetsCopyAlways)" />
+      <_PublishStaticWebAssetsIfDifferent Remove="@(_PublishStaticWebAssetsIfDifferent)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- O manifesto solto é copiado por CopyStaticWebAssetsEndpointsManifest; não dá para desligá-lo, então apagamos. -->
+  <Target Name="IpRemoveLooseStaticWebAssets"
+          AfterTargets="Publish"
+          Condition="'$(PublishSingleFile)' == 'true'">
+    <RemoveDir Directories="$(PublishDir)wwwroot" />
+    <Delete Files="$(PublishDir)$(TargetName).staticwebassets.endpoints.json" />
+  </Target>
+
+</Project>

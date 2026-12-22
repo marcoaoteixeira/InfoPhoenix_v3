@@ -1,0 +1,37 @@
+@page "/"
+@inject HostInstanceInfo HostInfo
+@inject ILogger<Home> Logger
+
+<PageTitle>InfoPhoenix</PageTitle>
+
+<h1>InfoPhoenix (POC)</h1>
+
+<p>Blazor Web App (interatividade Server) hospedado dentro do processo da bandeja.</p>
+
+<table class="info">
+    <tr><th>Versão</th><td>@AppInfo.Version</td></tr>
+    <tr><th>PID</th><td>@Environment.ProcessId</td></tr>
+    <tr><th>Runtime</th><td>@System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription</td></tr>
+    <tr><th>Instância do host</th><td><code>@HostInfo.InstanceId</code></td></tr>
+    <tr><th>Host iniciado em</th><td>@HostInfo.StartedAt.ToString("dd/MM/yyyy HH:mm:ss")</td></tr>
+    <tr><th>BaseDirectory</th><td><code>@AppContext.BaseDirectory</code></td></tr>
+    <tr><th>Logs</th><td><code>@AppInfo.LogDirectory</code></td></tr>
+</table>
+
+<p>
+    <button class="btn" @onclick="WriteLog">Gravar entrada no log</button>
+    @if (_written > 0)
+    {
+        <span class="hint">@_written entrada(s) gravada(s).</span>
+    }
+</p>
+
+@code {
+    private int _written;
+
+    private void WriteLog()
+    {
+        _written++;
+        Logger.LogInformation("Entrada de teste #{Count} gravada pela UI (instância {InstanceId})", _written, HostInfo.InstanceId);
+    }
+}

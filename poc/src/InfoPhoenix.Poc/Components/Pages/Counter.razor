@@ -1,0 +1,13 @@
+@page "/counter"
+
+<PageTitle>Contador</PageTitle>
+
+<h1>Contador</h1>
+
+<p role="status">Valor atual: @_count</p>
+
+<button class="btn" @onclick="() => _count++">Incrementar</button>
+
+@code {
+    private int _count;
+}

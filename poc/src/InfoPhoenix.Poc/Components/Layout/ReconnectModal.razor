@@ -1,0 +1,12 @@
+@* Mostrado pelo blazor.web.js quando o circuito cai (ex.: durante "Reiniciar Aplicação"). *@
+<dialog id="components-reconnect-modal" data-nosnippet>
+    <div class="components-reconnect-container">
+        <p class="components-reconnect-first-attempt-visible components-reconnect-repeated-attempt-visible">
+            Reconectando ao InfoPhoenix...
+        </p>
+        <p class="components-reconnect-failed-visible components-pause-visible components-resume-failed-visible">
+            Conexão perdida.
+            <button id="components-reload-button" onclick="location.reload()">Recarregar</button>
+        </p>
+    </div>
+</dialog>

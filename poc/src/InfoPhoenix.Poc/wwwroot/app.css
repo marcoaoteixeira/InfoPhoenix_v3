@@ -1,0 +1,59 @@
+html, body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #111827;
+    background: #f9fafb;
+}
+
+h1:focus {
+    outline: none;
+}
+
+.info {
+    border-collapse: collapse;
+    margin: 1rem 0;
+}
+
+.info th, .info td {
+    text-align: left;
+    padding: 0.35rem 0.75rem;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.btn {
+    padding: 0.45rem 1rem;
+    border: 0;
+    border-radius: 6px;
+    background: #f97316;
+    color: #fff;
+    cursor: pointer;
+}
+
+.btn:hover {
+    background: #ea580c;
+}
+
+.hint {
+    margin-left: 0.75rem;
+    color: #6b7280;
+}
+
+#components-reconnect-modal {
+    border: 0;
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+#components-reconnect-modal p {
+    display: none;
+    margin: 0;
+}
+
+#components-reconnect-modal.components-reconnect-show .components-reconnect-first-attempt-visible,
+#components-reconnect-modal.components-reconnect-retrying .components-reconnect-repeated-attempt-visible,
+#components-reconnect-modal.components-reconnect-failed .components-reconnect-failed-visible,
+#components-reconnect-modal.components-reconnect-paused .components-pause-visible,
+#components-reconnect-modal.components-reconnect-resume-failed .components-resume-failed-visible {
+    display: block;
+}
