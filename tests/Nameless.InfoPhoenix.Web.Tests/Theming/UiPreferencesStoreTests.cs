@@ -81,10 +81,9 @@ public sealed class UiPreferencesStoreTests : IDisposable {
     }
 
     [Fact]
-    public void WhenFileIsLocked_ThenDoesNotCacheDefaultsNorOverwriteIt() {
+    public void WhenFileIsLocked_ThenChangeIsAppliedOnTopOfStoredValuesOnceReadable() {
         // arrange
-        var stored = new UiPreferences("burnt-sienna", IsDarkMode: true);
-        CreateStore().Update(_ => stored);
+        CreateStore().Update(_ => new UiPreferences("burnt-sienna", IsDarkMode: true));
         var sut = CreateStore();
 
         // act
@@ -100,8 +99,8 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         // assert
         Assert.Equal(new UiPreferences(), whileLocked);
         Assert.Equal(new UiPreferences(IsDarkMode: false), updatedWhileLocked);
-        Assert.Equal(stored, afterUnlock);
-        Assert.Equal(stored, CreateStore().Get());
+        Assert.Equal(new UiPreferences("burnt-sienna", IsDarkMode: false), afterUnlock);
+        Assert.Equal(new UiPreferences("burnt-sienna", IsDarkMode: false), CreateStore().Get());
     }
 
     [Fact]

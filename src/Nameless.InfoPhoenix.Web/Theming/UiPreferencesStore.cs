@@ -19,6 +19,7 @@ public sealed partial class UiPreferencesStore(AppPaths paths, ILogger<UiPrefere
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private readonly Lock _lock = new();
+    private readonly List<Func<UiPreferences, UiPreferences>> _pendingChanges = [];
     private UiPreferences? _current;
 
     private string FilePath => Path.Combine(paths.DataDirectory, FileName);
@@ -28,14 +29,15 @@ public sealed partial class UiPreferencesStore(AppPaths paths, ILogger<UiPrefere
     /// </summary>
     public UiPreferences Get() {
         lock (_lock) {
-            return _current ?? TryLoad() ?? new UiPreferences();
+            return _current ?? TryLoad() ?? ApplyPendingTo(new UiPreferences());
         }
     }
 
     /// <summary>
     ///     Applies <paramref name="change" /> to the current preferences and saves the result.
-    ///     When the stored file cannot be read right now (e.g. locked by another process), the change applies to
-    ///     defaults for this call only and is not saved, so it never overwrites the stored preferences.
+    ///     When the stored file cannot be read right now (e.g. locked by another process), the change is kept
+    ///     pending in memory and applied on top of the stored values as soon as the file can be read again,
+    ///     so it is neither lost nor allowed to overwrite the other stored values.
     /// </summary>
     /// <returns>The updated preferences.</returns>
     public UiPreferences Update(Func<UiPreferences, UiPreferences> change) {
@@ -45,7 +47,10 @@ public sealed partial class UiPreferencesStore(AppPaths paths, ILogger<UiPrefere
             var current = _current ?? TryLoad();
 
             if (current is null) {
-                return change(new UiPreferences());
+                _pendingChanges.Add(change);
+                LogChangeDeferred(logger, FilePath);
+
+                return ApplyPendingTo(new UiPreferences());
             }
 
             var updated = change(current);
@@ -57,24 +62,43 @@ public sealed partial class UiPreferencesStore(AppPaths paths, ILogger<UiPrefere
     }
 
     /// <summary>
-    ///     Loads and caches the stored preferences. Returns <see langword="null" /> (nothing cached) when the file
-    ///     exists but cannot be read right now, so the next call retries. A missing or corrupt file yields defaults.
+    ///     Loads the stored preferences, applies (and saves) any pending changes, and caches the result.
+    ///     Returns <see langword="null" /> (nothing cached) when the file cannot be read right now, so the next
+    ///     call retries. A missing or corrupt file yields defaults.
     /// </summary>
     private UiPreferences? TryLoad() {
-        try {
-            if (!File.Exists(FilePath)) {
-                return _current = new UiPreferences();
-            }
+        var stored = ReadFile();
 
+        if (stored is null) {
+            return null;
+        }
+
+        if (_pendingChanges.Count == 0) {
+            return _current = stored;
+        }
+
+        var updated = ApplyPendingTo(stored);
+        _pendingChanges.Clear();
+
+        Save(updated);
+
+        return _current = updated;
+    }
+
+    private UiPreferences? ReadFile() {
+        try {
             using var stream = File.OpenRead(FilePath);
 
-            return _current = JsonSerializer.Deserialize<UiPreferences>(stream, SerializerOptions) ?? new UiPreferences();
+            return JsonSerializer.Deserialize<UiPreferences>(stream, SerializerOptions) ?? new UiPreferences();
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) {
+            return new UiPreferences();
         }
         catch (JsonException ex) {
             // Corrupt content will not fix itself: use defaults; the next update rewrites the file.
             LogReadFailure(logger, FilePath, ex);
 
-            return _current = new UiPreferences();
+            return new UiPreferences();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             // Possibly transient (antivirus, sync client): do not cache, retry on the next call.
@@ -82,6 +106,10 @@ public sealed partial class UiPreferencesStore(AppPaths paths, ILogger<UiPrefere
 
             return null;
         }
+    }
+
+    private UiPreferences ApplyPendingTo(UiPreferences preferences) {
+        return _pendingChanges.Aggregate(preferences, (current, change) => change(current));
     }
 
     private void Save(UiPreferences preferences) {
@@ -105,6 +133,9 @@ public sealed partial class UiPreferencesStore(AppPaths paths, ILogger<UiPrefere
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read UI preferences from '{Path}'. Using defaults.")]
     private static partial void LogReadFailure(ILogger logger, string path, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "UI preferences file '{Path}' is not readable right now. The change will be saved once it is.")]
+    private static partial void LogChangeDeferred(ILogger logger, string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save UI preferences to '{Path}'.")]
     private static partial void LogWriteFailure(ILogger logger, string path, Exception exception);
