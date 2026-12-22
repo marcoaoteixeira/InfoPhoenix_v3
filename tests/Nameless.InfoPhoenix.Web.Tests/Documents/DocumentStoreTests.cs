@@ -1,0 +1,116 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Nameless.InfoPhoenix.Web.Collections;
+
+namespace Nameless.InfoPhoenix.Web.Documents;
+
+public class DocumentStoreTests {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static DocumentStore GetStore(InfoPhoenixWebFactory factory) => factory.Services.GetRequiredService<DocumentStore>();
+
+    private static async Task<(Collection Collection, string Folder)> CreateCollectionAsync(InfoPhoenixWebFactory factory, string name) {
+        var folder = Directory.CreateDirectory(Path.Combine(factory.DataDirectory, name)).FullName;
+        var result = await factory.Services.GetRequiredService<CollectionService>().CreateAsync(name, folder, Ct);
+
+        return (result.Collection!, folder);
+    }
+
+    private static DocumentFile NewDocument(Guid collectionId, string path) => new() {
+        Id = Guid.NewGuid(),
+        CollectionId = collectionId,
+        FilePath = path,
+        FileModifiedAt = new DateTimeOffset(2026, 5, 17, 10, 30, 0, TimeSpan.Zero).AddTicks(1234567)
+    };
+
+    [Fact]
+    public async Task WhenAddingThenListing_ThenReturnsAllFieldsToTheTick() {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var store = GetStore(factory);
+        var (collection, _) = await CreateCollectionAsync(factory, "docs");
+        var document = NewDocument(collection.Id, @"C:\Docs\note.txt");
+
+        // act
+        await store.AddAsync([document], Ct);
+        var loaded = Assert.Single(await store.ListAsync(collection.Id, Ct));
+
+        // assert
+        Assert.Equal(document.Id, loaded.Id);
+        Assert.Equal(document.CollectionId, loaded.CollectionId);
+        Assert.Equal(document.FilePath, loaded.FilePath);
+        Assert.Equal(document.FileModifiedAt, loaded.FileModifiedAt);
+        Assert.Null(loaded.LastIndexedAt);
+    }
+
+    [Fact]
+    public async Task WhenPathDiffersOnlyByCase_ThenRefusedInTheSameCollectionAndAcceptedInAnother() {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var store = GetStore(factory);
+        var (first, _) = await CreateCollectionAsync(factory, "a");
+        var (second, _) = await CreateCollectionAsync(factory, "b");
+        var document = NewDocument(first.Id, @"C:\Docs\AÇÃO.txt");
+        await store.AddAsync([document], Ct);
+
+        // act & assert
+        await Assert.ThrowsAsync<DbUpdateException>(() => store.AddAsync([NewDocument(first.Id, @"C:\Docs\ação.txt")], Ct));
+        Assert.Equal(document.Id, Assert.Single(await store.ListAsync(first.Id, Ct)).Id);
+
+        await store.AddAsync([NewDocument(second.Id, document.FilePath)], Ct);
+        Assert.Single(await store.ListAsync(first.Id, Ct));
+        Assert.Single(await store.ListAsync(second.Id, Ct));
+    }
+
+    [Fact]
+    public async Task WhenDeletingACollection_ThenOnlyItsRowsAreGoneAndTheFileRemains() {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var store = GetStore(factory);
+        var (deleted, deletedFolder) = await CreateCollectionAsync(factory, "a");
+        var (kept, keptFolder) = await CreateCollectionAsync(factory, "b");
+        var file = Path.Combine(deletedFolder, "note.txt");
+        await File.WriteAllTextAsync(file, "hello", Ct);
+        var remaining = NewDocument(kept.Id, Path.Combine(keptFolder, "note.txt"));
+        await store.AddAsync([NewDocument(deleted.Id, file), remaining], Ct);
+
+        // act
+        await factory.Services.GetRequiredService<CollectionService>().DeleteAsync(deleted.Id, Ct);
+
+        // assert
+        Assert.Empty(await store.ListAsync(deleted.Id, Ct));
+        Assert.Equal(remaining.Id, Assert.Single(await store.ListAsync(kept.Id, Ct)).Id);
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task WhenUpdatingTwoAndRemovingOne_ThenOnlyTheOtherRemainsWithItsNewDates() {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var store = GetStore(factory);
+        var (collection, _) = await CreateCollectionAsync(factory, "docs");
+        DocumentFile[] documents = [
+            NewDocument(collection.Id, @"C:\Docs\one.txt"),
+            NewDocument(collection.Id, @"C:\Docs\two.txt")
+        ];
+        await store.AddAsync(documents, Ct);
+
+        foreach (var document in documents) {
+            document.FileModifiedAt = document.FileModifiedAt.AddDays(1).AddTicks(1);
+            document.LastIndexedAt = document.FileModifiedAt.AddMinutes(1).AddTicks(1);
+        }
+
+        // act
+        await store.UpdateAsync(documents, Ct);
+        var updated = (await store.ListAsync(collection.Id, Ct)).ToDictionary(document => document.Id);
+        await store.RemoveAsync([documents[0].Id], Ct);
+
+        // assert
+        Assert.Equal(documents.Length, updated.Count);
+        Assert.All(documents, document => {
+            Assert.Equal(document.FileModifiedAt, updated[document.Id].FileModifiedAt);
+            Assert.Equal(document.LastIndexedAt, updated[document.Id].LastIndexedAt);
+        });
+        Assert.Equal(documents[1].Id, Assert.Single(await store.ListAsync(collection.Id, Ct)).Id);
+    }
+}
