@@ -73,7 +73,7 @@
 
     protected override void OnInitialized() {
         // Synchronous on purpose: the stored theme is applied before the first render (no flash).
-        var preferences = PreferencesStore.Get();
+        var preferences = PreferencesStore.Read();
 
         _theme = ThemeCatalog.GetOrDefault(preferences.ThemeKey);
         _isDarkMode = preferences.IsDarkMode ?? false;
@@ -100,12 +100,12 @@
         _followSystemDarkMode = false;
 
         var isDarkMode = _isDarkMode;
-        PreferencesStore.Update(preferences => preferences with { IsDarkMode = isDarkMode });
+        PreferencesStore.Update(preferences => preferences.IsDarkMode = isDarkMode);
     }
 
     private void SelectTheme(AppTheme theme) {
         _theme = theme;
 
-        PreferencesStore.Update(preferences => preferences with { ThemeKey = theme.Key });
+        PreferencesStore.Update(preferences => preferences.ThemeKey = theme.Key);
     }
 }
