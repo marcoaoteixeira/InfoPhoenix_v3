@@ -140,7 +140,6 @@ public class CollectionStoreTests {
         var store = factory.Services.GetRequiredService<CollectionStore>();
         var items = await SeedAsync(store, 0, 1, 2);
         var a = items[0];
-        var b = items[1];
         var c = items[2];
 
         // act
