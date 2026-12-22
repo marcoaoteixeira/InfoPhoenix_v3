@@ -1,16 +1,58 @@
 @inherits LayoutComponentBase
+@inject UiPreferencesStore PreferencesStore
 
-<MudThemeProvider />
+<MudThemeProvider @ref="_themeProvider" Theme="_theme.Theme" @bind-IsDarkMode="_isDarkMode" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
 <MudLayout>
     <MudAppBar Elevation="1">
-        <MudText Typo="Typo.h6">InfoPhoenix</MudText>
+        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                       Color="Color.Inherit"
+                       Edge="Edge.Start"
+                       aria-label="Toggle menu"
+                       OnClick="ToggleDrawer" />
+        <img src="@Assets["img/logo.png"]" alt="" class="app-logo ml-2" width="32" height="32" />
+        <MudText Typo="Typo.h6" Class="ml-2">InfoPhoenix</MudText>
+
+        <MudSpacer />
+
+        <MudTooltip Text="@(_isDarkMode ? "Switch to light mode" : "Switch to dark mode")">
+            <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                           Color="Color.Inherit"
+                           aria-label="Toggle dark mode"
+                           OnClick="ToggleDarkMode" />
+        </MudTooltip>
+
+        <MudMenu Icon="@Icons.Material.Filled.Palette"
+                 Color="Color.Inherit"
+                 AnchorOrigin="Origin.BottomRight"
+                 TransformOrigin="Origin.TopRight"
+                 aria-label="Choose theme">
+            @foreach (var theme in ThemeCatalog.All) {
+                <MudMenuItem OnClick="() => SelectTheme(theme)">
+                    <div class="d-flex align-center gap-3">
+                        <span class="theme-swatch" style="background-color: @theme.Swatch"></span>
+                        <MudText Typo="Typo.body2">@theme.DisplayName</MudText>
+                        @if (theme == _theme) {
+                            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="ml-auto" />
+                        }
+                    </div>
+                </MudMenuItem>
+            }
+        </MudMenu>
     </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Responsive">
+        <div class="drawer-content">
+            <NavMenu />
+            <MudText Typo="Typo.caption" Class="app-version">Version @AppInfo.Version</MudText>
+        </div>
+    </MudDrawer>
+
     <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.Large" Class="pt-4">
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
             @Body
         </MudContainer>
     </MudMainContent>
@@ -21,3 +63,49 @@
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private MudThemeProvider _themeProvider = null!;
+    private AppTheme _theme = ThemeCatalog.Default;
+    private bool _isDarkMode;
+    private bool _followSystemDarkMode;
+    private bool _drawerOpen = true;
+
+    protected override void OnInitialized() {
+        // Synchronous on purpose: the stored theme is applied before the first render (no flash).
+        var preferences = PreferencesStore.Read();
+
+        _theme = ThemeCatalog.GetOrDefault(preferences.ThemeKey);
+        _isDarkMode = preferences.IsDarkMode ?? false;
+        _followSystemDarkMode = preferences.IsDarkMode is null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        // The OS dark mode is only available through JS interop, i.e. after the first interactive render.
+        if (!firstRender || !_followSystemDarkMode || !RendererInfo.IsInteractive) {
+            return;
+        }
+
+        _isDarkMode = await _themeProvider.GetSystemDarkModeAsync();
+
+        StateHasChanged();
+    }
+
+    private void ToggleDrawer() {
+        _drawerOpen = !_drawerOpen;
+    }
+
+    private void ToggleDarkMode() {
+        _isDarkMode = !_isDarkMode;
+        _followSystemDarkMode = false;
+
+        var isDarkMode = _isDarkMode;
+        PreferencesStore.Update(preferences => preferences.IsDarkMode = isDarkMode);
+    }
+
+    private void SelectTheme(AppTheme theme) {
+        _theme = theme;
+
+        PreferencesStore.Update(preferences => preferences.ThemeKey = theme.Key);
+    }
+}

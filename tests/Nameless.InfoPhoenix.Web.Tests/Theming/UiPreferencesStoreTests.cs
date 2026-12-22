@@ -1,0 +1,107 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Nameless.InfoPhoenix.Web.Infrastructure;
+
+namespace Nameless.InfoPhoenix.Web.Theming;
+
+public sealed class UiPreferencesStoreTests : IDisposable {
+    private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));
+
+    public void Dispose() {
+        if (Directory.Exists(_dataDirectory)) {
+            Directory.Delete(_dataDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WhenNothingWasSaved_ThenReturnsDefaults() {
+        // arrange
+        var sut = CreateStore();
+
+        // act
+        var preferences = sut.Read();
+
+        // assert
+        Assert.Null(preferences.ThemeKey);
+        Assert.Null(preferences.IsDarkMode);
+    }
+
+    [Theory]
+    [InlineData("antwarp-blue", true)]
+    [InlineData("burnt-sienna", false)]
+    [InlineData("raw-sienna", null)]
+    public void WhenUpdated_ThenANewStoreReadsBackTheSameValues(string themeKey, bool? isDarkMode) {
+        // act
+        CreateStore().Update(preferences => {
+            preferences.ThemeKey = themeKey;
+            preferences.IsDarkMode = isDarkMode;
+        });
+        var actual = CreateStore().Read();
+
+        // assert
+        Assert.Equal(themeKey, actual.ThemeKey);
+        Assert.Equal(isDarkMode, actual.IsDarkMode);
+    }
+
+    [Fact]
+    public void WhenUpdatingOneField_ThenKeepsTheOtherField() {
+        // arrange
+        var sut = CreateStore();
+        sut.Update(preferences => preferences.IsDarkMode = true);
+
+        // act
+        sut.Update(preferences => preferences.ThemeKey = "antwarp-blue");
+        var actual = CreateStore().Read();
+
+        // assert
+        Assert.Equal("antwarp-blue", actual.ThemeKey);
+        Assert.True(actual.IsDarkMode);
+    }
+
+    [Fact]
+    public void WhenFileIsCorrupt_ThenReturnsDefaults() {
+        // arrange
+        WriteRawFile("{ not json");
+
+        // act
+        var preferences = CreateStore().Read();
+
+        // assert
+        Assert.Null(preferences.ThemeKey);
+        Assert.Null(preferences.IsDarkMode);
+    }
+
+    [Fact]
+    public void WhenFileIsCorrupt_ThenNextUpdateRewritesIt() {
+        // arrange
+        WriteRawFile("{ not json");
+
+        // act
+        CreateStore().Update(preferences => preferences.ThemeKey = "burnt-sienna");
+
+        // assert
+        Assert.Equal("burnt-sienna", CreateStore().Read().ThemeKey);
+    }
+
+    [Fact]
+    public void WhenUpdated_ThenLeavesNoTemporaryFile() {
+        // act
+        CreateStore().Update(preferences => preferences.ThemeKey = "raw-sienna");
+
+        // assert
+        Assert.Equal([UiPreferencesStore.FileName], Directory.GetFiles(_dataDirectory).Select(Path.GetFileName));
+    }
+
+    private void WriteRawFile(string content) {
+        Directory.CreateDirectory(_dataDirectory);
+        File.WriteAllText(Path.Combine(_dataDirectory, UiPreferencesStore.FileName), content);
+    }
+
+    private UiPreferencesStore CreateStore() {
+        var configuration = new ConfigurationBuilder()
+                           .AddInMemoryCollection(new Dictionary<string, string?> { [AppPaths.DataDirectoryKey] = _dataDirectory })
+                           .Build();
+
+        return new UiPreferencesStore(new AppPaths(configuration), NullLogger<UiPreferencesStore>.Instance);
+    }
+}

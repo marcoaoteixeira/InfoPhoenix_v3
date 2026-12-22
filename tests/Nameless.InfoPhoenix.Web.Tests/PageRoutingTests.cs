@@ -1,0 +1,59 @@
+using System.Net;
+
+namespace Nameless.InfoPhoenix.Web;
+
+public class PageRoutingTests(InfoPhoenixWebFactory factory) : IClassFixture<InfoPhoenixWebFactory> {
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/collections")]
+    [InlineData("/settings")]
+    public async Task WhenRequestingPage_ThenReturnsOk(string path) {
+        // arrange
+        using var client = factory.CreateClient();
+
+        // act
+        using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/fonts/dm-sans/dm-sans-latin-wght-normal.woff2")]
+    [InlineData("/img/logo.png")]
+    [InlineData("/favicon.ico")]
+    public async Task WhenRequestingStaticAsset_ThenReturnsOk(string path) {
+        // arrange
+        using var client = factory.CreateClient();
+
+        // act
+        using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenRequestingErrorPage_ThenItIsRenderedOnTheServer() {
+        // arrange
+        using var client = factory.CreateClient();
+
+        // act
+        var html = await client.GetStringAsync("/Error", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Contains("Something went wrong", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenRequestingInteractivePage_ThenItIsNotPrerendered() {
+        // arrange
+        using var client = factory.CreateClient();
+
+        // act
+        var html = await client.GetStringAsync("/settings", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.DoesNotContain("Application settings", html, StringComparison.Ordinal);
+    }
+}
