@@ -68,6 +68,43 @@ public sealed class UiPreferencesStoreTests : IDisposable {
     }
 
     [Fact]
+    public void WhenFileIsCorrupt_ThenNextUpdateRewritesIt() {
+        // arrange
+        Directory.CreateDirectory(_dataDirectory);
+        File.WriteAllText(Path.Combine(_dataDirectory, UiPreferencesStore.FileName), "{ not json");
+
+        // act
+        CreateStore().Update(preferences => preferences with { ThemeKey = "burnt-sienna" });
+
+        // assert
+        Assert.Equal(new UiPreferences("burnt-sienna"), CreateStore().Get());
+    }
+
+    [Fact]
+    public void WhenFileIsLocked_ThenDoesNotCacheDefaultsNorOverwriteIt() {
+        // arrange
+        var stored = new UiPreferences("burnt-sienna", IsDarkMode: true);
+        CreateStore().Update(_ => stored);
+        var sut = CreateStore();
+
+        // act
+        UiPreferences whileLocked;
+        UiPreferences updatedWhileLocked;
+        using (File.Open(Path.Combine(_dataDirectory, UiPreferencesStore.FileName), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+            whileLocked = sut.Get();
+            updatedWhileLocked = sut.Update(preferences => preferences with { IsDarkMode = false });
+        }
+
+        var afterUnlock = sut.Get();
+
+        // assert
+        Assert.Equal(new UiPreferences(), whileLocked);
+        Assert.Equal(new UiPreferences(IsDarkMode: false), updatedWhileLocked);
+        Assert.Equal(stored, afterUnlock);
+        Assert.Equal(stored, CreateStore().Get());
+    }
+
+    [Fact]
     public void WhenUpdated_ThenLeavesNoTemporaryFile() {
         // arrange & act
         CreateStore().Update(_ => new UiPreferences("raw-sienna", IsDarkMode: true));

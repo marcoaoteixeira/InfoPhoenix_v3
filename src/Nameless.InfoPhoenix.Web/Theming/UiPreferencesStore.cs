@@ -28,19 +28,27 @@ public sealed partial class UiPreferencesStore(AppPaths paths, ILogger<UiPrefere
     /// </summary>
     public UiPreferences Get() {
         lock (_lock) {
-            return _current ??= Load();
+            return _current ?? TryLoad() ?? new UiPreferences();
         }
     }
 
     /// <summary>
     ///     Applies <paramref name="change" /> to the current preferences and saves the result.
+    ///     When the stored file cannot be read right now (e.g. locked by another process), the change applies to
+    ///     defaults for this call only and is not saved, so it never overwrites the stored preferences.
     /// </summary>
     /// <returns>The updated preferences.</returns>
     public UiPreferences Update(Func<UiPreferences, UiPreferences> change) {
         ArgumentNullException.ThrowIfNull(change);
 
         lock (_lock) {
-            var updated = change(_current ??= Load());
+            var current = _current ?? TryLoad();
+
+            if (current is null) {
+                return change(new UiPreferences());
+            }
+
+            var updated = change(current);
 
             Save(updated);
 
@@ -48,20 +56,31 @@ public sealed partial class UiPreferencesStore(AppPaths paths, ILogger<UiPrefere
         }
     }
 
-    private UiPreferences Load() {
+    /// <summary>
+    ///     Loads and caches the stored preferences. Returns <see langword="null" /> (nothing cached) when the file
+    ///     exists but cannot be read right now, so the next call retries. A missing or corrupt file yields defaults.
+    /// </summary>
+    private UiPreferences? TryLoad() {
         try {
             if (!File.Exists(FilePath)) {
-                return new UiPreferences();
+                return _current = new UiPreferences();
             }
 
             using var stream = File.OpenRead(FilePath);
 
-            return JsonSerializer.Deserialize<UiPreferences>(stream, SerializerOptions) ?? new UiPreferences();
+            return _current = JsonSerializer.Deserialize<UiPreferences>(stream, SerializerOptions) ?? new UiPreferences();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) {
+        catch (JsonException ex) {
+            // Corrupt content will not fix itself: use defaults; the next update rewrites the file.
             LogReadFailure(logger, FilePath, ex);
 
-            return new UiPreferences();
+            return _current = new UiPreferences();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            // Possibly transient (antivirus, sync client): do not cache, retry on the next call.
+            LogReadFailure(logger, FilePath, ex);
+
+            return null;
         }
     }
 
