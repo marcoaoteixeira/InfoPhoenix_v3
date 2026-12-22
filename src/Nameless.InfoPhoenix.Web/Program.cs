@@ -1,8 +1,10 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
 using MudBlazor.Translations;
 using Nameless.InfoPhoenix.Web.Components;
+using Nameless.InfoPhoenix.Web.Data;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 using Nameless.InfoPhoenix.Web.Theming;
 
@@ -32,7 +34,17 @@ public sealed class Program {
         builder.Services.AddSingleton<AppPaths>();
         builder.Services.AddSingleton<UiPreferencesStore>();
 
+        // Pooling=False releases the file as soon as a context is disposed (lets tests delete their temp folder).
+        builder.Services.AddDbContextFactory<InfoPhoenixDbContext>((sp, options) =>
+            options.UseSqlite($"Data Source={sp.GetRequiredService<AppPaths>().DatabasePath};Pooling=False"));
+
         var app = builder.Build();
+
+        // SQLite creates the file, not the folder. A migration failure crashes startup on purpose.
+        Directory.CreateDirectory(app.Services.GetRequiredService<AppPaths>().DataDirectory);
+        await using (var db = await app.Services.GetRequiredService<IDbContextFactory<InfoPhoenixDbContext>>().CreateDbContextAsync()) {
+            await db.Database.MigrateAsync();
+        }
 
         if (!app.Environment.IsDevelopment()) {
             app.UseExceptionHandler("/Error", createScopeForErrors: true);

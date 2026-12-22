@@ -10,6 +10,12 @@
 		<PackageVersion Include="MudBlazor.Translations" Version="3.7.0" />
 	</ItemGroup>
 
+	<!-- Data -->
+	<ItemGroup>
+		<PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+		<PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
+	</ItemGroup>
+
 	<!-- Testing -->
 	<ItemGroup>
 		<PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
