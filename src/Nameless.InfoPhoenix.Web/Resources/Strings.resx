@@ -15,6 +15,8 @@
   <data name="Theme_raw-sienna" xml:space="preserve"><value>Siena Natural</value></data>
   <data name="Theme_burnt-sienna" xml:space="preserve"><value>Siena Queimada</value></data>
   <data name="Theme_antwarp-blue" xml:space="preserve"><value>Azul Antuérpia</value></data>
+  <data name="Theme_quiet-sage" xml:space="preserve"><value>Sálvia Serena</value></data>
+  <data name="Theme_warm-concrete" xml:space="preserve"><value>Concreto Quente</value></data>
   <data name="Nav_Search" xml:space="preserve"><value>Pesquisa</value></data>
   <data name="Nav_Collections" xml:space="preserve"><value>Coleções</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Configurações</value></data>

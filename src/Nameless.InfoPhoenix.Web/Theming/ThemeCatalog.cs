@@ -3,7 +3,7 @@ using MudBlazor;
 namespace Nameless.InfoPhoenix.Web.Theming;
 
 /// <summary>
-///     The available UI themes. Palettes come from Sanzo Wada's
+///     The available UI themes. The first three palettes come from Sanzo Wada's
 ///     "A Dictionary of Color Combinations" (https://www.dictionaryofcolorcombinations.com/).
 /// </summary>
 public static class ThemeCatalog {
@@ -146,6 +146,92 @@ public static class ThemeCatalog {
     );
 
     /// <summary>
+    ///     Quiet Sage – Fog (#f1f3ef), Sage Mist (#d5dbd2), Eucalyptus (#929f91), Forest Slate (#414c43).
+    /// </summary>
+    public static AppTheme QuietSage { get; } = new(
+        Key: "quiet-sage",
+        Swatch: "#929f91",
+        Theme: Create(
+            light: new PaletteLight {
+                Primary = "#5a6b59", // Eucalyptus, darkened
+                PrimaryContrastText = "#ffffff",
+                Secondary = "#414c43", // Forest Slate
+                SecondaryContrastText = "#ffffff",
+                Tertiary = "#828f81", // Eucalyptus, darkened slightly
+                TertiaryContrastText = "#1a201b", // Forest Slate, darkened
+                AppbarBackground = "#414c43", // Forest Slate
+                AppbarText = "#f1f3ef", // Fog
+                Background = "#f1f3ef", // Fog
+                Surface = "#ffffff",
+                DrawerBackground = "#e3e8e1", // Sage Mist, lightened
+                DrawerText = "#414c43", // Forest Slate
+                DrawerIcon = "#5a6b59",
+                TextPrimary = "#2b332d", // Forest Slate, darkened
+                TextSecondary = "#566157" // Forest Slate, lightened
+            },
+            dark: new PaletteDark {
+                Primary = "#a5b5a3", // Eucalyptus, lightened
+                PrimaryContrastText = "#1a201b",
+                Secondary = "#d5dbd2", // Sage Mist
+                SecondaryContrastText = "#1a201b",
+                Tertiary = "#7b8c79", // Eucalyptus, darkened
+                TertiaryContrastText = "#1a201b",
+                AppbarBackground = "#414c43", // Forest Slate
+                AppbarText = "#f1f3ef", // Fog
+                Background = "#1a201b", // Forest Slate, darkened
+                Surface = "#242c26", // Forest Slate, darkened
+                DrawerBackground = "#1f2621", // Forest Slate, darkened
+                DrawerText = "#f1f3ef", // Fog
+                DrawerIcon = "#a5b5a3",
+                TextPrimary = "#f1f3ef", // Fog
+                TextSecondary = "#b3bcb1" // Sage Mist, darkened
+            })
+    );
+
+    /// <summary>
+    ///     Warm Concrete – Linen (#f5f2ed), Pebble (#ded9d1), Taupe (#a69e93), Charcoal (#514b45).
+    /// </summary>
+    public static AppTheme WarmConcrete { get; } = new(
+        Key: "warm-concrete",
+        Swatch: "#a69e93",
+        Theme: Create(
+            light: new PaletteLight {
+                Primary = "#716456", // Taupe, darkened
+                PrimaryContrastText = "#ffffff",
+                Secondary = "#514b45", // Charcoal
+                SecondaryContrastText = "#ffffff",
+                Tertiary = "#928a7f", // Taupe, darkened slightly
+                TertiaryContrastText = "#211e1b", // Charcoal, darkened
+                AppbarBackground = "#514b45", // Charcoal
+                AppbarText = "#f5f2ed", // Linen
+                Background = "#f5f2ed", // Linen
+                Surface = "#ffffff",
+                DrawerBackground = "#ebe7e1", // Pebble, lightened
+                DrawerText = "#514b45", // Charcoal
+                DrawerIcon = "#716456",
+                TextPrimary = "#35302b", // Charcoal, darkened
+                TextSecondary = "#655e56" // Charcoal, lightened
+            },
+            dark: new PaletteDark {
+                Primary = "#bdb09f", // Taupe, lightened
+                PrimaryContrastText = "#211e1b",
+                Secondary = "#ded9d1", // Pebble
+                SecondaryContrastText = "#211e1b",
+                Tertiary = "#948876", // Taupe, darkened
+                TertiaryContrastText = "#211e1b",
+                AppbarBackground = "#514b45", // Charcoal
+                AppbarText = "#f5f2ed", // Linen
+                Background = "#211e1b", // Charcoal, darkened
+                Surface = "#2d2925", // Charcoal, darkened
+                DrawerBackground = "#272320", // Charcoal, darkened
+                DrawerText = "#f5f2ed", // Linen
+                DrawerIcon = "#bdb09f",
+                TextPrimary = "#f5f2ed", // Linen
+                TextSecondary = "#beb7ad" // Pebble, darkened
+            })
+    );
+
+    /// <summary>
     ///     Theme used when the user has not chosen one (or the stored key is unknown).
     /// </summary>
     public static AppTheme Default => RawSienna;
@@ -153,7 +239,7 @@ public static class ThemeCatalog {
     /// <summary>
     ///     All themes, in picker order.
     /// </summary>
-    public static IReadOnlyList<AppTheme> All { get; } = [RawSienna, BurntSienna, AntwarpBlue];
+    public static IReadOnlyList<AppTheme> All { get; } = [RawSienna, BurntSienna, AntwarpBlue, QuietSage, WarmConcrete];
 
     /// <summary>
     ///     Gets the theme with the given key, or <see cref="Default" /> when not found.

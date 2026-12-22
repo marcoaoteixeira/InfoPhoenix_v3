@@ -10,13 +10,21 @@ public class ThemeCatalogTests {
     public static TheoryData<string> ThemeKeys => [.. ThemeCatalog.All.Select(theme => theme.Key)];
 
     [Fact]
-    public void WhenListingThemes_ThenThereAreThreeWithUniqueKeys() {
+    public void WhenListingThemes_ThenKeysAreInPickerOrder() {
         // arrange & act
         var keys = ThemeCatalog.All.Select(theme => theme.Key).ToArray();
 
         // assert
-        Assert.Equal(3, keys.Length);
-        Assert.Equal(keys.Length, keys.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(["raw-sienna", "burnt-sienna", "antwarp-blue", "quiet-sage", "warm-concrete"], keys);
+    }
+
+    [Fact]
+    public void WhenGettingDefault_ThenItIsRawSienna() {
+        // arrange & act
+        var theme = ThemeCatalog.Default;
+
+        // assert
+        Assert.Equal("raw-sienna", theme.Key);
     }
 
     [Fact]
