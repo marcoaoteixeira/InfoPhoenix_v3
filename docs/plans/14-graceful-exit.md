@@ -101,18 +101,28 @@ the 202 must not change. If the call fails for any reason, such as a 404 from an
 
 | AC | Test | Type |
 |---|---|---|
-| AC1 | Real Web, already running: after `StopAsync` its log has "Application is shutting down" (a killed Web never writes it) and the URL refuses connections. | Integration (App.Tests) |
-| AC1 | Real Web, `StopAsync` while it is still starting: same log line, and `GetUrlAsync` then starts it again. | Integration (App.Tests) |
-| AC1 | Fake Web whose URL points to a `TcpListener` that never answers, `stopTimeout` of 1 s: `StopAsync` throws `OperationCanceledException` and the fake is dead. | Unit |
-| AC2 | Click "Fechar" with no Web started: `ThreadExit` is raised and the icon is not visible. Update the menu text test. | Unit |
-| AC2 | Fake Web that has already exited: `StopAsync` returns without an exception. | Unit |
-| AC3 | `WebApplicationFactory`, key set with `UseSetting`: no header, wrong key, `Basic` scheme, no key configured, empty key with `Bearer ` → 401 and `ApplicationStopping` not cancelled. | Integration (Web.Tests) |
+| AC1 | B1 Real Web running: after `StopAsync`, checked before any `Dispose`, its log has "Application is shutting down" (a killed Web never writes it) and the URL refuses connections. | Integration (App.Tests) |
+| AC3 | B9 Same test, before stopping: a POST without the key gets 401 and `GET /` still returns 200. | Integration (App.Tests) |
+| Security | B10 Same test: the key is not in the Web log. | Integration (App.Tests) |
+| AC1 | B2 Real Web, `StopAsync` while it is still starting: the start succeeds, same log line, and a later `GetUrlAsync` starts it again. | Integration (App.Tests) |
+| AC1 | B3 Fake Web pointing to a stub that answers 202, then exits by itself after about 2 s: `StopAsync` waits and does not kill it. The request line and the `Bearer` header with 64 hexadecimal characters are checked. | Unit |
+| AC1 | B4 Stub that never answers, `stopTimeout` of 1 s: `StopAsync` throws `OperationCanceledException` and the fake is dead. | Unit |
+| AC1 | B11 Stub that answers 404: `HttpRequestException` and the fake is dead. | Unit |
+| AC1 | B5 Click "Fechar" with a running fake Web and a call that fails: `ThreadExit` raised, icon hidden, warning in the App log, fake dead. | Unit |
+| AC2 | B6 Click "Fechar" with no Web started: `ThreadExit` raised and the icon not visible. The menu text test is updated. | Unit |
+| AC2 | B7 Fake Web that has already exited: `StopAsync` returns without an exception. | Unit |
+| AC3 | B8 `WebApplicationFactory`. Key set with `UseSetting`: no header, wrong key, truncated key, key plus one character, `Basic` scheme. No key: no header, `Bearer ` with nothing after it. Each gets 401 as `application/problem+json`, and `ApplicationStopping` is not cancelled. | Integration (Web.Tests) |
 | All | "Fechar" with browser tabs open, right after "Abrir InfoPhoenix", after ending the Web in Task Manager; then no `Nameless.InfoPhoenix.*` process left. | Manual (QA) |
 
 The log assertion matters: without it, a broken shutdown call would go unnoticed, because the kill also ends the Web.
 
 Test the correct key only with the real Web, as above. `WebApplicationFactory` does not finish the request before stopping the
 host, so there the same call returned 500 instead of 202 (tried).
+
+Not automated: `OpenWeb` not opening the browser after "Fechar". A test of it would open a browser if the check broke.
+
+Deviation from the tasks above: `FakeWeb.Dispose` now retries deleting its folder. A child process of a killed fake could still
+hold it, which made a full test run fail once.
 
 ## Security
 
