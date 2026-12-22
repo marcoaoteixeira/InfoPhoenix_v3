@@ -7,13 +7,13 @@
             <MudTextField T="string" Label="@L["Collections_Field_Name"]"
                           Value="_name" ValueChanged="OnNameChanged" Immediate="true" AutoFocus="true"
                           Required="true" RequiredError="@L["Collections_Error_NameRequired"]"
-                          Error="@(_nameError is not null)" ErrorText="@_nameError"
+                          Error="@(_nameError is not null)" @bind-ErrorText="_nameError"
                           OnKeyDown="OnKeyDownAsync" />
             <MudTextField T="string" Label="@L["Collections_Field_Path"]" Placeholder="C:\Documentos"
                           HelperText="@L["Collections_Field_PathHelp"]"
                           Value="_path" ValueChanged="OnPathChanged" Immediate="true"
                           Required="true" RequiredError="@L["Collections_Error_PathRequired"]"
-                          Error="@(_pathError is not null)" ErrorText="@_pathError"
+                          Error="@(_pathError is not null)" @bind-ErrorText="_pathError"
                           OnKeyDown="OnKeyDownAsync" />
         </MudForm>
     </DialogContent>
