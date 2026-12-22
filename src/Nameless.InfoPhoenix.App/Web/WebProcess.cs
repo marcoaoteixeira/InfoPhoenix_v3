@@ -40,7 +40,9 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
                 WorkingDirectory = Path.GetDirectoryName(executablePath),
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                RedirectStandardOutput = true
+                RedirectStandardOutput = true,
+                // Dispose does not run when the App is killed or crashes; without this the Web would be orphaned.
+                KillOnParentExit = true
             }
         };
 
