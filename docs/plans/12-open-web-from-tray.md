@@ -55,12 +55,13 @@ project does not reference the Web, so build the solution first.
    app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"INFOPHOENIX_URL={app.Urls.FirstOrDefault()}"));
    ```
 
-2. **App `Web/WebProcess.cs`** – `internal sealed class WebProcess(string executablePath) : IDisposable` with
-   `Task<string> GetUrlAsync()` and `Dispose()` (AC1, AC2, AC3):
+2. **App `Web/WebProcess.cs`** – `internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout = null) :
+   IDisposable` with `Task<string> GetUrlAsync()` and `Dispose()`. The startup timeout defaults to 30 s; only tests pass
+   it (AC1, AC2, AC3):
    - Start with the contract above plus `UseShellExecute = false`, `CreateNoWindow = true`, `RedirectStandardOutput = true`.
    - A `TaskCompletionSource<string>` completes on the URL line and fails when `OutputDataReceived` delivers `null` (process
-     ended). Await it with `WaitAsync(30 s)`. On failure kill the process, so the next click starts clean.
-   - `Dispose()` calls `Kill(entireProcessTree: true)` if it is running.
+     ended). Await it with `WaitAsync(startupTimeout)`. On failure kill the process, so the next click starts clean.
+   - `Dispose()` and a failed start call `Kill(entireProcessTree: true)` and wait up to 5 s for the process to end.
 3. **App texts** – `Tray_Open` = "Abrir InfoPhoenix", `Tray_OpenFailed` = "Não foi possível abrir o InfoPhoenix.",
    `App_AlreadyRunning` = "O InfoPhoenix já está em execução. Veja o ícone na bandeja do sistema." (AC1, AC3, AC4)
 4. **`TrayApplicationContext`** – takes the Web path; adds the open item, a separator, then the existing "Exit"; left
@@ -76,7 +77,7 @@ project does not reference the Web, so build the solution first.
 | AC | Test | Type |
 |---|---|---|
 | AC1 | `WebProcess` starts the **real** Web exe from `src/.../bin/<Configuration>`; the URL starts with `http://127.0.0.1:` and `GET /` returns 200. Guards the whole contract. | Integration (App.Tests) |
-| AC2 | Fake Web, a temporary `.cmd` that echoes `INFOPHOENIX_URL=http://127.0.0.1:%RANDOM%` and then waits (`ping -n 60 127.0.0.1 >nul`): two calls without awaiting the first return the same URL. | Unit |
+| AC2 | Fake Web, a temporary `.cmd` that records each start in `starts.log`, echoes a fixed URL line and then waits: two calls without awaiting the first, and a later one, return the URL with a single start. | Unit |
 | AC2 | Fake Web that prints the URL and exits: a later call starts a new process. | Unit |
 | AC3 | Fake Web that exits without a URL, and a path that does not exist: `GetUrlAsync` throws. | Unit |
 | Exit | After `Dispose()` the real Web no longer accepts connections. | Integration |
