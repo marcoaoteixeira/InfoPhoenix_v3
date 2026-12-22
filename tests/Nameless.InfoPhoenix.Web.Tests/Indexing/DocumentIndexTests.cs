@@ -121,6 +121,7 @@ public sealed class DocumentIndexTests : IDisposable {
         var kept = Guid.NewGuid();
         index.Save(removed, collectionId, "a.txt", "jornal");
         index.Save(kept, collectionId, "b.txt", "jornal");
+        index.Commit();
 
         // act
         index.Remove(removed);
