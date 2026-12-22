@@ -92,7 +92,7 @@ Current stable versions on nuget.org, all Apache-2.0:
    | `Tray_LogOpenFailed` | Não foi possível abrir o arquivo de log. |
 
 8. **`TrayApplicationContext(string webPath, string logsDirectory, ILogger logger)`** (AC1–AC3) – menu: open, separator, logs
-   submenu, separator, "Exit". Both items call one `OpenLog(prefix)`: no file → information balloon; exception → log and error
+   submenu, separator, "Exit". Both items call one `OpenLog(prefix)`: no file → Information log line with the prefix and information balloon; exception → log and error
    balloon. `OpenWeb` logs its exception.
 9. **App `Program.cs`** – `using var logger`, one "started" line with the App version, `Application.ThreadException` and
    `AppDomain.CurrentDomain.UnhandledException` handlers, new constructor arguments.
@@ -112,7 +112,7 @@ Current stable versions on nuget.org, all Apache-2.0:
 | Menu | Submenu texts and order (extend the existing test). | Unit |
 | All | Both items open the file in the default program while it is being written; balloon when the `web-` files are removed; `.log` without a default program. | Manual (QA) |
 
-Tests always pass a temporary folder; nothing in `App.Tests` may use `LogFiles.DefaultDirectory`. The click test shows a real balloon for
+Tests always pass a temporary folder; `LogFiles.DefaultDirectory` is only compared as a string, never read or written. The click test shows a real balloon for
 a moment.
 
 ## Security
