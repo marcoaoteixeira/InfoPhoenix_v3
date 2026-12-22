@@ -127,13 +127,12 @@ runs). A direct `Dispose` closes everything before it returns. #28 will need the
 
 | AC | Tests |
 |---|---|
-| AC1 | Theory with text and search: coleção/colecao, colecao/coleção, COLEÇÃO/colecao, coleções/colecao, coleção/colecoes, imagens/imagem, jornais/jornal, comprou/comprar. One negative case: contrato/coleção finds nothing. |
+| AC1 | Theory with text and search: coleção/colecao, colecao/coleção, COLEÇÃO/colecao, coleções/colecao, imagens/imagem, jornais/jornal, comprou/comprar. One negative case: contrato/coleção finds nothing. |
 | AC1 | The analyzer gives no terms for "não" and for "nao". |
 | AC2 | Save the same id twice with different text: one document, only the new text is found, and file name and text are stored as given. |
 | AC3 | Two collections, remove one: its ids are gone and the other's remain. Also remove a single document. |
 | AC4 | Save, commit and dispose, then open a second `DocumentIndex` on the same folder: the id is listed. |
 | AC4 | Same, with nothing committed before the dispose: the id is still listed. |
-| – | An empty `write.lock` already in the folder: `Save` works. |
 | – | No index folder: `ListDocumentIds` returns an empty set. |
 
 The real kill is not automated: it needs a second process, and the result comes from Windows and Lucene, not from this code.
