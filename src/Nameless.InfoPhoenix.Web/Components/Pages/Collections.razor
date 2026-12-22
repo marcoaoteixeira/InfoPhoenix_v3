@@ -1,8 +1,11 @@
 @page "/collections"
+@using System.Data.Common
+@using Microsoft.EntityFrameworkCore
 @using Nameless.InfoPhoenix.Web.Collections
 @inject CollectionService Service
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
+@inject ILogger<Collections> Logger
 
 <PageTitle>@L["Collections_Title"] · InfoPhoenix</PageTitle>
 
@@ -18,17 +21,24 @@
     if (_collections.Count == 0) {
         <MudAlert Severity="Severity.Info">@L["Collections_Empty"]</MudAlert>
     } else {
-        foreach (var collection in _collections) {
-            @Row(collection)
-        }
+        <MudDropContainer T="Collection" @ref="_container" Items="_collections" ItemsSelector="@((_, _) => true)"
+                          ItemDropped="OnItemDroppedAsync" ItemRenderer="Row">
+            <ChildContent>
+                <MudDropZone T="Collection" Identifier="list" AllowReorder="true" />
+            </ChildContent>
+        </MudDropContainer>
     }
 }
 
 @code {
     private IReadOnlyList<Collection>? _collections;
+    private MudDropContainer<Collection>? _container;
 
     // One fragment for the row so the drag-and-drop list (#9) can reuse it as the item renderer.
     private RenderFragment<Collection> Row => collection => @<MudPaper Class="d-flex align-center pa-3 mb-2 gap-4" Outlined="true">
+        <MudDragHandle T="Collection" Class="d-flex" Style="cursor: grab;" title="@L["Collections_DragHandle"]">
+            <MudIcon Icon="@Icons.Material.Filled.DragIndicator" />
+        </MudDragHandle>
         <div style="flex: 1 1 0; min-width: 0;">
             <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Name"]</MudText>
             <MudText Class="text-truncate">@collection.Name</MudText>
@@ -53,7 +63,38 @@
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    private async Task LoadAsync() => _collections = await Service.ListAsync();
+    private async Task LoadAsync() {
+        _collections = await Service.ListAsync();
+
+        // MudDropContainer keeps its own copy of Items; without Refresh it keeps showing the stale list.
+        _container?.Refresh();
+    }
+
+    private async Task OnItemDroppedAsync(MudItemDropInfo<Collection> info) {
+        var current = _collections!;
+        var reordered = current.ToList();
+
+        reordered.Remove(info.Item!);
+        reordered.Insert(Math.Clamp(info.IndexInZone, 0, reordered.Count), info.Item!);
+
+        if (reordered.Select(item => item.Id).SequenceEqual(current.Select(item => item.Id))) {
+            return;
+        }
+
+        _collections = reordered;
+
+        // A database error must not break the circuit: report it like a failed reorder and reload the real order.
+        try {
+            if (!await Service.ReorderAsync([.. reordered.Select(item => item.Id)])) {
+                Snackbar.Add(L["Collections_Reorder_Failed"], Severity.Error);
+            }
+        } catch (Exception ex) when (ex is DbException or DbUpdateException) {
+            Logger.LogReorderFailure(ex);
+            Snackbar.Add(L["Collections_Reorder_Failed"], Severity.Error);
+        }
+
+        await LoadAsync();
+    }
 
     private async Task OpenDialogAsync(Collection? collection) {
         var parameters = new DialogParameters<CollectionDialog> { { x => x.Collection, collection } };
