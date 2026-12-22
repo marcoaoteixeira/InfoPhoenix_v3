@@ -63,6 +63,13 @@ public sealed class CollectionService(CollectionStore store) {
         return store.DeleteAsync(id, cancellationToken);
     }
 
+    /// <summary>
+    ///     Saves a new order. <see langword="false" /> when <paramref name="orderedIds" /> is not exactly the stored set.
+    /// </summary>
+    public Task<bool> ReorderAsync(IReadOnlyList<Guid> orderedIds, CancellationToken cancellationToken = default) {
+        return store.ReorderAsync(orderedIds, cancellationToken);
+    }
+
     private static (List<CollectionError> Errors, string Name, string Path) Validate(
         string? name, string? directoryPath, IReadOnlyList<Collection> existing, Guid? ignoreId) {
         var others = existing.Where(item => item.Id != ignoreId).ToList();

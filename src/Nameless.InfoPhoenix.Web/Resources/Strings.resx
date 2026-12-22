@@ -47,6 +47,8 @@
   <data name="Collections_Delete_Message" xml:space="preserve"><value>Excluir a coleção "{0}"? Os arquivos da pasta não serão apagados nem alterados.</value></data>
   <data name="Collections_Created" xml:space="preserve"><value>Coleção criada.</value></data>
   <data name="Collections_Updated" xml:space="preserve"><value>Coleção atualizada.</value></data>
+  <data name="Collections_DragHandle" xml:space="preserve"><value>Arrastar para reordenar</value></data>
+  <data name="Collections_Reorder_Failed" xml:space="preserve"><value>Não foi possível salvar a nova ordem. A lista foi recarregada.</value></data>
   <data name="Collections_Deleted" xml:space="preserve"><value>Coleção excluída.</value></data>
   <data name="Collections_Error_NameRequired" xml:space="preserve"><value>Informe o nome da coleção.</value></data>
   <data name="Collections_Error_NameTaken" xml:space="preserve"><value>Já existe uma coleção com este nome.</value></data>
