@@ -57,7 +57,7 @@
 
     private async Task OpenDialogAsync(Collection? collection) {
         var parameters = new DialogParameters<CollectionDialog> { { x => x.Collection, collection } };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = true };
         var title = L[collection is null ? "Collections_Dialog_CreateTitle" : "Collections_Dialog_EditTitle"];
 
         var dialog = await Dialogs.ShowAsync<CollectionDialog>(title, parameters, options);
