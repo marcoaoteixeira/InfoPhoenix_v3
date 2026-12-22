@@ -5,6 +5,7 @@
 @inject CollectionService Service
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
+@inject ILogger<Collections> Logger
 
 <PageTitle>@L["Collections_Title"] · InfoPhoenix</PageTitle>
 
@@ -83,6 +84,7 @@
                 Snackbar.Add(L["Collections_Reorder_Failed"], Severity.Error);
             }
         } catch (Exception ex) when (ex is DbException or DbUpdateException) {
+            Logger.LogReorderFailure(ex);
             Snackbar.Add(L["Collections_Reorder_Failed"], Severity.Error);
         }
 
