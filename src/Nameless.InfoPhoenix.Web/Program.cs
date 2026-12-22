@@ -69,6 +69,13 @@ public sealed class Program {
         // SQLite creates the file, not the folder. A migration failure crashes startup on purpose.
         Directory.CreateDirectory(app.Services.GetRequiredService<AppPaths>().DataDirectory);
         await using (var db = await app.Services.GetRequiredService<IDbContextFactory<InfoPhoenixDbContext>>().CreateDbContextAsync()) {
+            // A Web killed while migrating leaves EF Core's lock behind, and every later start would wait for it forever.
+            // Safe if another Web is migrating: SQLite makes this wait for its transaction.
+            // A migration that rebuilds a table needs more: see docs/plans/22-migration-lock-recovery.md (Risks).
+            if (File.Exists(app.Services.GetRequiredService<AppPaths>().DatabasePath)) {
+                await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS \"__EFMigrationsLock\"");
+            }
+
             await db.Database.MigrateAsync();
         }
 
