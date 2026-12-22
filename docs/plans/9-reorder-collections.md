@@ -85,6 +85,8 @@ Manual checklist (AC1 end to end):
 
 - **`IndexInZone` off-by-one when moving downward** (MudBlazor reports the index in the zone; semantics have varied across
   versions). The manual moves above catch it; fix by adjusting the insert index, not by changing the store.
+- **Upward drag placeholder (MudBlazor 9.16)**: when dragging upward over a row, the placeholder appears BELOW that row.
+  To land between A and B, hover A; to reach the very top, hover above the first row. The saved order always matches the preview.
 - **Container not re-rendering** after `_collections` is replaced – call `_container.Refresh()` after load (documented use of `Refresh`).
 - **Delete now loads all rows** instead of `ExecuteDeleteAsync` – irrelevant at tens of rows.
 - No keyboard/touch reordering – accepted for now (see decision).
