@@ -18,6 +18,7 @@ Out of scope: file logging and the logs menu (#13); graceful shutdown, bearer ke
 | Working directory | The folder of the Web executable |
 | Web → App | One stdout line once Kestrel is listening: `INFOPHOENIX_URL=http://127.0.0.1:<port>`. Other stdout lines are logs and are ignored. |
 | Startup failure | The process exits, or 30 s pass, before that line |
+| Lifetime | The Web never outlives the App (`KillOnParentExit = true`) |
 
 An older App may drive a newer Web, so from the first release on the prefix, the argument and the exe name must not change.
 
@@ -32,6 +33,7 @@ An older App may drive a newer Web, so from the first release on the prefix, the
 | One process | `WebProcess` keeps the startup `Task<string>`. Every call while starting or running gets the same task; a new process starts only when there is none or it has exited. This covers clicks during startup and a Web crash. All calls come from the UI thread, so no lock. | `SemaphoreSlim` or a state enum: not needed on one thread. |
 | UI thread | `async void` handler in the tray context, without `ConfigureAwait(false)`; the WinForms context brings it back to the UI thread. It catches every exception and shows the notification. | `Invoke`/`BeginInvoke` plumbing. |
 | Exit | Disposing the tray context disposes `WebProcess`, which **kills** the Web. `Program.Main` needs `using var context`, because `Application.Run` does not dispose it. #14 replaces the kill with a graceful stop. | Leave the Web running: orphan process. |
+| App killed or crashed | `ProcessStartInfo.KillOnParentExit = true` (new in .NET 11): the operating system ends the Web with the App, where `Dispose` never runs. | A static port, so the next App finds the old Web: the port can collide with other software, and the App would still need a way to identify and stop the old process. Hand-written Windows job object: interop code for what the framework already does. |
 | Single instance | Named mutex `Local\Nameless.InfoPhoenix.App` (one per Windows session), held for the life of `Main`. The second launch shows a short message box and exits, as in the POC. | `Global\` with the user's SID: only matters for one user in two sessions at once. |
 | App texts | `Resources/Strings.resx` (neutral pt-BR, `<NeutralLanguage>pt-BR</NeutralLanguage>`) and a small static `Strings` class over `ResourceManager`. | `IStringLocalizer`: needs DI and packages the App does not have. |
 
@@ -58,7 +60,8 @@ project does not reference the Web, so build the solution first.
 2. **App `Web/WebProcess.cs`** – `internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout = null) :
    IDisposable` with `Task<string> GetUrlAsync()` and `Dispose()`. The startup timeout defaults to 30 s; only tests pass
    it (AC1, AC2, AC3):
-   - Start with the contract above plus `UseShellExecute = false`, `CreateNoWindow = true`, `RedirectStandardOutput = true`.
+   - Start with the contract above plus `UseShellExecute = false`, `CreateNoWindow = true`, `RedirectStandardOutput = true`,
+     `KillOnParentExit = true`.
    - A `TaskCompletionSource<string>` completes on the URL line and fails when `OutputDataReceived` delivers `null` (process
      ended). Await it with `WaitAsync(startupTimeout)`. On failure kill the process, so the next click starts clean.
    - `Dispose()` and a failed start call `Kill(entireProcessTree: true)` and wait up to 5 s for the process to end.
@@ -81,6 +84,7 @@ project does not reference the Web, so build the solution first.
 | AC2 | Fake Web that prints the URL and exits: a later call starts a new process. | Unit |
 | AC3 | Fake Web that exits without a URL, and a path that does not exist: `GetUrlAsync` throws. | Unit |
 | Exit | After `Dispose()` the real Web no longer accepts connections. | Integration |
+| App killed | Force-kill the App: the Web process ends too. No automated test, because it needs an intermediate parent process to kill. | Manual |
 | All | Browser opening, notification, double-click, second launch, no console window, no Web process left after Exit; once with a published Web in `web\`. | Manual (QA) |
 
 Test project notes (tried in a prototype):
@@ -98,8 +102,6 @@ Test project notes (tried in a prototype):
 
 ## Risks
 
-- **App killed or crashed**: the Web keeps running, and the next App starts another one. Accepted; Windows job objects would fix
-  it if it happens in practice.
 - **Slow first start**: nothing is shown while the Web starts, and each extra click opens one more tab (never one more process).
 - **Merge with #6**: both edit the Web `Program.cs`; this change is one statement next to `RunAsync`.
 - **Startup work in #6**: migrations that run before Kestrel listens count towards the 30 s limit.
