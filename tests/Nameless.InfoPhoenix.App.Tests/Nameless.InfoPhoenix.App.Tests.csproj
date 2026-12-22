@@ -3,6 +3,8 @@
 	<PropertyGroup>
 		<TargetFramework>net11.0-windows</TargetFramework>
 		<UseWindowsForms>true</UseWindowsForms>
+		<!-- The referenced Web app is self-contained; tests run framework-dependent. -->
+		<ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -11,6 +13,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\Nameless.InfoPhoenix.App\Nameless.InfoPhoenix.App.csproj" />
+		<!-- Not referenced, only built first: tests start its executable. -->
+		<ProjectReference Include="..\..\src\Nameless.InfoPhoenix.Web\Nameless.InfoPhoenix.Web.csproj" ReferenceOutputAssembly="false" />
 	</ItemGroup>
 
 </Project>
