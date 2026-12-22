@@ -63,7 +63,12 @@
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    private async Task LoadAsync() => _collections = await Service.ListAsync();
+    private async Task LoadAsync() {
+        _collections = await Service.ListAsync();
+
+        // MudDropContainer keeps its own copy of Items; without Refresh it keeps showing the stale list.
+        _container?.Refresh();
+    }
 
     private async Task OnItemDroppedAsync(MudItemDropInfo<Collection> info) {
         var current = _collections!;
@@ -89,7 +94,6 @@
         }
 
         await LoadAsync();
-        _container?.Refresh();
     }
 
     private async Task OpenDialogAsync(Collection? collection) {
