@@ -8,6 +8,9 @@ and previewed.
 
 - **Everything written** – code, comments, docs, specs, plans, ADRs, commit messages, artifacts – is in **English**.
 - **Conversation with the user** is in **Portuguese (Brazil)**.
+- **User-visible text** (UI, dialogs, validation, tooltips, `aria-label`, page titles) is in **Portuguese (Brazil)**
+  and comes from `Resources/Strings.resx` via `IStringLocalizer<Strings>` – never hard-coded in Razor/C#.
+  Code, identifiers, resource keys, comments and docs stay in English. The UI culture is fixed to `pt-BR`.
 
 ## Projects
 

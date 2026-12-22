@@ -42,7 +42,26 @@ public class PageRoutingTests(InfoPhoenixWebFactory factory) : IClassFixture<Inf
         var html = await client.GetStringAsync("/Error", TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Contains("Something went wrong", html, StringComparison.Ordinal);
+        Assert.Contains("Algo deu errado", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Something went wrong", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenBrowserAsksForEnglish_ThenErrorPageIsStillPtBr() {
+        // arrange
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en-US");
+
+        // act
+        var html = await client.GetStringAsync("/Error", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Contains("lang=\"pt-BR\"", html, StringComparison.Ordinal);
+        Assert.Contains("Algo deu errado", html, StringComparison.Ordinal);
+        Assert.Contains("Reconectando ao servidor...", html, StringComparison.Ordinal);
+        Assert.Contains("Tentar novamente", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Something went wrong", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Rejoining the server", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -54,6 +73,6 @@ public class PageRoutingTests(InfoPhoenixWebFactory factory) : IClassFixture<Inf
         var html = await client.GetStringAsync("/settings", TestContext.Current.CancellationToken);
 
         // assert
-        Assert.DoesNotContain("Application settings", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Configurações do aplicativo", html, StringComparison.Ordinal);
     }
 }

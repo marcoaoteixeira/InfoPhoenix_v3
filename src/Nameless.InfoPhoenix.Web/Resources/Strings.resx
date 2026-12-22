@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Layout_ToggleMenu" xml:space="preserve"><value>Alternar menu</value></data>
+  <data name="Layout_ToggleDarkMode" xml:space="preserve"><value>Alternar modo escuro</value></data>
+  <data name="Layout_SwitchToLight" xml:space="preserve"><value>Mudar para o modo claro</value></data>
+  <data name="Layout_SwitchToDark" xml:space="preserve"><value>Mudar para o modo escuro</value></data>
+  <data name="Layout_ChooseTheme" xml:space="preserve"><value>Escolher tema</value></data>
+  <data name="Layout_Version" xml:space="preserve"><value>Versão {0}</value></data>
+  <data name="Layout_UnhandledError" xml:space="preserve"><value>Ocorreu um erro inesperado.</value></data>
+  <data name="Layout_Reload" xml:space="preserve"><value>Recarregar</value></data>
+  <data name="Theme_raw-sienna" xml:space="preserve"><value>Siena Natural</value></data>
+  <data name="Theme_burnt-sienna" xml:space="preserve"><value>Siena Queimada</value></data>
+  <data name="Theme_antwarp-blue" xml:space="preserve"><value>Azul Antuérpia</value></data>
+  <data name="Nav_Search" xml:space="preserve"><value>Pesquisa</value></data>
+  <data name="Nav_Collections" xml:space="preserve"><value>Coleções</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Configurações</value></data>
+  <data name="Search_Title" xml:space="preserve"><value>Pesquisa</value></data>
+  <data name="Search_Description" xml:space="preserve"><value>Pesquise em todas as coleções de documentos. Em breve.</value></data>
+  <data name="Collections_Title" xml:space="preserve"><value>Coleções</value></data>
+  <data name="Collections_Description" xml:space="preserve"><value>Gerencie as coleções de documentos. Em breve.</value></data>
+  <data name="Settings_Title" xml:space="preserve"><value>Configurações</value></data>
+  <data name="Settings_Description" xml:space="preserve"><value>Configurações do aplicativo. Em breve.</value></data>
+  <data name="Error_Title" xml:space="preserve"><value>Algo deu errado</value></data>
+  <data name="Error_Description" xml:space="preserve"><value>Ocorreu um erro ao processar a sua solicitação.</value></data>
+  <data name="Error_RequestId" xml:space="preserve"><value>ID da solicitação:</value></data>
+  <data name="NotFound_Title" xml:space="preserve"><value>Não encontrado</value></data>
+  <data name="NotFound_Description" xml:space="preserve"><value>Desculpe, o conteúdo que você procura não existe.</value></data>
+  <data name="Reconnect_FirstAttempt" xml:space="preserve"><value>Reconectando ao servidor...</value></data>
+  <data name="Reconnect_RepeatedAttemptPrefix" xml:space="preserve"><value>Falha ao reconectar... nova tentativa em</value></data>
+  <data name="Reconnect_RepeatedAttemptSuffix" xml:space="preserve"><value>segundos.</value></data>
+  <data name="Reconnect_Failed" xml:space="preserve"><value>Falha ao reconectar.</value></data>
+  <data name="Reconnect_FailedHint" xml:space="preserve"><value>Tente novamente ou recarregue a página.</value></data>
+  <data name="Reconnect_Retry" xml:space="preserve"><value>Tentar novamente</value></data>
+  <data name="Reconnect_Paused" xml:space="preserve"><value>A sessão foi pausada pelo servidor.</value></data>
+  <data name="Reconnect_ResumeFailed" xml:space="preserve"><value>Falha ao retomar a sessão.</value></data>
+  <data name="Reconnect_Resume" xml:space="preserve"><value>Retomar</value></data>
+</root>

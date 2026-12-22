@@ -11,17 +11,17 @@
         <MudIconButton Icon="@Icons.Material.Filled.Menu"
                        Color="Color.Inherit"
                        Edge="Edge.Start"
-                       aria-label="Toggle menu"
+                       aria-label="@L["Layout_ToggleMenu"]"
                        OnClick="ToggleDrawer" />
         <img src="@Assets["img/logo.png"]" alt="" class="app-logo ml-2" width="32" height="32" />
         <MudText Typo="Typo.h6" Class="ml-2">InfoPhoenix</MudText>
 
         <MudSpacer />
 
-        <MudTooltip Text="@(_isDarkMode ? "Switch to light mode" : "Switch to dark mode")">
+        <MudTooltip Text="@(_isDarkMode ? L["Layout_SwitchToLight"] : L["Layout_SwitchToDark"])">
             <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
                            Color="Color.Inherit"
-                           aria-label="Toggle dark mode"
+                           aria-label="@L["Layout_ToggleDarkMode"]"
                            OnClick="ToggleDarkMode" />
         </MudTooltip>
 
@@ -29,12 +29,12 @@
                  Color="Color.Inherit"
                  AnchorOrigin="Origin.BottomRight"
                  TransformOrigin="Origin.TopRight"
-                 aria-label="Choose theme">
+                 aria-label="@L["Layout_ChooseTheme"]">
             @foreach (var theme in ThemeCatalog.All) {
                 <MudMenuItem OnClick="() => SelectTheme(theme)">
                     <div class="d-flex align-center gap-3">
                         <span class="theme-swatch" style="background-color: @theme.Swatch"></span>
-                        <MudText Typo="Typo.body2">@theme.DisplayName</MudText>
+                        <MudText Typo="Typo.body2">@L[$"Theme_{theme.Key}"]</MudText>
                         @if (theme == _theme) {
                             <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="ml-auto" />
                         }
@@ -47,7 +47,7 @@
     <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Responsive">
         <div class="drawer-content">
             <NavMenu />
-            <MudText Typo="Typo.caption" Class="app-version">Version @AppInfo.Version</MudText>
+            <MudText Typo="Typo.caption" Class="app-version">@L["Layout_Version", AppInfo.Version]</MudText>
         </div>
     </MudDrawer>
 
@@ -59,8 +59,8 @@
 </MudLayout>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    @L["Layout_UnhandledError"]
+    <a href="." class="reload">@L["Layout_Reload"]</a>
     <span class="dismiss">🗙</span>
 </div>
 

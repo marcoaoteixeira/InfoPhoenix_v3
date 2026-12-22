@@ -5,6 +5,9 @@
 		     The App starts this process with CreateNoWindow, so no console is shown. -->
 		<OutputType>Exe</OutputType>
 		<RootNamespace>Nameless.InfoPhoenix.Web</RootNamespace>
+		<NeutralLanguage>pt-BR</NeutralLanguage>
+		<!-- Ship only pt-BR satellite resources (e.g. MudBlazor.Translations) instead of every language. -->
+		<SatelliteResourceLanguages>pt-BR;pt</SatelliteResourceLanguages>
 		<BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<SelfContained>true</SelfContained>
@@ -13,6 +16,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="MudBlazor" />
+		<PackageReference Include="MudBlazor.Translations" />
 	</ItemGroup>
 
 	<ItemGroup>
