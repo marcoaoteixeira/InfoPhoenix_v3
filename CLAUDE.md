@@ -66,6 +66,8 @@ InfoPhoenix_v3.slnx   solution (slnx format)
 - Documents (specs/plans/ADRs) go in `docs/`.
 - `.gitignore`, `.gitattributes` and similar files are provided by the user – do not create/change them unless asked.
 - Git: never commit or push without an explicit request.
+- **No direct pushes to `main`**: every change goes through a branch (`<type>/<short-description>`, e.g.
+  `feat/collections-crud`) pushed to `origin`, then a pull request into `main`.
 - **Every commit message follows [Conventional Commits](https://www.conventionalcommits.org/)**
   (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `build:`, `ci:` …, optional scope, e.g. `feat(web): …`).
 - **Work tracking**: features are tracked in the GitHub Project **"InfoPhoenix v3"**
