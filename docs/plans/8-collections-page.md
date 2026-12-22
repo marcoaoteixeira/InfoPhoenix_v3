@@ -74,3 +74,81 @@ bUnit need JS-interop and provider setup that costs more than it proves here.
 - **Dialog default focus/Enter** behavior in MudBlazor dialogs can differ from expectation – verify in the manual pass.
 
 No ADR needed: routine UI on an existing service; no framework, external API or data-model change.
+
+## Addendum: folder picker
+
+Scope added to #8 by the user: a way to pick the folder for the path field instead of typing it. Supersedes "No folder picker"
+in the *Path input* row above; everything else in that row stays (the text field remains editable for typing/pasting).
+
+**Chosen approach (user decision):** an in-app folder browser. A browser's native picker cannot return absolute paths, and
+native Windows dialogs from the Web process were rejected. The Web runs on the user's own machine under the user's account,
+so the server lists drives and subfolders and a MudBlazor dialog lets the user navigate and select one.
+
+| Topic | Decision | Alternative (rejected) |
+|---|---|---|
+| UI shape | `Components/Pages/FolderPickerDialog.razor`: a header line with an "up" icon button and the current location (full path, or "Unidades" at the top), then a `MudList<string>` of subfolders (folder icon + name; click = navigate into it). Actions: Cancelar / Selecionar. | `MudTreeView` with lazy `ServerData` – more state (expanded/selected/loading per node), harder to keep simple; `MudBreadcrumbs` – link/`href`-based, awkward for callback navigation. |
+| Opening | Adornment icon button on the path field in `CollectionDialog`: `Adornment="Adornment.End"`, `AdornmentIcon="@Icons.Material.Filled.FolderOpen"`, `OnAdornmentClick`, `AdornmentAriaLabel = L["Collections_Browse"]`. Not usable while `_saving`. Opens with `MaxWidth.Small`, `FullWidth`, `CloseOnEscapeKey = true`, `BackdropClick = false`. | Separate button next to the field – more layout, same effect. |
+| Start location | `FolderBrowser.ResolveStart(_path)`: the field's current value if it is a fully qualified, existing folder (normalized); otherwise `null` → drives list. | Always start at drives – edit flow would force re-navigation. |
+| Navigation | Click folder → `current = folder`. Up → `FolderBrowser.GetParent(current)`; `null` at a drive root → drives list. Up disabled on the drives list. | – |
+| Selecting | "Selecionar" selects the **current** folder (the one being shown), disabled on the drives list. Drive roots (`C:\`) are selectable – the service accepts them. Closes with `DialogResult.Ok(path)`; `CollectionDialog` then calls `OnPathChanged(path)` (sets the field, clears the server error). Cancel/Esc → field unchanged. | Select-by-highlighting a list item – extra selection state. |
+| Validation | None in the picker. All `CollectionService` checks still run on Save (taken path, vanished folder, …). | – |
+| Server helper | `Collections/FolderBrowser.cs`, **static** class, no DI (pure BCL file system calls, tested against real temp folders): `GetDrives()` – `DriveInfo.GetDrives()` where `IsReady`, `RootDirectory.FullName`, sorted; `GetSubfolders(string path)` – `Directory.EnumerateDirectories(path, "*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden \| FileAttributes.System })`, sorted by name `OrdinalIgnoreCase`, returns full paths; `UnauthorizedAccessException`/`IOException` (incl. not found, path is a file) → empty list; `GetParent(string path)` – `Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path))`-style, `null` at a root; `ResolveStart(string? value)` – trim, `Path.IsPathFullyQualified` + `Directory.Exists` → `Path.TrimEndingDirectorySeparator(Path.GetFullPath(value))` (root stays `C:\`), else `null`. | Injectable `IFolderBrowser` – an interface with one implementation, only useful for mocking that we don't need. |
+| Hidden/system folders | Skipped (`$Recycle.Bin`, `System Volume Information`, `AppData`, legacy junctions). Such folders can still be typed/pasted. | Show them – noise and access-denied junctions. |
+| Unreadable/empty folder | Same empty state "Nenhuma subpasta." – no separate access-denied message. | Distinct error text – more code for a rare case. |
+| Display name | Subfolder: `Path.GetFileName(path)`; drive: full root (`C:\`). | – |
+
+New `Strings.resx` keys (pt-BR):
+
+| Key | Value |
+|---|---|
+| `Collections_Browse` | `Procurar pasta` (adornment aria-label) |
+| `Collections_Picker_Title` | `Selecionar pasta` |
+| `Collections_Picker_Drives` | `Unidades` |
+| `Collections_Picker_Up` | `Pasta acima` (aria-label + tooltip) |
+| `Collections_Picker_Empty` | `Nenhuma subpasta.` |
+| `Collections_Picker_Select` | `Selecionar` |
+
+`Common_Cancel` is reused. All literals stay in `.razor` (`@code`) so `StringsTests` sees them.
+
+### Tasks (build order)
+
+1. `Collections/FolderBrowser.cs` + `tests/Nameless.InfoPhoenix.Web.Tests/Collections/FolderBrowserTests.cs`.
+2. `Strings.resx` keys above.
+3. `FolderPickerDialog.razor` (parameter `string? InitialPath`).
+4. `CollectionDialog.razor`: adornment button → open picker → apply result via `OnPathChanged`.
+5. Manual pass (below).
+
+### Tests – `FolderBrowserTests` (real temp folders, deleted in `Dispose`)
+
+Must:
+- `GetSubfolders` returns only directories (files ignored), as full paths, sorted case-insensitively (`b`, `A`, `c` → `A`, `b`, `c`).
+- Hidden folder and system folder (`File.SetAttributes`) are not returned.
+- Non-existent path → empty, no exception; path that is a file → empty, no exception.
+- `ResolveStart`: existing folder → normalized full path (trailing separator removed, surrounding spaces trimmed); `null`, blank,
+  relative path, non-existent folder, file path → `null`; drive root (`C:\`) → `C:\`.
+- `GetParent`: `C:\a\b` → `C:\a`; `C:\a\` → `C:\`; `C:\` → `null`.
+- `GetDrives` is non-empty and every entry is a root (`Path.GetPathRoot(x) == x`) that exists.
+
+Should:
+- Empty folder → empty list.
+- (Access-denied folders are not unit-tested – ACL setup is brittle; covered by the catch and the manual pass.)
+
+### Manual checklist additions
+
+- Folder icon on the path field opens "Selecionar pasta"; new collection → drives list; edit → starts in the collection's folder.
+- Typed valid existing path → picker starts there; typed garbage → drives list.
+- Navigate into folders, up to the root, up again to "Unidades"; Up disabled on drives; Selecionar disabled on drives.
+- Hidden/system folders (e.g. `C:\$Recycle.Bin`, `%USERPROFILE%\AppData`) not listed.
+- Access-denied folder (e.g. `C:\System Volume Information` typed as start, or another user's profile) → "Nenhuma subpasta.", no error UI.
+- Selecionar fills the field and clears a previous path error; Cancelar and Esc leave the field unchanged and keep the collection dialog open (Esc must not close both dialogs).
+- Selecting a path already used by another collection → "already used" error on Save (service validation still applies).
+- Disconnected mapped network drive does not appear or hang the list.
+
+### Risks
+
+- **Nested-dialog Esc**: Esc in the picker could also close `CollectionDialog`; verify, and if so the picker is the one to fix.
+- **Slow drives**: `DriveInfo.IsReady` / enumeration on a disconnected network or optical drive can block the circuit for seconds. Accepted
+  for a single-user local app; if it shows up in the manual pass, wrap the calls in `Task.Run` – no further design.
+- **Large folders** (thousands of subfolders) render a long list – acceptable; no paging.
+
+No ADR needed: UI addition inside an existing feature; no framework, external API or data-model change. No new packages, no DI registration, no endpoints.
