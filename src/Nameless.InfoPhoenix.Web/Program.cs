@@ -7,6 +7,7 @@ using MudBlazor.Translations;
 using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Components;
 using Nameless.InfoPhoenix.Web.Data;
+using Nameless.InfoPhoenix.Web.Documents;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 using Nameless.InfoPhoenix.Web.Theming;
 using Serilog;
@@ -37,6 +38,8 @@ public sealed class Program {
         });
         builder.Services.AddSingleton<AppPaths>();
         builder.Services.AddSingleton<UiPreferencesStore>();
+        builder.Services.AddSingleton<IDocumentReader, TxtDocumentReader>();
+        builder.Services.AddSingleton<DocumentReaders>();
 
         // One more provider next to the default ones. The tray App relies on the folder and the "web-" prefix.
         builder.Services.AddSingleton<ILoggerProvider>(sp => new SerilogLoggerProvider(
