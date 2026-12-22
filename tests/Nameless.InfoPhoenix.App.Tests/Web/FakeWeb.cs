@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Nameless.InfoPhoenix.App.Web;
 
 /// <summary>
@@ -32,6 +34,18 @@ internal sealed class FakeWeb : IDisposable {
         : 0;
 
     public void Dispose() {
-        Directory.Delete(Folder, recursive: true);
+        var elapsed = Stopwatch.StartNew();
+
+        // Child processes of a killed fake may take a moment to die, and the folder is their working directory.
+        while (true) {
+            try {
+                Directory.Delete(Folder, recursive: true);
+
+                return;
+            }
+            catch (IOException) when (elapsed.Elapsed < TimeSpan.FromSeconds(10)) {
+                Thread.Sleep(50);
+            }
+        }
     }
 }
