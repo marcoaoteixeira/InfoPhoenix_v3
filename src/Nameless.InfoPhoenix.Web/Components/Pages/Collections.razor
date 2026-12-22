@@ -1,6 +1,94 @@
 @page "/collections"
+@using Nameless.InfoPhoenix.Web.Collections
+@inject CollectionService Service
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
 
 <PageTitle>@L["Collections_Title"] · InfoPhoenix</PageTitle>
 
-<MudText Typo="Typo.h4" GutterBottom="true">@L["Collections_Title"]</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary">@L["Collections_Description"]</MudText>
+<div class="d-flex align-center justify-space-between mb-4">
+    <div>
+        <MudText Typo="Typo.h4" GutterBottom="true">@L["Collections_Title"]</MudText>
+        <MudText Typo="Typo.body1" Color="Color.Secondary">@L["Collections_Description"]</MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => OpenDialogAsync(null)">@L["Collections_Add"]</MudButton>
+</div>
+
+@if (_collections is not null) {
+    if (_collections.Count == 0) {
+        <MudAlert Severity="Severity.Info">@L["Collections_Empty"]</MudAlert>
+    } else {
+        foreach (var collection in _collections) {
+            @Row(collection)
+        }
+    }
+}
+
+@code {
+    private IReadOnlyList<Collection>? _collections;
+
+    // One fragment for the row so the drag-and-drop list (#9) can reuse it as the item renderer.
+    private RenderFragment<Collection> Row => collection => @<MudPaper Class="d-flex align-center pa-3 mb-2 gap-4" Outlined="true">
+        <div style="flex: 1 1 0; min-width: 0;">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Name"]</MudText>
+            <MudText Class="text-truncate">@collection.Name</MudText>
+        </div>
+        <div style="flex: 2 1 0; min-width: 0;">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Path"]</MudText>
+            <MudTooltip Text="@collection.DirectoryPath">
+                <MudText Class="text-truncate">@collection.DirectoryPath</MudText>
+            </MudTooltip>
+        </div>
+        <div style="flex: 0 0 11rem;">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_LastIndexed"]</MudText>
+            <MudText>@(collection.LastIndexedAt?.ToLocalTime().ToString("g") ?? L["Collections_NeverIndexed"].Value)</MudText>
+        </div>
+        <MudTooltip Text="@L["Collections_Edit"]">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@L["Collections_Edit"]" OnClick="() => OpenDialogAsync(collection)" />
+        </MudTooltip>
+        <MudTooltip Text="@L["Collections_Delete"]">
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@L["Collections_Delete"]" OnClick="() => DeleteAsync(collection)" />
+        </MudTooltip>
+    </MudPaper>;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync() => _collections = await Service.ListAsync();
+
+    private async Task OpenDialogAsync(Collection? collection) {
+        var parameters = new DialogParameters<CollectionDialog> { { x => x.Collection, collection } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = true };
+        var title = L[collection is null ? "Collections_Dialog_CreateTitle" : "Collections_Dialog_EditTitle"];
+
+        var dialog = await Dialogs.ShowAsync<CollectionDialog>(title, parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false }) {
+            if (result.Data is true) {
+                Snackbar.Add(L[collection is null ? "Collections_Created" : "Collections_Updated"], Severity.Success);
+            } else {
+                Snackbar.Add(L["Collections_Error_NotFound"], Severity.Error);
+            }
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(Collection collection) {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            L["Collections_Delete_Title"],
+            L["Collections_Delete_Message", collection.Name].Value,
+            yesText: L["Collections_Delete"],
+            cancelText: L["Common_Cancel"]);
+
+        if (confirmed is not true) {
+            return;
+        }
+
+        if (await Service.DeleteAsync(collection.Id)) {
+            Snackbar.Add(L["Collections_Deleted"], Severity.Success);
+        } else {
+            Snackbar.Add(L["Collections_Error_NotFound"], Severity.Error);
+        }
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,124 @@
+@using Nameless.InfoPhoenix.Web.Collections
+@inject CollectionService Collections
+@inject IDialogService Dialogs
+
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form">
+            <MudTextField T="string" Label="@L["Collections_Field_Name"]"
+                          Value="_name" ValueChanged="OnNameChanged" Immediate="true" AutoFocus="true"
+                          Required="true" RequiredError="@L["Collections_Error_NameRequired"]"
+                          Error="@(_nameError is not null)" @bind-ErrorText="_nameError"
+                          OnKeyDown="OnKeyDownAsync" />
+            <MudTextField T="string" Label="@L["Collections_Field_Path"]"
+                          HelperText="@L["Collections_Field_PathHelp"]"
+                          Value="_path" ValueChanged="OnPathChanged" Immediate="true"
+                          Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.FolderOpen"
+                          AdornmentAriaLabel="@L["Collections_Browse"]" OnAdornmentClick="BrowseAsync"
+                          Required="true" RequiredError="@L["Collections_Error_PathRequired"]"
+                          Error="@(_pathError is not null)" @bind-ErrorText="_pathError"
+                          OnKeyDown="OnKeyDownAsync" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Disabled="_saving" OnClick="Cancel">@L["Common_Cancel"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">@L["Common_Save"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>The collection being edited; <see langword="null"/> to create a new one.</summary>
+    [Parameter] public Collection? Collection { get; set; }
+
+    private MudForm _form = default!;
+    private string? _name;
+    private string? _path;
+    private string? _nameError;
+    private string? _pathError;
+    private bool _saving;
+
+    protected override void OnInitialized() {
+        _name = Collection?.Name;
+        _path = Collection?.DirectoryPath;
+    }
+
+    private void OnNameChanged(string? value) {
+        _name = value;
+        _nameError = null;
+    }
+
+    private void OnPathChanged(string? value) {
+        _path = value;
+        _pathError = null;
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs args) {
+        if (args.Key == "Enter") {
+            await SaveAsync();
+        }
+    }
+
+    private async Task BrowseAsync() {
+        if (_saving) {
+            return;
+        }
+
+        var parameters = new DialogParameters<FolderPickerDialog> { { x => x.InitialPath, FolderBrowser.ResolveStart(_path) } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = true };
+
+        var dialog = await Dialogs.ShowAsync<FolderPickerDialog>(L["Collections_Picker_Title"], parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: string path }) {
+            OnPathChanged(path);
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SaveAsync() {
+        if (_saving) {
+            return;
+        }
+
+        _saving = true;
+        try {
+            await _form.ValidateAsync();
+            if (!_form.IsValid) {
+                return;
+            }
+
+            var result = Collection is null
+                ? await Collections.CreateAsync(_name, _path)
+                : await Collections.UpdateAsync(Collection.Id, _name, _path);
+
+            if (result.Succeeded) {
+                MudDialog.Close(DialogResult.Ok(true));
+                return;
+            }
+
+            foreach (var error in result.Errors) {
+                switch (error) {
+                    case CollectionError.NameRequired:
+                    case CollectionError.NameTaken:
+                        _nameError = L[$"Collections_Error_{error}"];
+                        break;
+                    case CollectionError.PathRequired:
+                    case CollectionError.PathInvalid:
+                    case CollectionError.PathNotFound:
+                    case CollectionError.PathTaken:
+                        _pathError = L[$"Collections_Error_{error}"];
+                        break;
+                    case CollectionError.NotFound:
+                        // Closing with false tells the page the collection is gone, so it reports and reloads.
+                        MudDialog.Close(DialogResult.Ok(false));
+                        return;
+                }
+            }
+        } finally {
+            _saving = false;
+        }
+    }
+}
