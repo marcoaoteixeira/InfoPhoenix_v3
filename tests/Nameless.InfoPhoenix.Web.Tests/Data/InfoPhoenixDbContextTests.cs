@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Infrastructure;
@@ -24,6 +26,9 @@ public class InfoPhoenixDbContextTests {
         Assert.True(File.Exists(paths.DatabasePath));
         Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken));
         Assert.Empty(await db.Collections.ToListAsync(TestContext.Current.CancellationToken));
+        // EF Core sets WAL only on a database it creates, so startup must not create the file before it does.
+        Assert.Equal("wal", await db.Database.SqlQueryRaw<string>("PRAGMA journal_mode").AsAsyncEnumerable()
+                                    .SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -61,6 +66,48 @@ public class InfoPhoenixDbContextTests {
                 Directory.Delete(dataDirectory, recursive: true);
             }
         }
+    }
+
+    [Theory]
+    [InlineData(false)] // killed in the first migration
+    [InlineData(true)] // lock left on a database that holds data
+    public async Task WhenAKilledWebLeftTheMigrationLock_ThenStartsAndKeepsData(bool withData) {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var dataDirectory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dataDirectory);
+        var options = new DbContextOptionsBuilder<InfoPhoenixDbContext>()
+            .UseSqlite($"Data Source={Path.Combine(dataDirectory, "infophoenix.db")};Pooling=False")
+            .Options;
+        var collection = new Collection { Id = Guid.NewGuid(), Name = "Coleção", DirectoryPath = @"C:\Docs" };
+        Collection[] expected = withData ? [collection] : [];
+
+        await using (var db = new InfoPhoenixDbContext(options)) {
+            if (withData) {
+                await db.Database.MigrateAsync(cancellationToken);
+                db.Collections.Add(collection);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            // Not disposed on purpose: this leaves behind what a kill leaves.
+            await db.GetService<IHistoryRepository>().AcquireDatabaseLockAsync(cancellationToken);
+        }
+
+        // act
+        // Without the recovery the host waits for the lock forever.
+        var factory = new InfoPhoenixWebFactory(dataDirectory);
+        await Task.Run(() => factory.Services, cancellationToken).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+
+        // assert
+        await using (var db = new InfoPhoenixDbContext(options)) {
+            Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+            Assert.Equal(expected.Select(c => (c.Id, c.Name)),
+                         (await db.Collections.ToListAsync(cancellationToken)).Select(c => (c.Id, c.Name)));
+        }
+
+        // Not in a finally: a stuck host keeps the database open, and the IOException would hide the TimeoutException.
+        await factory.DisposeAsync();
+        Directory.Delete(dataDirectory, recursive: true);
     }
 
     [Fact]
