@@ -129,7 +129,7 @@ projects, but the lessons still apply:
   ├─ web\                           Web binaries (replaced by updates)
   ├─ web.previous\                  previous Web version (rollback)
   ├─ data\                          SQLite database, Lucene index, ui-preferences.json
-  ├─ logs\                          App and Web logs
+  ├─ logs\                          daily logs (Serilog): win-*.log (App), web-*.log (Web)
   └─ backups\                       database backups
   ```
 

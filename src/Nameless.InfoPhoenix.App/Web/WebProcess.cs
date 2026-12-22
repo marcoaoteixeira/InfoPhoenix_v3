@@ -33,7 +33,8 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
     private async Task<string> StartAsync() {
         Stop();
 
-        var url = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // null: the output ended without the URL.
+        var url = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var process = new Process {
             StartInfo = new ProcessStartInfo(executablePath, "--urls http://127.0.0.1:0") {
                 // The Web finds its static assets relative to the working directory.
@@ -48,7 +49,7 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
 
         process.OutputDataReceived += (_, e) => {
             if (e.Data is null) {
-                url.TrySetException(new InvalidOperationException("The Web process ended without reporting its URL."));
+                url.TrySetResult(result: null);
             }
             else if (e.Data.StartsWith(UrlPrefix, StringComparison.Ordinal)) {
                 url.TrySetResult(e.Data[UrlPrefix.Length..]);
@@ -62,7 +63,17 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
         process.BeginOutputReadLine();
 
         try {
-            return await url.Task.WaitAsync(_startupTimeout);
+            var reported = await url.Task.WaitAsync(_startupTimeout);
+
+            if (reported is not null) {
+                return reported;
+            }
+
+            await process.WaitForExitAsync().WaitAsync(_startupTimeout);
+
+            // In hexadecimal: 0xE0434352 is an unhandled .NET exception.
+            throw new InvalidOperationException(
+                $"The Web process ended without reporting its URL (exit code 0x{process.ExitCode:X8}).");
         }
         catch {
             Stop();

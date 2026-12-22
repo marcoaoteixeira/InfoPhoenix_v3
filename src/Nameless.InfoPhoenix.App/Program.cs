@@ -1,3 +1,4 @@
+using Nameless.InfoPhoenix.App.Logging;
 using Nameless.InfoPhoenix.App.Resources;
 using Nameless.InfoPhoenix.App.Tray;
 
@@ -22,8 +23,17 @@ internal static class Program {
             return;
         }
 
+        var logsDirectory = LogFiles.DefaultDirectory;
+        using var logger = LogFiles.CreateLogger(logsDirectory);
+        logger.Information("InfoPhoenix App {Version} started.", Application.ProductVersion);
+
+        // An exception on the UI thread is logged instead of shown in the WinForms dialog; the App keeps running.
+        Application.ThreadException += (_, e) => logger.Error(e.Exception, "Unhandled exception on the UI thread.");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            logger.Fatal(e.ExceptionObject as Exception, "The App crashed.");
+
         using var context = new TrayApplicationContext(
-            ResolveWebPath(Environment.GetEnvironmentVariable("INFOPHOENIX_WEB_PATH")));
+            ResolveWebPath(Environment.GetEnvironmentVariable("INFOPHOENIX_WEB_PATH")), logsDirectory, logger);
 
         Application.Run(context);
     }

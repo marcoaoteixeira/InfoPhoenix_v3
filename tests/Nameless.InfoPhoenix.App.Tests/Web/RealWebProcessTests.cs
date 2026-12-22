@@ -1,5 +1,6 @@
 using System.Net;
 using System.Reflection;
+using Nameless.InfoPhoenix.App.Logging;
 
 namespace Nameless.InfoPhoenix.App.Web;
 
@@ -12,6 +13,8 @@ public sealed class RealWebProcessTests : IDisposable {
 
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));
     private readonly WebProcess _webProcess = new(FindWebExecutable());
+
+    private string LogsDirectory => Path.Combine(_dataDirectory, "logs");
 
     public RealWebProcessTests() {
         Environment.SetEnvironmentVariable(DataDirectoryVariable, _dataDirectory);
@@ -53,6 +56,48 @@ public sealed class RealWebProcessTests : IDisposable {
 
         // assert
         Assert.Equal(HttpRequestError.ConnectionError, exception.HttpRequestError);
+    }
+
+    [Fact]
+    public async Task GetUrlAsync_WithTheRealWeb_ThenItLogsToTheFolderAndPrefixTheAppReads() {
+        // arrange
+        await _webProcess.GetUrlAsync();
+
+        // act
+        var path = LogFiles.FindLatest(LogsDirectory, "web-");
+        Assert.NotNull(path);
+        var whileRunning = await ReadSharedAsync(path);
+        _webProcess.Dispose();
+        var afterKill = await ReadSharedAsync(path);
+
+        // assert
+        Assert.Matches(@"^web-\d{8}\.log$", Path.GetFileName(path));
+        Assert.Contains("Now listening on", whileRunning, StringComparison.Ordinal);
+        Assert.StartsWith(whileRunning, afterKill, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetUrlAsync_WhenTheRealWebCrashesAtStartup_ThenItsLogHasTheException() {
+        // arrange: a folder where the database file should be makes the migration fail
+        Directory.CreateDirectory(Path.Combine(_dataDirectory, "infophoenix.db"));
+
+        // act
+        await Assert.ThrowsAsync<InvalidOperationException>(_webProcess.GetUrlAsync);
+
+        // assert
+        var path = LogFiles.FindLatest(LogsDirectory, "web-");
+        Assert.NotNull(path);
+        var log = await ReadSharedAsync(path);
+        Assert.Contains("The Web crashed.", log, StringComparison.Ordinal);
+        Assert.Contains("SqliteException", log, StringComparison.Ordinal);
+    }
+
+    // As Notepad does: the Web may still have the file open for writing.
+    private static async Task<string> ReadSharedAsync(string path) {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream);
+
+        return await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
     }
 
     private static string FindWebExecutable() {

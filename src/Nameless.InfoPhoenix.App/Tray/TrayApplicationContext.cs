@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Drawing;
+using Nameless.InfoPhoenix.App.Logging;
 using Nameless.InfoPhoenix.App.Resources;
 using Nameless.InfoPhoenix.App.Web;
+using Serilog;
 
 namespace Nameless.InfoPhoenix.App.Tray;
 
@@ -11,14 +13,24 @@ namespace Nameless.InfoPhoenix.App.Tray;
 internal sealed class TrayApplicationContext : ApplicationContext {
     private const string IconResourceName = "Nameless.InfoPhoenix.App.application.ico";
 
+    private readonly ILogger _logger;
+    private readonly string _logsDirectory;
     private readonly NotifyIcon _notifyIcon;
     private readonly WebProcess _webProcess;
 
-    public TrayApplicationContext(string webPath) {
+    public TrayApplicationContext(string webPath, string logsDirectory, ILogger logger) {
+        _logger = logger;
+        _logsDirectory = logsDirectory;
         _webProcess = new WebProcess(webPath);
+
+        var logs = new ToolStripMenuItem(Strings.TrayViewLogs);
+        logs.DropDownItems.Add(Strings.TrayViewLogsWeb, image: null, (_, _) => OpenLog("web-"));
+        logs.DropDownItems.Add(Strings.TrayViewLogsWin, image: null, (_, _) => OpenLog("win-"));
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(Strings.TrayOpen, image: null, (_, _) => OpenWeb());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(logs);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", image: null, (_, _) => ExitThread());
 
@@ -66,8 +78,32 @@ internal sealed class TrayApplicationContext : ApplicationContext {
 
             using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
-        catch (Exception) {
-            _notifyIcon.ShowBalloonTip(timeout: 5000, "InfoPhoenix", Strings.TrayOpenFailed, ToolTipIcon.Error);
+        catch (Exception exception) {
+            _logger.Error(exception, "Could not open InfoPhoenix.");
+            Notify(Strings.TrayOpenFailed, ToolTipIcon.Error);
         }
+    }
+
+    private void OpenLog(string prefix) {
+        try {
+            var path = LogFiles.FindLatest(_logsDirectory, prefix);
+
+            if (path is null) {
+                _logger.Information("No log file with prefix {Prefix} to open.", prefix);
+                Notify(Strings.TrayLogNotFound, ToolTipIcon.Info);
+
+                return;
+            }
+
+            using var program = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception exception) {
+            _logger.Error(exception, "Could not open the latest {Prefix} log file.", prefix);
+            Notify(Strings.TrayLogOpenFailed, ToolTipIcon.Error);
+        }
+    }
+
+    private void Notify(string text, ToolTipIcon icon) {
+        _notifyIcon.ShowBalloonTip(timeout: 5000, "InfoPhoenix", text, icon);
     }
 }

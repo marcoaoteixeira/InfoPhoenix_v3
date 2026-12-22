@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 
 namespace Nameless.InfoPhoenix.Web;
@@ -29,6 +30,8 @@ public sealed class InfoPhoenixWebFactory : WebApplicationFactory<Program> {
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) {
         builder.UseSetting(AppPaths.DataDirectoryKey, DataDirectory);
+        // The host closes the log file after this factory has deleted its folder; tests need no logs.
+        builder.ConfigureLogging(logging => logging.ClearProviders());
     }
 
     protected override void Dispose(bool disposing) {

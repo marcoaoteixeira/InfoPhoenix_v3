@@ -68,6 +68,19 @@ public class WebProcessTests {
     }
 
     [Fact]
+    public async Task GetUrlAsync_WhenWebExitsWithoutUrl_ThenTheMessageHasTheExitCode() {
+        // arrange
+        using var fake = new FakeWeb("exit /b 3");
+        using var webProcess = new WebProcess(fake.ExecutablePath);
+
+        // act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(webProcess.GetUrlAsync);
+
+        // assert
+        Assert.Contains("0x00000003", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task GetUrlAsync_WhenExecutableDoesNotExist_ThenFails() {
         // arrange
         using var webProcess = new WebProcess(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "web.exe"));
