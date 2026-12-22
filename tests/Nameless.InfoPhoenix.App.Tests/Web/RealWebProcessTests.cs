@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Reflection;
 using Nameless.InfoPhoenix.App.Logging;
@@ -10,6 +11,8 @@ namespace Nameless.InfoPhoenix.App.Web;
 public sealed class RealWebProcessTests : IDisposable {
     // The child process inherits it, so the user's data is never touched.
     private const string DataDirectoryVariable = "InfoPhoenix__DataDirectory";
+
+    private const string ShutdownMessage = "Application is shutting down";
 
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));
     private readonly WebProcess _webProcess = new(FindWebExecutable());
@@ -90,6 +93,61 @@ public sealed class RealWebProcessTests : IDisposable {
         var log = await ReadSharedAsync(path);
         Assert.Contains("The Web crashed.", log, StringComparison.Ordinal);
         Assert.Contains("SqliteException", log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StopAsync_WithTheRealWeb_ThenItShutsDownByItself() {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = new HttpClient();
+        var url = new Uri(await _webProcess.GetUrlAsync());
+        var process = (Process)typeof(WebProcess).GetField("_process", BindingFlags.Instance | BindingFlags.NonPublic)!
+                                                 .GetValue(_webProcess)!;
+        var key = process.StartInfo.Environment["INFOPHOENIX_CONTROL_KEY"];
+
+        // act: a call without the key first, the Web must survive it
+        using var rejected = await client.PostAsync(new Uri(url, "/api/control/shutdown"), content: null, cancellationToken);
+        using var page = await client.GetAsync(url, cancellationToken);
+        await _webProcess.StopAsync();
+
+        // assert
+        Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+
+        // A killed Web never writes this line.
+        var log = await ReadWebLogAsync();
+        Assert.Contains(ShutdownMessage, log, StringComparison.Ordinal);
+        Assert.NotNull(key);
+        Assert.DoesNotContain(key, log, StringComparison.OrdinalIgnoreCase);
+
+        using var newClient = new HttpClient();
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => newClient.GetAsync(url, cancellationToken));
+        Assert.Equal(HttpRequestError.ConnectionError, exception.HttpRequestError);
+    }
+
+    [Fact]
+    public async Task StopAsync_WhileTheRealWebIsStarting_ThenItShutsDownAfterTheStartAndCanStartAgain() {
+        // arrange
+        var start = _webProcess.GetUrlAsync();
+
+        // act
+        await _webProcess.StopAsync();
+
+        // assert
+        Assert.StartsWith("http://127.0.0.1:", await start, StringComparison.Ordinal);
+        Assert.Contains(ShutdownMessage, await ReadWebLogAsync(), StringComparison.Ordinal);
+
+        using var client = new HttpClient();
+        using var response = await client.GetAsync(new Uri(await _webProcess.GetUrlAsync()),
+                                                   TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private async Task<string> ReadWebLogAsync() {
+        var path = LogFiles.FindLatest(LogsDirectory, "web-");
+        Assert.NotNull(path);
+
+        return await ReadSharedAsync(path);
     }
 
     // As Notepad does: the Web may still have the file open for writing.

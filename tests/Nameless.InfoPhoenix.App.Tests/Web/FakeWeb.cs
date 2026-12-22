@@ -10,6 +10,13 @@ internal sealed class FakeWeb : IDisposable {
     /// </summary>
     public const string Wait = "ping -n 60 127.0.0.1 >nul";
 
+    /// <summary>
+    ///     Reports <paramref name="url"/> and stays alive, holding the file <c>running</c> open until it is killed.
+    /// </summary>
+    public static string Serve(string url) {
+        return $"(echo INFOPHOENIX_URL={url}& {Wait}) 9>\"%~dp0running\"";
+    }
+
     public FakeWeb(params string[] commands) {
         Directory.CreateDirectory(Folder);
 

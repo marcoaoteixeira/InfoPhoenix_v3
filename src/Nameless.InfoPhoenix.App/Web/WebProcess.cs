@@ -1,17 +1,22 @@
 using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
 
 namespace Nameless.InfoPhoenix.App.Web;
 
 /// <summary>
-///     Owns the Web child process: starts it on demand and reads the URL it is listening on.
+///     Owns the Web child process: starts it on demand, reads the URL it is listening on and stops it.
 ///     Not thread-safe; the tray calls it from the UI thread only.
 /// </summary>
-internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout = null) : IDisposable {
+internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout = null, TimeSpan? stopTimeout = null)
+    : IDisposable {
     // Contract with the Web: an older App may drive a newer Web, so this must not change.
     private const string UrlPrefix = "INFOPHOENIX_URL=";
 
     private readonly TimeSpan _startupTimeout = startupTimeout ?? TimeSpan.FromSeconds(30);
+    private readonly TimeSpan _stopTimeout = stopTimeout ?? TimeSpan.FromSeconds(5);
 
+    private string? _controlKey;
     private Process? _process;
     private Task<string>? _url;
 
@@ -24,6 +29,34 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
         }
 
         return _url;
+    }
+
+    /// <summary>
+    ///     Asks the Web to stop and waits for it to exit, after any pending start. The Web is gone when this ends;
+    ///     it throws if the Web had to be killed.
+    /// </summary>
+    public async Task StopAsync() {
+        if (_process is null or { HasExited: true }) {
+            return;
+        }
+
+        try {
+            // Killing the Web while it migrates the database would leave the migration lock behind.
+            var url = await _url!;
+
+            using var timeout = new CancellationTokenSource(_stopTimeout);
+            // No proxy: the call never leaves the machine.
+            using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _controlKey);
+
+            using var response = await client.PostAsync(new Uri($"{url}/api/control/shutdown"), content: null, timeout.Token);
+            response.EnsureSuccessStatusCode();
+
+            await _process.WaitForExitAsync(timeout.Token);
+        }
+        finally {
+            Stop();
+        }
     }
 
     public void Dispose() {
@@ -46,6 +79,10 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
                 KillOnParentExit = true
             }
         };
+
+        // Contract with the Web. Set on the child only, never on the App's own environment.
+        _controlKey = RandomNumberGenerator.GetHexString(64);
+        process.StartInfo.Environment["INFOPHOENIX_CONTROL_KEY"] = _controlKey;
 
         process.OutputDataReceived += (_, e) => {
             if (e.Data is null) {
