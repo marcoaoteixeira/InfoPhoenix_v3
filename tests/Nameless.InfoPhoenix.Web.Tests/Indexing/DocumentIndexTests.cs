@@ -174,6 +174,172 @@ public sealed class DocumentIndexTests : IDisposable {
         Assert.Empty(index.ListDocumentIds(Guid.NewGuid()));
     }
 
+    [Fact]
+    public void Search_WhenThereAreTwoWords_ThenFindsOnlyTheDocumentsWithBoth() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var inText = Add(index, "a.txt", "contrato de aluguel");
+        var inName = Add(index, "aluguel.txt", "contrato");
+        Add(index, "b.txt", "contrato");
+        Add(index, "c.txt", "aluguel");
+
+        // act
+        var hits = index.Search("contrato aluguel", 10);
+
+        // assert
+        Assert.Equal(new[] { inText, inName }.Order(), hits!.Select(hit => hit.DocumentId).Order());
+    }
+
+    [Theory]
+    [InlineData("Contrato_Aluguel.txt", "contrato")]
+    [InlineData("Contrato_Aluguel.txt", "contrato aluguel")]
+    [InlineData("Contrato_Aluguel.txt", "Contrato_Aluguel")]
+    [InlineData("Contrato_Aluguel.txt", "contrato_aluguel.txt")]
+    [InlineData("Contrato_Aluguel_2024.txt", "Contrato_Aluguel_2024")]
+    [InlineData("Contrato_Aluguel_2024.txt", "Contrato_Aluguel_2024.txt")]
+    [InlineData("ata.txt", "ata")]
+    [InlineData("Coleção.txt", "colecao")]
+    public void Search_WhenOnlyTheFileNameMatches_ThenGivesTheBeginningOfTheText(string fileName, string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var documentId = Add(index, fileName, "banana");
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        var hit = Assert.Single(hits!);
+        Assert.Equal((documentId, fileName), (hit.DocumentId, hit.FileName));
+        Assert.Equal([new SnippetPart("banana", IsMatch: false)], hit.Snippet);
+    }
+
+    [Theory]
+    [InlineData("colecao")]
+    [InlineData("COLEÇÃO")]
+    public void Search_WhenCaseOrAccentsDiffer_ThenMarksTheWordAsWritten(string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "As Coleções de documentos ficam nesta pasta.");
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.Equal(["Coleções"], Assert.Single(hits!).Snippet.Where(part => part.IsMatch).Select(part => part.Text));
+    }
+
+    [Fact]
+    public void Search_WhenTheWordsAreInAnotherOrder_ThenMarksThemInTextOrder() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "contrato de aluguel");
+
+        // act
+        var hits = index.Search("aluguel contrato", 10);
+
+        // assert
+        Assert.Equal([
+            new SnippetPart("contrato", IsMatch: true),
+            new SnippetPart(" de ", IsMatch: false),
+            new SnippetPart("aluguel", IsMatch: true)
+        ], Assert.Single(hits!).Snippet);
+    }
+
+    [Theory]
+    [InlineData("\"")]
+    [InlineData("(")]
+    [InlineData("*")]
+    [InlineData("\\")]
+    [InlineData("a:b")]
+    [InlineData("[a TO")]
+    [InlineData("OR")]
+    [InlineData("de")]
+    [InlineData("?!")]
+    public void Search_WhenTheTextHasNoWordOfTheDocument_ThenIsEmpty(string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "contrato");
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.NotNull(hits);
+        Assert.Empty(hits);
+    }
+
+    [Theory]
+    [InlineData("contrato*")]
+    [InlineData("\"contrato")]
+    [InlineData("(contrato")]
+    public void Search_WhenTheWordHasSpecialCharacters_ThenFindsTheDocument(string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "contrato");
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.Single(hits!);
+    }
+
+    [Fact]
+    public void Search_WhenNothingIsIndexed_ThenIsNull() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var collectionId = Guid.NewGuid();
+
+        // act
+        var withoutFolder = index.Search("jornal", 10);
+        index.Save(Guid.NewGuid(), collectionId, "a.txt", "contrato");
+        index.Commit();
+        var withoutMatch = index.Search("jornal", 10);
+        index.RemoveCollection(collectionId);
+        index.Commit();
+        var afterRemoval = index.Search("contrato", 10);
+
+        // assert
+        Assert.Null(withoutFolder);
+        Assert.NotNull(withoutMatch);
+        Assert.Empty(withoutMatch);
+        Assert.Null(afterRemoval);
+    }
+
+    [Fact]
+    public void Search_BeforeACommit_ThenSeesTheLatestText() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var documentId = Add(index, "a.txt", "contrato");
+
+        // act
+        var saved = index.Search("contrato", 10);
+        index.Save(documentId, Guid.NewGuid(), "a.txt", "jornal");
+
+        // assert
+        Assert.Single(saved!);
+        Assert.Empty(index.Search("contrato", 10)!);
+        Assert.Single(index.Search("jornal", 10)!);
+    }
+
+    [Fact]
+    public void Search_WhenTheIndexCannotBeOpened_ThenThrows() {
+        // arrange
+        using var owner = new DocumentIndex(_paths);
+        Add(owner, "a.txt", "contrato");
+        using var other = new DocumentIndex(_paths);
+
+        // act & assert
+        Assert.Throws<LockObtainFailedException>(() => other.Search("contrato", 10));
+    }
+
+    private static Guid Add(DocumentIndex index, string fileName, string text) {
+        var documentId = Guid.NewGuid();
+        index.Save(documentId, Guid.NewGuid(), fileName, text);
+
+        return documentId;
+    }
+
     // Reads what is on disk, so only committed changes are seen.
     private List<Document> Search(string search) {
         using var directory = FSDirectory.Open(_paths.IndexDirectory);

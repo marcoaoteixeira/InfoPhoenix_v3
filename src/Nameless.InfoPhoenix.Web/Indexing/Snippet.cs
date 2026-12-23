@@ -6,6 +6,11 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 public sealed record SnippetPart(string Text, bool IsMatch);
 
 /// <summary>
+///     A document found by <see cref="DocumentIndex.Search" />.
+/// </summary>
+public sealed record SearchHit(Guid DocumentId, string FileName, IReadOnlyList<SnippetPart> Snippet);
+
+/// <summary>
 ///     Cuts the part of a text around its first match.
 /// </summary>
 internal static class Snippet {

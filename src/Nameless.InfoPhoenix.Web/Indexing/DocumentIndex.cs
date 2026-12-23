@@ -17,6 +17,11 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     internal const string FileNameField = "fileName";
     internal const string TextField = "text";
 
+    // The character positions of each word, to find the matches for a snippet without analyzing the text again.
+    private static readonly FieldType TextWithPositions = new(Lucene.Net.Documents.TextField.TYPE_STORED) {
+        IndexOptions = IndexOptions.DOCS_AND_FREQS_AND_POSITIONS_AND_OFFSETS
+    };
+
     private readonly Lazy<IndexWriter> _writer = new(() => new IndexWriter(
         FSDirectory.Open(paths.IndexDirectory),
         new IndexWriterConfig(LuceneVersion.LUCENE_48, PortugueseText.CreateAnalyzer())));
@@ -29,7 +34,11 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             new StringField(DocumentIdField, documentId.ToString(), Field.Store.YES),
             new StringField(CollectionIdField, collectionId.ToString(), Field.Store.YES),
             new StoredField(FileNameField, fileName),
-            new TextField(TextField, text, Field.Store.YES)
+            // Searchable as a whole and word by word: the analyzer keeps "relatorio_2024" and "ata.txt" as one word.
+            new TextField(FileNameField,
+                          $"{fileName} {Path.GetFileNameWithoutExtension(fileName)} {fileName.Replace('_', ' ').Replace('.', ' ')}",
+                          Field.Store.NO),
+            new Field(TextField, text, TextWithPositions)
         });
     }
 
@@ -69,6 +78,41 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     }
 
     /// <summary>
+    ///     The documents that have all the words of a text, in their text or file name, by relevance, including changes
+    ///     not yet committed. <see langword="null" /> when the index is empty.
+    /// </summary>
+    public IReadOnlyList<SearchHit>? Search(string text, int limit) {
+        var writer = _writer.Value;
+        using var reader = DirectoryReader.Open(writer, applyAllDeletes: true);
+
+        if (reader.NumDocs == 0) {
+            return null;
+        }
+
+        // Built from the terms, not parsed: there is no syntax, so no text can be invalid.
+        var terms = PortugueseText.GetTerms(writer.Analyzer, text);
+        var query = new BooleanQuery(); // without terms it finds nothing
+
+        foreach (var term in terms) {
+            query.Add(new BooleanQuery {
+                { new TermQuery(new Term(TextField, term)), Occur.SHOULD },
+                { new TermQuery(new Term(FileNameField, term)), Occur.SHOULD }
+            }, Occur.MUST);
+        }
+
+        var searcher = new IndexSearcher(reader);
+
+        return searcher.Search(query, limit).ScoreDocs
+                       .Select(hit => {
+                           var document = searcher.Doc(hit.Doc);
+
+                           return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField),
+                                                Snippet.Create(document.Get(TextField), FindMatches(reader, hit.Doc, terms)));
+                       })
+                       .ToList();
+    }
+
+    /// <summary>
     ///     Commits the pending changes and closes the index.
     /// </summary>
     public void Dispose() {
@@ -78,5 +122,27 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
         _writer.Value.Dispose();
         _writer.Value.Directory.Dispose();
+    }
+
+    // Where the terms are in the text of a document, in order.
+    private static List<(int Start, int End)> FindMatches(IndexReader reader, int document, IEnumerable<string> terms) {
+        var matches = new List<(int Start, int End)>();
+
+        foreach (var term in terms) {
+            var positions = MultiFields.GetTermPositionsEnum(reader, liveDocs: null, TextField, new BytesRef(term));
+
+            if (positions?.Advance(document) != document) {
+                continue; // the term is only in the file name
+            }
+
+            for (var i = 0; i < positions.Freq; i++) {
+                positions.NextPosition();
+                matches.Add((positions.StartOffset, positions.EndOffset));
+            }
+        }
+
+        matches.Sort();
+
+        return matches;
     }
 }
