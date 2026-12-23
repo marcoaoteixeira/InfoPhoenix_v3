@@ -44,6 +44,16 @@ public sealed class CollectionStore(IDbContextFactory<InfoPhoenixDbContext> dbFa
     }
 
     /// <summary>
+    ///     Changes only <see cref="Collection.LastIndexedAt" />, so that a rename made meanwhile is kept.
+    /// </summary>
+    public async Task SetLastIndexedAtAsync(Guid id, DateTimeOffset value, CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        await db.Collections.Where(collection => collection.Id == id)
+                .ExecuteUpdateAsync(update => update.SetProperty(collection => collection.LastIndexedAt, value), cancellationToken);
+    }
+
+    /// <summary>
     ///     Deletes a collection row and renumbers the remaining ones <c>0..n-1</c> in the same transaction.
     ///     Returns <see langword="false" /> when it does not exist.
     /// </summary>
