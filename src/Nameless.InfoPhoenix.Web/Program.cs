@@ -65,6 +65,7 @@ public sealed class Program {
         builder.Services.AddSingleton<CollectionStore>();
         builder.Services.AddSingleton<CollectionService>();
         builder.Services.AddSingleton<DocumentIndex>();
+        builder.Services.AddSingleton<DocumentStore>();
 
         var app = builder.Build();
 

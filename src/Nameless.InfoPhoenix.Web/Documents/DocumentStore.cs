@@ -1,0 +1,47 @@
+using Microsoft.EntityFrameworkCore;
+using Nameless.InfoPhoenix.Web.Data;
+
+namespace Nameless.InfoPhoenix.Web.Documents;
+
+/// <summary>
+///     Reads and writes the document rows. Each call uses its own short-lived <see cref="InfoPhoenixDbContext" />.
+/// </summary>
+public sealed class DocumentStore(IDbContextFactory<InfoPhoenixDbContext> dbFactory) {
+    /// <summary>
+    ///     Lists the documents of a collection, in no particular order.
+    /// </summary>
+    public async Task<IReadOnlyList<DocumentFile>> ListAsync(Guid collectionId, CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        return await db.Documents.AsNoTracking().Where(document => document.CollectionId == collectionId).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    ///     Adds all the documents, or none of them.
+    /// </summary>
+    public async Task AddAsync(IEnumerable<DocumentFile> documents, CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        db.Documents.AddRange(documents);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    ///     Updates all the documents, or none of them.
+    /// </summary>
+    public async Task UpdateAsync(IEnumerable<DocumentFile> documents, CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        db.Documents.UpdateRange(documents);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    ///     Removes the rows with these ids; the files are never touched.
+    /// </summary>
+    public async Task RemoveAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        await db.Documents.Where(document => ids.Contains(document.Id)).ExecuteDeleteAsync(cancellationToken);
+    }
+}

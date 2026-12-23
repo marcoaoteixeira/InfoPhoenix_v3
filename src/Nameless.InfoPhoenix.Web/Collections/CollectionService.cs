@@ -57,7 +57,7 @@ public sealed class CollectionService(CollectionStore store) {
     }
 
     /// <summary>
-    ///     Removes the collection record only; the folder and its files are never touched.
+    ///     Removes the collection record and, by cascade, its document rows; the folder and its files are never touched.
     /// </summary>
     public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) {
         return store.DeleteAsync(id, cancellationToken);
