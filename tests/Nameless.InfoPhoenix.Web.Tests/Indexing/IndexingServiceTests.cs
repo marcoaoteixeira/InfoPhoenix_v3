@@ -350,13 +350,14 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         // arrange
         var (id, folder) = await AddCollectionAsync("a");
         Write(folder, "1.docx", "not a zip");
+        Write(folder, "2.xps", "not a zip");
         Write(folder, "3.txt", "abacaxi");
 
         // act
         var actual = await RunAsync(id);
 
         // assert
-        Assert.Equal(new IndexingResult(id) { Indexed = 1, Failed = 1 }, actual);
+        Assert.Equal(new IndexingResult(id) { Indexed = 1, Failed = 2 }, actual);
     }
 
     [Fact]
@@ -366,7 +367,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var expected = new Dictionary<string, (int Indexed, int Unsupported)> {
             ["lorem_ipsum"] = (1, 0),
             ["poems"] = (4, 0),
-            ["proverbs"] = (3, 3),
+            ["proverbs"] = (4, 2),
             ["stories"] = (0, 1),
             ["texts"] = (0, 0)
         };
@@ -391,10 +392,11 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
             },
             pair.Value));
         var entries = DiskEntries();
-        Assert.Equal(15, entries.Count);
+        Assert.Equal(16, entries.Count);
         Assert.All(entries, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Text), entry.FileName));
         Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.pdf"));
         Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.docx"));
+        Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.xps"));
 
         string[] WordsOf(string fileName) {
             return Assert.Single(entries, entry => entry.FileName == fileName).Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
@@ -741,7 +743,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     private (DocumentIndex, IndexingService, CollectionService) Create() {
         var index = new DocumentIndex(_paths);
         var service = new IndexingService(_collections, _documents, index,
-                                          new DocumentReaders([new TxtDocumentReader(), new PdfDocumentReader(), new DocxDocumentReader(), _blocking]), _logger);
+                                          new DocumentReaders([new TxtDocumentReader(), new PdfDocumentReader(), new DocxDocumentReader(), new XpsDocumentReader(), _blocking]), _logger);
 
         return (index, service, new CollectionService(_collections, service));
     }

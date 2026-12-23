@@ -48,6 +48,7 @@ public sealed class DocumentReadersTests {
     [InlineData("a.txt", typeof(TxtDocumentReader))]
     [InlineData("a.pdf", typeof(PdfDocumentReader))]
     [InlineData("a.docx", typeof(DocxDocumentReader))]
+    [InlineData("a.xps", typeof(XpsDocumentReader))]
     [InlineData("a.doc", typeof(WordDocumentReader))]
     [InlineData("a.RTF", typeof(WordDocumentReader))]
     public async Task WhenResolvedFromTheApp_ThenSupportsTheFileType(string fileName, Type expected) {
