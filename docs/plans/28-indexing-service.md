@@ -235,6 +235,7 @@ text never. A folder that cannot be listed never removes anything.
   with its old date.
 - **Rename saved at the instant a run ends**: the card may show the previous indexing date until the next run. Only the display is affected.
 - **Case-sensitive folder** with two names that differ only in case (see #26): the run ends as `Unexpected`.
+- **Index that failed to open** (locked or damaged): every run keeps ending as `Unexpected` until the Web restarts.
 - **Very large file**: read whole into memory. One of 180 MB took 19 s. Cancel waits for it, and closing the App kills the Web, safely.
 
 No ADR needed: no new package, schema change or external API. The rules come from the epic and the plans of #25 to #27.
