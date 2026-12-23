@@ -200,23 +200,39 @@ The page has no automated test, as in #8. Its logic is one `switch`, and everyth
 
 ### Manual check (owner)
 
-**Never use the real data directory.** A search needs an indexed collection, and only #29 adds the button. Merge #29 first, update this branch
-from `main`, and then:
+**Never use the real data directory**, and close InfoPhoenix first. The check needs the "Indexar" button of #29, so it runs after both
+tickets are together.
 
-1. Create `C:\Temp\ip30\contratos` and `C:\Temp\ip30\diversos` with a few `.txt` files. One of them has this text:
-   `Um contrato <b>assinado</b> <img src=x onerror="document.title='erro'">`. Another is called `Contrato_Aluguel.txt`.
-2. Close InfoPhoenix, and run
-   `dotnet run --project src/Nameless.InfoPhoenix.Web -- --InfoPhoenix:DataDirectory=C:\Temp\ip30\data`.
-3. Search for "contrato" before indexing: the "nenhum documento foi indexado" message.
-4. Create both collections and click "Indexar" on each.
-5. Search for "contrato" with Enter, then with the button: results of both collections, with the word in bold. The HTML appears as text, and
-   the title of the tab does not change.
-6. Search for "CONTRATOS", `"(*`, a word that does not exist, and with an empty box.
-7. Look at the results in light and dark mode and in another theme, and use the page only with the keyboard.
-8. Stop the Web and delete `C:\Temp\ip30`.
+1. Create the files (PowerShell):
 
-To check before #29 is merged, add to a **local, uncommitted** `Program.cs`, before `RunAsync`, a few lines that create the collections and
-call `IndexingService.Start` for each one, awaiting `Running`. The prototype did this.
+   ```powershell
+   New-Item -ItemType Directory -Force C:\Temp\ip30\contratos, C:\Temp\ip30\diversos | Out-Null
+   Set-Content C:\Temp\ip30\contratos\Contrato_Aluguel.txt 'Contrato de aluguel do apartamento.'
+   Set-Content C:\Temp\ip30\contratos\html.txt 'Um contrato <b>assinado</b> <img src=x onerror="document.title=''erro''">'
+   Set-Content C:\Temp\ip30\diversos\notas.txt 'Notas sobre o contrato de limpeza.'
+   ```
+
+2. In the root folder of the repository, with this branch (or `main` after the merge) checked out, run
+   `dotnet run --project src/Nameless.InfoPhoenix.Web -- --InfoPhoenix:DataDirectory=C:\Temp\ip30\data`. Wait for the line
+   `INFOPHOENIX_URL=http://localhost:5188` and open that address (`dotnet run` does not open the browser). In a second window,
+   `Test-Path C:\Temp\ip30\data\infophoenix.db` must print `True`; if it prints `False`, stop with Ctrl+C and do not go on.
+3. On "Pesquisa", search `contrato`: "Nenhum documento foi indexado ainda. Indexe uma coleção na página Coleções."
+4. On "Coleções", create one collection for each folder and click "Indexar" on each: 2 files indexed and 1 file indexed.
+5. Search `contrato` with Enter, then with the button: "3 documentos encontrados.", both collection names, the word in bold, the HTML
+   shown as plain text, the tab title unchanged.
+6. Search each of these:
+
+   | Search | Expected result |
+   |---|---|
+   | `CONTRATOS` | the same 3 documents |
+   | `aluguel` | "1 documento encontrado." |
+   | `"(*` | "Nenhum documento encontrado. Tente outras palavras ou menos palavras." |
+   | `abacaxi` | "Nenhum documento encontrado. Tente outras palavras ou menos palavras." |
+   | empty box, then Enter | nothing changes |
+
+7. Switch light and dark, then another theme with the palette icon: text and bold words stay readable. Without the mouse: type a word and
+   Enter, then Tab to "Pesquisar" and Enter.
+8. Press Ctrl+C in the first window, then run `Remove-Item -Recurse -Force C:\Temp\ip30`.
 
 ## Security
 
