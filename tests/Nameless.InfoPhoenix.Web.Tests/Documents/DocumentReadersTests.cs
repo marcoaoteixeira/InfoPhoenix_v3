@@ -44,17 +44,19 @@ public sealed class DocumentReadersTests {
         Assert.Same(fake, sut.Find("a.fake"));
     }
 
-    [Fact]
-    public async Task WhenResolvedFromTheApp_ThenSupportsTxt() {
+    [Theory]
+    [InlineData("a.txt", typeof(TxtDocumentReader))]
+    [InlineData("a.pdf", typeof(PdfDocumentReader))]
+    public async Task WhenResolvedFromTheApp_ThenSupportsTheFileType(string fileName, Type expected) {
         // arrange
         await using var factory = new InfoPhoenixWebFactory();
         var sut = factory.Services.GetRequiredService<DocumentReaders>();
 
         // act
-        var actual = sut.Find("a.txt");
+        var actual = sut.Find(fileName);
 
         // assert
-        Assert.IsType<TxtDocumentReader>(actual);
+        Assert.IsType(expected, actual);
     }
 
     private sealed class FakeDocumentReader : IDocumentReader {
