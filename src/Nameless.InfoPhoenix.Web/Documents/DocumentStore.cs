@@ -42,6 +42,7 @@ public sealed class DocumentStore(IDbContextFactory<InfoPhoenixDbContext> dbFact
     public async Task RemoveAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default) {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        await db.Documents.Where(document => ids.Contains(document.Id)).ExecuteDeleteAsync(cancellationToken);
+        // One parameter for all the ids: one each would exceed the SQLite limit of 32,766.
+        await db.Documents.Where(document => EF.Parameter(ids).Contains(document.Id)).ExecuteDeleteAsync(cancellationToken);
     }
 }
