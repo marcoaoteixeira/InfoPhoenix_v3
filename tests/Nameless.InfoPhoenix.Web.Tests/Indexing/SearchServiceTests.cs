@@ -81,7 +81,10 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     }
 
     private static DocumentFile Row(Guid collectionId, string fileName) => new() {
-        Id = Guid.NewGuid(), CollectionId = collectionId, FilePath = fileName, FileModifiedAt = DateTime.UtcNow
+        Id = Guid.NewGuid(),
+        CollectionId = collectionId,
+        FilePath = fileName,
+        FileModifiedAt = DateTime.UtcNow
     };
 
     private async Task<Guid> AddCollectionAsync(string name, int position) {

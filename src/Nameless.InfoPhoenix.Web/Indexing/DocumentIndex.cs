@@ -8,6 +8,11 @@ using Nameless.InfoPhoenix.Web.Infrastructure;
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
 /// <summary>
+///     A document found by <see cref="DocumentIndex.Search" />.
+/// </summary>
+public sealed record SearchHit(Guid DocumentId, string FileName, IReadOnlyList<SnippetPart> Snippet);
+
+/// <summary>
 ///     The search index of the application. It is opened at first use, and changes are written to disk on
 ///     <see cref="Commit" /> or <see cref="Dispose" />. Safe to use from several threads.
 /// </summary>
