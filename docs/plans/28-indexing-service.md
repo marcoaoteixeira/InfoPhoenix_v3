@@ -237,5 +237,8 @@ text never. A folder that cannot be listed never removes anything.
 - **Case-sensitive folder** with two names that differ only in case (see #26): the run ends as `Unexpected`.
 - **Index that failed to open** (locked or damaged): every run keeps ending as `Unexpected` until the Web restarts.
 - **Very large file**: read whole into memory. One of 180 MB took 19 s. Cancel waits for it, and closing the App kills the Web, safely.
+- **Run started at the same moment as a path change or delete of its collection**: it can index the old folder. After a path change, the next run
+  repairs it. After a delete, entries of no collection may stay in the index, and #30 skips results without a row. #29 disables the index
+  button while a save or delete is in progress.
 
 No ADR needed: no new package, schema change or external API. The rules come from the epic and the plans of #25 to #27.
