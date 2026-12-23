@@ -41,6 +41,9 @@ public sealed class Program {
         builder.Services.AddSingleton<UiPreferencesStore>();
         builder.Services.AddSingleton<IDocumentReader, TxtDocumentReader>();
         builder.Services.AddSingleton<IDocumentReader, PdfDocumentReader>();
+        builder.Services.AddSingleton<WordApplication>();
+        builder.Services.AddSingleton<IDocumentReader>(sp => new WordDocumentReader(".doc", sp.GetRequiredService<WordApplication>()));
+        builder.Services.AddSingleton<IDocumentReader>(sp => new WordDocumentReader(".rtf", sp.GetRequiredService<WordApplication>()));
         builder.Services.AddSingleton<DocumentReaders>();
 
         // One more provider next to the default ones. The tray App relies on the folder and the "web-" prefix.

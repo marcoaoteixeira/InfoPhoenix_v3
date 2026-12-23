@@ -28,6 +28,18 @@
 		<PackageReference Include="Serilog.Sinks.File" />
 	</ItemGroup>
 
+	<!-- Microsoft Word, for .doc and .rtf. Embedded: only the types in use are compiled in, no DLL is shipped. -->
+	<ItemGroup>
+		<Reference Include="Interop.Microsoft.Office.Core">
+			<HintPath>..\..\resources\libs\Interop.Microsoft.Office.Core.dll</HintPath>
+			<EmbedInteropTypes>true</EmbedInteropTypes>
+		</Reference>
+		<Reference Include="Interop.Microsoft.Office.Interop.Word">
+			<HintPath>..\..\resources\libs\Interop.Microsoft.Office.Interop.Word.dll</HintPath>
+			<EmbedInteropTypes>true</EmbedInteropTypes>
+		</Reference>
+	</ItemGroup>
+
 	<ItemGroup>
 		<InternalsVisibleTo Include="Nameless.InfoPhoenix.Web.Tests" />
 	</ItemGroup>

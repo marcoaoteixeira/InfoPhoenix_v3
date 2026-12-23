@@ -122,6 +122,8 @@ public sealed class IndexingService(
             result = new IndexingResult(collectionId) { Error = IndexingError.Unexpected };
         }
 
+        readers.Close();
+
         LastResult = result;
         Current = null;
         Changed?.Invoke();
@@ -140,7 +142,9 @@ public sealed class IndexingService(
 
         try {
             // Must throw when access is denied: an empty list would remove every document.
-            allFiles = new DirectoryInfo(collection.DirectoryPath).GetFiles();
+            allFiles = new DirectoryInfo(collection.DirectoryPath).GetFiles()
+               .Where(file => !file.Name.StartsWith("~$", StringComparison.Ordinal)) // Office's marks of open documents
+               .ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             logger.LogFolderUnavailable(ex, collection.DirectoryPath);
