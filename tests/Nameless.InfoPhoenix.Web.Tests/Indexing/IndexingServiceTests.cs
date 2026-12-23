@@ -202,6 +202,33 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.NotNull(await LastIndexedAtAsync(id));
     }
 
+    [Fact]
+    public async Task WhenFiftyFilesAreRead_ThenTheyAreSavedBeforeTheRunEnds() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        foreach (var number in Enumerable.Range(0, 50)) {
+            Write(folder, $"{number:00}.txt", $"palavra{number:00}");
+        }
+
+        Write(folder, "z.block", "ultima"); // listed after the others
+        await StartBlockedAsync(id);
+
+        // act
+        var entriesWhileRunning = DiskEntries();
+        var rowsWhileRunning = await RowsAsync(id);
+        _blocking.Release.SetResult();
+        await WaitAsync(_service.Running);
+
+        // assert
+        Assert.Equal(50, entriesWhileRunning.Count);
+        Assert.Equal(50, rowsWhileRunning.Count(row => row.LastIndexedAt is not null));
+        Assert.Equal(new IndexingResult(id) { Indexed = 51 }, _service.LastResult);
+        var rows = await RowsAsync(id);
+        Assert.All(rows, row => Assert.NotNull(row.LastIndexedAt));
+        Assert.Equal(rows.Select(row => row.Id).Order(), DiskEntries().Select(entry => entry.DocumentId).Order());
+        Assert.NotNull(await LastIndexedAtAsync(id));
+    }
+
     // What a kill leaves: rows that were never dated, one of them with its text already committed to the index.
     [Fact]
     public async Task WhenAPreviousRunWasKilled_ThenItsFilesAreIndexedAgainWithoutDuplicates() {
