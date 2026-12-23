@@ -207,7 +207,10 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var (id, folder) = await AddCollectionAsync("a");
         var rows = new[] { Write(folder, "um.txt", "abacaxi"), Write(folder, "dois.txt", "banana") }
                   .Select(path => new DocumentFile {
-                      Id = Guid.NewGuid(), CollectionId = id, FilePath = path, FileModifiedAt = File.GetLastWriteTimeUtc(path)
+                      Id = Guid.NewGuid(),
+                      CollectionId = id,
+                      FilePath = path,
+                      FileModifiedAt = File.GetLastWriteTimeUtc(path)
                   })
                   .ToList();
         await _documents.AddAsync(rows, Ct);
@@ -324,7 +327,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Equal(expected.Keys.Order(), actual.Keys.Order());
         Assert.All(actual, pair => Assert.Equal(
             new IndexingResult(pair.Value.CollectionId) {
-                Indexed = expected[pair.Key].Indexed, Unsupported = expected[pair.Key].Unsupported
+                Indexed = expected[pair.Key].Indexed,
+                Unsupported = expected[pair.Key].Unsupported
             },
             pair.Value));
         Assert.Equal(8, DiskEntries().Count);
