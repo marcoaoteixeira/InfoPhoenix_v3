@@ -13,4 +13,10 @@ public interface IDocumentReader {
     ///     Reads the text of the document. Throws when the file cannot be read.
     /// </summary>
     Task<string> ReadAsync(string path, CancellationToken ct = default);
+
+    /// <summary>
+    ///     Called at the end of each indexing run, to free what the reader keeps open between files. Must not throw.
+    /// </summary>
+    void Close() {
+    }
 }

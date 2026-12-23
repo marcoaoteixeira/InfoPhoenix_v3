@@ -13,4 +13,13 @@ public sealed class DocumentReaders(IEnumerable<IDocumentReader> readers) {
 
         return readers.FirstOrDefault(reader => string.Equals(reader.Extension, extension, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>
+    ///     Frees what the readers keep open between files.
+    /// </summary>
+    public void Close() {
+        foreach (var reader in readers) {
+            reader.Close();
+        }
+    }
 }

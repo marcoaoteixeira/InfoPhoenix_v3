@@ -122,6 +122,8 @@ public sealed class IndexingService(
             result = new IndexingResult(collectionId) { Error = IndexingError.Unexpected };
         }
 
+        readers.Close();
+
         LastResult = result;
         Current = null;
         Changed?.Invoke();

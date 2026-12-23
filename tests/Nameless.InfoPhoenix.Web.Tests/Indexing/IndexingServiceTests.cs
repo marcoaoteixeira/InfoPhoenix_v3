@@ -440,7 +440,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var (id, folder) = await AddCollectionAsync("a");
         Write(folder, "1.txt", "abacaxi");
         Write(folder, "2.block", "banana");
-        Write(folder, "3.txt", "caqui");
+        Write(folder, "3.block", "caqui"); // ignores the cancel too, so only the check before each file stops it
         _blocking.IgnoresCancellation = true;
         await StartBlockedAsync(id);
 
@@ -453,6 +453,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         // assert
         Assert.True(_service.Running.IsCompleted);
         Assert.Equal(new IndexingResult(id) { Cancelled = true, Indexed = 2 }, _service.LastResult);
+        Assert.Equal(1, _blocking.Closed);
     }
 
     [Fact]
@@ -814,6 +815,12 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         public bool IgnoresCancellation { get; set; }
 
         public string Extension => ".block";
+
+        public int Closed { get; private set; }
+
+        public void Close() {
+            Closed++;
+        }
 
         public async Task<string> ReadAsync(string path, CancellationToken ct = default) {
             Started.TrySetResult();

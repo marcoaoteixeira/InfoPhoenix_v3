@@ -47,6 +47,8 @@ public sealed class DocumentReadersTests {
     [Theory]
     [InlineData("a.txt", typeof(TxtDocumentReader))]
     [InlineData("a.pdf", typeof(PdfDocumentReader))]
+    [InlineData("a.doc", typeof(WordDocumentReader))]
+    [InlineData("a.RTF", typeof(WordDocumentReader))]
     public async Task WhenResolvedFromTheApp_ThenSupportsTheFileType(string fileName, Type expected) {
         // arrange
         await using var factory = new InfoPhoenixWebFactory();
