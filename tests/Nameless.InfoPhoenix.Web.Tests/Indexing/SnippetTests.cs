@@ -46,13 +46,32 @@ public sealed class SnippetTests {
         var parts = Snippet.Create(text, [(400, 403)]);
 
         // assert
+        var shown = separator == '\r' ? '\n' : separator;
         Assert.Equal([
             Plain("… "),
-            Plain(Words(14, separator)),
+            Plain(Words(14, shown)),
             Match("xyz"),
-            Plain(separator + Words(45, separator)[..^1]),
+            Plain(shown + Words(45, shown)[..^1]),
             Plain(" …")
         ], parts);
+    }
+
+    [Theory]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    [InlineData("\r\a")]
+    [InlineData("\v")]
+    [InlineData("\f")]
+    public void Split_WhenTheTextHasAnotherLineBreak_ThenItIsANewLine(string lineBreak) {
+        // arrange
+        var text = $"um{lineBreak}{lineBreak}contrato{lineBreak}fim";
+        var start = text.IndexOf("contrato", StringComparison.Ordinal);
+
+        // act
+        var parts = Snippet.Split(text, [(start, start + 8)], 0, text.Length);
+
+        // assert
+        Assert.Equal([Plain("um\n\n"), Match("contrato"), Plain("\nfim")], parts);
     }
 
     [Fact]
