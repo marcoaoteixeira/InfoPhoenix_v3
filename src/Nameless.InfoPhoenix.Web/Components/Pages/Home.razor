@@ -1,6 +1,78 @@
 @page "/"
+@using Nameless.InfoPhoenix.Web.Indexing
+@inject SearchService Search
+@inject ILogger<Home> Logger
 
 <PageTitle>@L["Search_Title"] · InfoPhoenix</PageTitle>
 
 <MudText Typo="Typo.h4" GutterBottom="true">@L["Search_Title"]</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary">@L["Search_Description"]</MudText>
+<MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">@L["Search_Description"]</MudText>
+
+<form role="search" class="d-flex align-center gap-4 mb-4" @onsubmit="SearchAsync">
+    <MudTextField T="string" Label="@L["Search_Field"]" @bind-Value="_text" Variant="Variant.Outlined" Margin="Margin.Dense"
+                  InputType="InputType.Search" MaxLength="200" AutoFocus="true" />
+    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Search" Disabled="_searching">@L["Search_Submit"]</MudButton>
+</form>
+
+<div role="status" class="mb-2" style="min-height: 1.5rem;">
+    <MudText Typo="Typo.body2">@_message</MudText>
+</div>
+
+@if (_results.Count > 0) {
+    <ul style="list-style: none;">
+        @foreach (var result in _results) {
+            <li>
+                <MudPaper Class="pa-3 mb-2" Outlined="true">
+                    <MudText Typo="Typo.subtitle1" HtmlTag="h5" Style="overflow-wrap: anywhere;">@result.FileName</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Style="overflow-wrap: anywhere;">@result.CollectionName</MudText>
+                    <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">
+                        @foreach (var part in result.Snippet) {
+                            if (part.IsMatch) {
+                                <strong>@part.Text</strong>
+                            } else {
+                                @part.Text
+                            }
+                        }
+                    </MudText>
+                </MudPaper>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private string? _text;
+    private string? _message;
+    private bool _searching;
+    private IReadOnlyList<SearchResult> _results = [];
+
+    private async Task SearchAsync() {
+        if (_searching || string.IsNullOrWhiteSpace(_text)) {
+            return;
+        }
+
+        _searching = true;
+        _message = null; // a repeated message is announced again
+
+        try {
+            var results = await Search.SearchAsync(_text);
+            _results = results ?? [];
+            _message = results switch {
+                null => L["Search_NothingIndexed"],
+                { Count: 0 } => L["Search_NothingFound"],
+                { Count: 1 } => L["Search_CountOne"],
+                { Count: SearchService.MaxResults } => L["Search_CountMax", SearchService.MaxResults],
+                _ => L["Search_Count", results.Count]
+            };
+        }
+        catch (Exception ex) {
+            Logger.LogSearchFailure(ex);
+            _results = [];
+            _message = L["Search_Failed"];
+        }
+        finally {
+            _searching = false;
+        }
+    }
+}

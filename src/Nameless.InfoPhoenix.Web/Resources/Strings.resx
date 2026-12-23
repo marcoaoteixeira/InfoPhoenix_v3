@@ -21,7 +21,15 @@
   <data name="Nav_Collections" xml:space="preserve"><value>Coleções</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Configurações</value></data>
   <data name="Search_Title" xml:space="preserve"><value>Pesquisa</value></data>
-  <data name="Search_Description" xml:space="preserve"><value>Pesquise em todas as coleções de documentos. Em breve.</value></data>
+  <data name="Search_Description" xml:space="preserve"><value>Pesquise em todas as coleções de documentos.</value></data>
+  <data name="Search_Field" xml:space="preserve"><value>Texto da pesquisa</value></data>
+  <data name="Search_Submit" xml:space="preserve"><value>Pesquisar</value></data>
+  <data name="Search_CountOne" xml:space="preserve"><value>1 documento encontrado.</value></data>
+  <data name="Search_Count" xml:space="preserve"><value>{0} documentos encontrados.</value></data>
+  <data name="Search_CountMax" xml:space="preserve"><value>Mostrando os {0} documentos mais relevantes.</value></data>
+  <data name="Search_NothingFound" xml:space="preserve"><value>Nenhum documento encontrado. Tente outras palavras ou menos palavras.</value></data>
+  <data name="Search_NothingIndexed" xml:space="preserve"><value>Nenhum documento foi indexado ainda. Indexe uma coleção na página Coleções.</value></data>
+  <data name="Search_Failed" xml:space="preserve"><value>Não foi possível pesquisar. Feche e abra o InfoPhoenix e tente novamente.</value></data>
   <data name="Collections_Title" xml:space="preserve"><value>Coleções</value></data>
   <data name="Collections_Description" xml:space="preserve"><value>Pastas de documentos que o InfoPhoenix indexa e pesquisa.</value></data>
   <data name="Collections_Add" xml:space="preserve"><value>Nova coleção</value></data>
