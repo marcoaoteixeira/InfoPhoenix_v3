@@ -65,34 +65,37 @@ New keys go in `Strings.resx` **right after `Collections_Deleted`**, away from t
 | `Collections_Index_Cancelling` | `Cancelando…` |
 | `Collections_Index_Done` | `Indexação concluída` |
 | `Collections_Index_Cancelled` | `Indexação cancelada` |
-| `Collections_Index_CancelledHint` | `Indexe de novo para continuar.` |
+| `Collections_Index_CancelledHint` | `Clique em "Indexar" para continuar.` |
 | `Collections_Index_EmptyFolder` | `Não há arquivos nesta pasta. As subpastas não são indexadas.` |
 | `Collections_Index_Indexed_One` / `_Many` | `{0} arquivo indexado` / `{0} arquivos indexados` |
 | `Collections_Index_Removed_One` / `_Many` | `{0} arquivo removido da pesquisa` / `{0} arquivos removidos da pesquisa` |
 | `Collections_Index_Skipped_One` / `_Many` | `{0} arquivo sem alterações` / `{0} arquivos sem alterações` |
-| `Collections_Index_Failed_One` | `{0} arquivo não pôde ser lido e será tentado de novo na próxima indexação. O nome está no log da aplicação (Web).` |
-| `Collections_Index_Failed_Many` | `{0} arquivos não puderam ser lidos e serão tentados de novo na próxima indexação. Os nomes estão no log da aplicação (Web).` |
-| `Collections_Index_Unsupported_One` | `{0} arquivo de tipo ainda não aceito foi ignorado.` |
-| `Collections_Index_Unsupported_Many` | `{0} arquivos de tipos ainda não aceitos foram ignorados.` |
+| `Collections_Index_Failed_One` | `{0} arquivo não pôde ser lido. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver o nome, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" > "Web".` |
+| `Collections_Index_Failed_Many` | `{0} arquivos não puderam ser lidos. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver os nomes, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" > "Web".` |
+| `Collections_Index_Unsupported_One` | `{0} arquivo foi ignorado porque este tipo ainda não é aceito.` |
+| `Collections_Index_Unsupported_Many` | `{0} arquivos foram ignorados porque estes tipos ainda não são aceitos.` |
 | `Collections_Index_Error_AlreadyRunning` | `Já há uma indexação em andamento.` (also the tooltip of the disabled button) |
 | `Collections_Index_Error_CollectionNotFound` | `A coleção não foi encontrada. Ela pode ter sido removida.` |
 | `Collections_Index_Error_FolderUnavailable` | `Não foi possível abrir a pasta. Verifique se ela existe, se a unidade está conectada e se você tem acesso. Nada foi removido da pesquisa.` |
-| `Collections_Index_Error_Unexpected` | `A indexação falhou. Tente de novo. Se o erro continuar, feche e abra o InfoPhoenix; os detalhes estão no log da aplicação (Web).` |
-| `Collections_Field_PathEditHelp` | `Se a pasta mudar, os documentos da pasta atual saem da pesquisa e será preciso indexar de novo.` |
+| `Collections_Index_Error_Unexpected` | `A indexação falhou. Tente de novo. Se o erro continuar, feche e abra o InfoPhoenix; os detalhes estão em "Ver logs da aplicação" > "Web".` |
+| `Collections_Field_PathEditHelp` | `Se você trocar a pasta, os documentos da pasta atual sairão da pesquisa e será preciso indexar de novo.` |
 | `Collections_Delete_Message` (changed) | `Excluir a coleção "{0}"? Os documentos dela sairão da pesquisa. Os arquivos da pasta não serão apagados nem alterados.` |
 
 ### Result message
 
-Title, then the counts that are not zero, then one sentence each for failed files, unsupported files and the hint.
+Title, then the counts that are not zero, then one sentence each for failed files, unsupported files and the hint (always last).
 
 | Case | Text | Color |
 |---|---|---|
 | Success | `Indexação concluída: 12 arquivos indexados, 1 arquivo removido da pesquisa, 300 arquivos sem alterações.` | Success |
 | Nothing changed | `Indexação concluída: 300 arquivos sem alterações.` | Success |
-| Failures | `Indexação concluída: 3 arquivos indexados. 1 arquivo não pôde ser lido e …` | Warning |
-| Only unsupported files | `Indexação concluída. 4 arquivos de tipos ainda não aceitos foram ignorados.` | Success |
+| Only removals | `Indexação concluída: 3 arquivos removidos da pesquisa.` | Success |
+| Failures | `Indexação concluída: 3 arquivos indexados. 1 arquivo não pôde ser lido. …` | Warning |
+| Nothing indexed, only failures | `Indexação concluída. 2 arquivos não puderam ser lidos. …` | Warning |
+| Only unsupported files | `Indexação concluída. 4 arquivos foram ignorados porque estes tipos ainda não são aceitos.` | Success |
 | All counts zero | `Indexação concluída. Não há arquivos nesta pasta. As subpastas não são indexadas.` | Success |
-| Cancelled | `Indexação cancelada: 10 arquivos indexados. Indexe de novo para continuar.` | Info (Warning with failures) |
+| Cancelled | `Indexação cancelada: 10 arquivos indexados. Clique em "Indexar" para continuar.` | Info (Warning with failures) |
+| Cancelled, all counts zero | `Indexação cancelada. Clique em "Indexar" para continuar.` | Info |
 | Error | The text of the `IndexingError` | Error |
 
 ## Developer tasks (build order)
@@ -153,7 +156,11 @@ No bUnit, as decided in #8. The logic is in two classes that can be tested witho
 | AC4 | `IndexingServiceTests`: `DismissLastResult` clears it; deleting or moving the collection that ran clears it; deleting **another** collection keeps it. | Integration |
 | AC1, AC2, AC3 | The service side is covered by #28; the page by the manual check. `PageRoutingTests` still opens `/collections`. | Integration (existing), manual |
 
-## Manual check (owner)
+## Manual check
+
+**Who does what.** QA does checks 1 to 5 and 8 to 11 with the Web only, and the Web side of 6 and 7 (control shutdown; kill by process id).
+The owner does only: "Fechar" in the tray during a run, then open again (6); kill the Web during a run, then open again from the tray (7); a
+quick look with one real drag during a run, and a read of the messages.
 
 ### Preparation
 
@@ -162,49 +169,64 @@ Use a **normal PowerShell window, not "Run as administrator"**: an administrator
 
 ```powershell
 $t = 'C:\Temp\ip29'
-New-Item -ItemType Directory -Force "$t\data", "$t\grande", "$t\pequena", "$t\negada" | Out-Null
+$long = "$t\uma pasta com um nome bastante comprido\outro nivel igualmente comprido para nao caber no cartao"
+New-Item -ItemType Directory -Force "$t\data", "$t\grande", "$t\pequena", "$t\negada", "$t\outra", $long | Out-Null
 $text = 'contrato documento pesquisa ' * 1500
 1..1500 | ForEach-Object { [IO.File]::WriteAllText("$t\grande\$_.txt", "$_ $text") }
 1..3 | ForEach-Object { [IO.File]::WriteAllText("$t\pequena\$_.txt", "texto $_"); [IO.File]::WriteAllText("$t\negada\$_.txt", "texto $_") }
 Set-Content "$t\pequena\a.pdf" 'x'
 
-cd C:\Workspace\InfoPhoenix_v3\.claude\worktrees\29
+$repo = 'C:\Workspace\InfoPhoenix_v3\.claude\worktrees\29'
+cd $repo
 dotnet build InfoPhoenix_v3.slnx
 $env:InfoPhoenix__DataDirectory = "$t\data"      # only for this window; the App passes it on to the Web
 dotnet run --project src/Nameless.InfoPhoenix.App
 ```
 
-Open InfoPhoenix from the tray icon. **"Coleções" must be empty. If your own collections are there, stop:** the variable was not set.
+Open InfoPhoenix from the tray icon. **Before creating anything, `Test-Path C:\Temp\ip29\data\infophoenix.db` must be `True`, and "Coleções"
+must be empty. Otherwise stop:** the variable was not set and your own data is open.
 The database, the index and the Web log are in `C:\Temp\ip29\data`. Your real data is not opened. Only the App itself still writes a few lines
 to its usual log (`win-*.log`), so the tray item "Ver logs da aplicação" does not show the Web log of this check; open it in
 `C:\Temp\ip29\data\logs`.
 
-Create the collections Grande, Pequena and Negada, one for each folder.
+Create the collections Grande, Pequena and Negada, one for each folder, and Longa for the folder in `$long`. `$t\outra` stays free, for checks 2
+and 9.
+
+**Touch the files** (needed whenever Grande must be indexed again from the start):
+
+```powershell
+Get-ChildItem C:\Temp\ip29\grande | ForEach-Object { $_.LastWriteTime = Get-Date }
+```
 
 ### Checks
 
 1. **Index** (AC1): "Indexar" on Pequena shows 3 files indexed and 1 ignored, and the date. Again: 3 without changes. Add a `.txt`
    and index: 1 indexed, 3 without changes. Close the message, go to "Pesquisa" and back: it stays closed.
 2. **During a run** (AC2): "Indexar" on Grande. The numbers grow and all "Indexar" buttons are disabled, with a tooltip on the others.
-   Drag Pequena to another place, rename it, and create and delete a collection. Everything works.
+   Drag Pequena to another place, rename it, and create (with `$t\outra`) and delete a collection. Everything works.
 3. **Leave and come back** (AC3): go to "Pesquisa" and back during the run, then close the tab and open it again. The run is still there. A
-   second tab shows it too.
-4. **Cancel**: the message says how many files were indexed. "Indexar" again: the next run does only the rest.
+   second tab shows it too. If the run has ended, touch the files and start it again.
+4. **Cancel**: touch the files, start Grande and cancel. The message says how many files were indexed. "Indexar" again: the next run does only the rest.
 5. **Failed file** (AC4): change `pequena\1.txt`, then hold it open and index. The message mentions 1 file that could not be read, and
    its path is in the Web log. In another window:
    `$f = [IO.File]::Open('C:\Temp\ip29\pequena\1.txt', 'Open', 'Read', 'None')`; to release it, `$f.Dispose()`. Index again: 1 indexed.
-6. **Close the App during a run** (pending from #28): prepare the files again with the block below, start Grande, and at about 200 files use
-   tray > "Fechar". Within a few seconds `Get-Process Nameless.InfoPhoenix.Web` finds nothing. Start the App again from the first window and
-   index Grande: the files indexed plus the files without changes are 1500, and the second number is not zero. Index once more: 1500 without changes.
+6. **Close the App during a run** (pending from #28): touch the files, start Grande, and at about 200 files use
+   tray > "Fechar". Within a few seconds
+   `Get-Process Nameless.InfoPhoenix.Web -ErrorAction Ignore | Where-Object Path -like "$repo\src\*"` finds nothing. Start the App again from the first window and
+   index Grande: the files indexed plus the files without changes are 1500, and the second number is at least the number on screen when "Fechar" was clicked.
+   Index once more: 1500 without changes.
+
+7. **Kill the Web during a run** (pending from #28): touch the files, start Grande, and at about 200 files run, in another window:
 
    ```powershell
-   Get-ChildItem C:\Temp\ip29\grande | ForEach-Object { $_.LastWriteTime = Get-Date }
+   $repo = 'C:\Workspace\InfoPhoenix_v3\.claude\worktrees\29'
+   Get-Process Nameless.InfoPhoenix.Web | Where-Object Path -like "$repo\src\*" | Stop-Process -Force   # only the test one
    ```
 
-7. **Kill the Web during a run** (pending from #28): prepare the files again, start Grande, and at about 200 files run
-   `Stop-Process -Name Nameless.InfoPhoenix.Web -Force` in another window (the installed App is closed, so this is the test one). The page says that it
-   lost the connection. Open InfoPhoenix from the tray again and index Grande: same numbers as in check 6.
-8. **Denied folder** (pending from #28): index Negada (3 files). Then deny, index, allow and index again:
+   The page says that it lost the connection. Close that tab (the port changes), open InfoPhoenix from the tray again and index Grande: the files
+   indexed plus the files without changes are 1500, and the second number is not zero and is a multiple of 50.
+8. **Denied folder** (pending from #28): index Negada (3 files). Then deny, index, allow and index again. After the deny,
+   `Get-ChildItem C:\Temp\ip29\negada` must fail; otherwise the check proves nothing.
 
    ```powershell
    icacls C:\Temp\ip29\negada /deny "${env:USERNAME}:(RD)"
@@ -213,9 +235,10 @@ Create the collections Grande, Pequena and Negada, one for each folder.
    # "Indexar" on Negada: 3 files without changes, so nothing was removed
    ```
 
-9. **Edit and delete during a run**: prepare the files again and start Grande. Edit it and choose another folder: the run stops, the date
+9. **Edit and delete during a run**: touch the files and start Grande. Edit it and choose `$t\outra`: the run stops, the date
    is "Nunca" and there is no message. Set the first folder back, start again and delete it during the run: the card disappears, and the files are still on disk.
-10. **Look**: the running card and a result with a failed file, in two themes, light and dark. A long path ends in "…" and covers nothing.
+10. **Look**: the running card and a result with a failed file, in two themes, light and dark. A long path (Longa) ends in "…" and covers nothing.
+11. **Double click** on "Indexar": one run starts, it is not cancelled, and there is no error.
 
 ### Cleanup
 
