@@ -504,6 +504,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var unread = Write(folderA, "4.txt", "embauba");
         _blocking.IgnoresCancellation = true;
         await StartBlockedAsync(a);
+        IndexingResult? ended = null;
+        _service.Changed += () => ended = _service.LastResult;
 
         // act
         Task change = delete
@@ -515,7 +517,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
 
         // assert
         Assert.True(_service.Running.IsCompleted);
-        Assert.Equal(new IndexingResult(a) { Cancelled = true, Indexed = 1, Skipped = 2 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(a) { Cancelled = true, Indexed = 1, Skipped = 2 }, ended);
+        Assert.Null(_service.LastResult);
         Assert.Empty(DiskEntries(a));
         Assert.Empty(await RowsAsync(a));
         Assert.Equal(entriesB, DiskEntries(b));
@@ -565,6 +568,54 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Equal(entries, DiskEntries());
         Assert.Equal(date, await LastIndexedAtAsync(id));
         Assert.Equal(new IndexingResult(id) { Skipped = 2 }, await RunAsync(id));
+    }
+
+    [Fact]
+    public async Task WhenDismissingTheLastResult_ThenItIsForgotten() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        Write(folder, "um.txt", "abacaxi");
+        await RunAsync(id);
+
+        // act
+        _service.DismissLastResult();
+
+        // assert
+        Assert.Null(_service.LastResult);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenDeletingOrMovingTheCollectionAfterItsRun_ThenItsResultIsForgotten(bool delete) {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
+        Write(folder, "um.txt", "abacaxi");
+        await RunAsync(id);
+
+        // act
+        await WaitAsync(delete
+                            ? _collectionService.DeleteAsync(id, Ct)
+                            : _collectionService.UpdateAsync(id, "a", other, Ct));
+
+        // assert
+        Assert.Null(_service.LastResult);
+    }
+
+    [Fact]
+    public async Task WhenDeletingACollectionThatDidNotRunLast_ThenTheLastResultIsKept() {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, _) = await AddCollectionAsync("b");
+        Write(folderA, "um.txt", "abacaxi");
+        await RunAsync(a);
+
+        // act
+        await WaitAsync(_collectionService.DeleteAsync(b, Ct));
+
+        // assert
+        Assert.Equal(new IndexingResult(a) { Indexed = 1 }, _service.LastResult);
     }
 
     private (DocumentIndex, IndexingService, CollectionService) Create() {

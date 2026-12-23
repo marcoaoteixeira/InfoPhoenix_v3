@@ -65,6 +65,13 @@ public sealed class IndexingService(
     }
 
     /// <summary>
+    ///     Forgets <see cref="LastResult" />.
+    /// </summary>
+    public void DismissLastResult() {
+        LastResult = null;
+    }
+
+    /// <summary>
     ///     Removes the documents of a collection from the index and the table, stopping its run first. An index that
     ///     cannot be opened is logged and does not stop the removal of the rows.
     /// </summary>
@@ -72,6 +79,11 @@ public sealed class IndexingService(
         if (Current?.CollectionId == collectionId) {
             Cancel();
             await Running;
+        }
+
+        // Its message would describe documents that are gone.
+        if (LastResult?.CollectionId == collectionId) {
+            LastResult = null;
         }
 
         try {
