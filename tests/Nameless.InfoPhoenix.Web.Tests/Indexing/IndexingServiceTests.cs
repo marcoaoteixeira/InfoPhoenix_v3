@@ -330,13 +330,13 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     }
 
     [Fact]
-    public async Task WhenIndexingTheSampleDocuments_ThenOnlyTheTextFilesAreIndexed() {
+    public async Task WhenIndexingTheSampleDocuments_ThenOnlyTheSupportedFilesAreIndexed() {
         // arrange
         var samples = Path.Combine(FindRepositoryRoot(), "resources", "sample_docs");
         var expected = new Dictionary<string, (int Indexed, int Unsupported)> {
             ["lorem_ipsum"] = (0, 1),
             ["poems"] = (0, 4),
-            ["proverbs"] = (1, 5),
+            ["proverbs"] = (2, 4),
             ["stories"] = (0, 1),
             ["texts"] = (0, 0)
         };
@@ -360,7 +360,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
                 Unsupported = expected[pair.Key].Unsupported
             },
             pair.Value));
-        Assert.Equal(8, DiskEntries().Count);
+        Assert.Equal(9, DiskEntries().Count);
     }
 
     [Fact]
@@ -701,7 +701,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     private (DocumentIndex, IndexingService, CollectionService) Create() {
         var index = new DocumentIndex(_paths);
         var service = new IndexingService(_collections, _documents, index,
-                                          new DocumentReaders([new TxtDocumentReader(), _blocking]), _logger);
+                                          new DocumentReaders([new TxtDocumentReader(), new PdfDocumentReader(), _blocking]), _logger);
 
         return (index, service, new CollectionService(_collections, service));
     }
