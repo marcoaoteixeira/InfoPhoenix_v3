@@ -46,12 +46,37 @@
   <data name="Collections_Picker_Empty" xml:space="preserve"><value>Nenhuma subpasta.</value></data>
   <data name="Collections_Picker_Select" xml:space="preserve"><value>Selecionar</value></data>
   <data name="Collections_Delete_Title" xml:space="preserve"><value>Excluir coleção</value></data>
-  <data name="Collections_Delete_Message" xml:space="preserve"><value>Excluir a coleção "{0}"? Os arquivos da pasta não serão apagados nem alterados.</value></data>
+  <data name="Collections_Delete_Message" xml:space="preserve"><value>Excluir a coleção "{0}"? Os documentos dela sairão da pesquisa. Os arquivos da pasta não serão apagados nem alterados.</value></data>
   <data name="Collections_Created" xml:space="preserve"><value>Coleção criada.</value></data>
   <data name="Collections_Updated" xml:space="preserve"><value>Coleção atualizada.</value></data>
   <data name="Collections_DragHandle" xml:space="preserve"><value>Arrastar para reordenar</value></data>
   <data name="Collections_Reorder_Failed" xml:space="preserve"><value>Não foi possível salvar a nova ordem. A lista foi recarregada.</value></data>
   <data name="Collections_Deleted" xml:space="preserve"><value>Coleção excluída.</value></data>
+  <data name="Collections_Index" xml:space="preserve"><value>Indexar</value></data>
+  <data name="Collections_Index_Preparing" xml:space="preserve"><value>Verificando a pasta…</value></data>
+  <data name="Collections_Index_Progress" xml:space="preserve"><value>Indexando {0} de {1}</value></data>
+  <data name="Collections_Index_ProgressLabel" xml:space="preserve"><value>Progresso da indexação</value></data>
+  <data name="Collections_Index_Cancel" xml:space="preserve"><value>Cancelar indexação</value></data>
+  <data name="Collections_Index_Cancelling" xml:space="preserve"><value>Cancelando…</value></data>
+  <data name="Collections_Index_Done" xml:space="preserve"><value>Indexação concluída</value></data>
+  <data name="Collections_Index_Cancelled" xml:space="preserve"><value>Indexação cancelada</value></data>
+  <data name="Collections_Index_CancelledHint" xml:space="preserve"><value>Clique em "Indexar" para continuar.</value></data>
+  <data name="Collections_Index_EmptyFolder" xml:space="preserve"><value>Não há arquivos nesta pasta. As subpastas não são indexadas.</value></data>
+  <data name="Collections_Index_Indexed_One" xml:space="preserve"><value>{0} arquivo indexado</value></data>
+  <data name="Collections_Index_Indexed_Many" xml:space="preserve"><value>{0} arquivos indexados</value></data>
+  <data name="Collections_Index_Removed_One" xml:space="preserve"><value>{0} arquivo removido da pesquisa</value></data>
+  <data name="Collections_Index_Removed_Many" xml:space="preserve"><value>{0} arquivos removidos da pesquisa</value></data>
+  <data name="Collections_Index_Skipped_One" xml:space="preserve"><value>{0} arquivo sem alterações</value></data>
+  <data name="Collections_Index_Skipped_Many" xml:space="preserve"><value>{0} arquivos sem alterações</value></data>
+  <data name="Collections_Index_Failed_One" xml:space="preserve"><value>{0} arquivo não pôde ser lido. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver o nome, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" &gt; "Web".</value></data>
+  <data name="Collections_Index_Failed_Many" xml:space="preserve"><value>{0} arquivos não puderam ser lidos. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver os nomes, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" &gt; "Web".</value></data>
+  <data name="Collections_Index_Unsupported_One" xml:space="preserve"><value>{0} arquivo foi ignorado porque este tipo ainda não é aceito.</value></data>
+  <data name="Collections_Index_Unsupported_Many" xml:space="preserve"><value>{0} arquivos foram ignorados porque estes tipos ainda não são aceitos.</value></data>
+  <data name="Collections_Index_Error_AlreadyRunning" xml:space="preserve"><value>Já há uma indexação em andamento.</value></data>
+  <data name="Collections_Index_Error_CollectionNotFound" xml:space="preserve"><value>A coleção não foi encontrada. Ela pode ter sido removida.</value></data>
+  <data name="Collections_Index_Error_FolderUnavailable" xml:space="preserve"><value>Não foi possível abrir a pasta. Verifique se ela existe, se a unidade está conectada e se você tem acesso. Nada foi removido da pesquisa.</value></data>
+  <data name="Collections_Index_Error_Unexpected" xml:space="preserve"><value>A indexação falhou. Tente de novo. Se o erro continuar, feche e abra o InfoPhoenix; os detalhes estão em "Ver logs da aplicação" &gt; "Web".</value></data>
+  <data name="Collections_Field_PathEditHelp" xml:space="preserve"><value>Se você trocar a pasta, os documentos da pasta atual sairão da pesquisa e será preciso indexar de novo.</value></data>
   <data name="Collections_Error_NameRequired" xml:space="preserve"><value>Informe o nome da coleção.</value></data>
   <data name="Collections_Error_NameTaken" xml:space="preserve"><value>Já existe uma coleção com este nome.</value></data>
   <data name="Collections_Error_PathRequired" xml:space="preserve"><value>Informe a pasta da coleção.</value></data>
