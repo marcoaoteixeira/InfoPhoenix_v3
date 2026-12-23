@@ -38,8 +38,9 @@ Both readers:
 
 - `.xps`: a word with a raised or lowered part, such as a footnote number in its middle, is split. A word hyphenated at the end of a
   line stays in two.
-- `.xps`: checked only with files made by Word. A program that writes no spaces between columns, or places lines by a transform
-  instead of `OriginY`, would have words joined. Scanned pages have no text and are found by their file name.
+- `.xps`: checked with files made by Word and one 12-page file made by WPF, where two table cells on one line came out joined. A
+  program that writes no spaces between columns, or places lines by a transform instead of `OriginY`, has words joined. Scanned
+  pages have no text and are found by their file name.
 - `.docx`: text inside charts, SmartArt and embedded files is not read. Text moved with tracked changes appears twice.
 
 ## Tasks
