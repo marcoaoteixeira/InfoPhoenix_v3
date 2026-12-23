@@ -375,6 +375,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Equal(new IndexingResult(id) { Error = IndexingError.Unexpected }, result);
         Assert.Equal(rows, await RowsAsync(id));
         Assert.Equal(date, await LastIndexedAtAsync(id));
+        Assert.True(await WaitAsync(_collectionService.DeleteAsync(id, Ct)));
+        Assert.Null(await _collections.GetAsync(id, Ct));
     }
 
     [Fact]
@@ -424,12 +426,110 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Same(_factory.Services.GetRequiredService<IndexingService>(), Assert.Single(hosted));
     }
 
+    [Theory]
+    [InlineData("missing", CollectionError.PathNotFound)]
+    [InlineData("b", CollectionError.PathTaken)]
+    public async Task WhenTheNewPathIsRefused_ThenNothingIsRemoved(string name, CollectionError expected) {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        await AddCollectionAsync("b");
+        Write(folderA, "um.txt", "abacaxi");
+        await RunAsync(a);
+        var rows = await RowsAsync(a);
+        var entries = DiskEntries();
+        var date = await LastIndexedAtAsync(a);
+
+        // act
+        var result = await WaitAsync(_collectionService.UpdateAsync(a, "a", Path.Combine(Path.GetDirectoryName(folderA)!, name), Ct));
+
+        // assert
+        Assert.Equal([expected], result.Errors);
+        Assert.Equal(rows, await RowsAsync(a));
+        Assert.Equal(entries, DiskEntries());
+        Assert.Equal(date, await LastIndexedAtAsync(a));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenDeletingOrMovingTheCollectionBeingIndexed_ThenItsRunStopsAndItsDocumentsGo(bool delete) {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, folderB) = await AddCollectionAsync("b");
+        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
+        var files = new[] { Write(folderA, "1.txt", "abacaxi"), Write(folderA, "2.txt", "banana") };
+        Write(folderB, "tres.txt", "caqui");
+        await RunAsync(a);
+        await RunAsync(b);
+        var entriesB = DiskEntries(b);
+        var blocked = Write(folderA, "3.block", "damasco");
+        await StartBlockedAsync(a);
+
+        // act
+        await WaitAsync(delete
+                            ? _collectionService.DeleteAsync(a, Ct)
+                            : _collectionService.UpdateAsync(a, "a", other, Ct));
+
+        // assert
+        Assert.True(_service.Running.IsCompleted);
+        Assert.Equal(new IndexingResult(a) { Cancelled = true, Skipped = 2 }, _service.LastResult);
+        Assert.Empty(DiskEntries(a));
+        Assert.Empty(await RowsAsync(a));
+        Assert.Equal(entriesB, DiskEntries(b));
+        Assert.Null((await _collections.GetAsync(a, Ct))?.LastIndexedAt);
+        Assert.All([.. files, blocked], path => Assert.True(File.Exists(path)));
+    }
+
+    [Fact]
+    public async Task WhenDeletingAnotherCollection_ThenTheRunGoesOn() {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, folderB) = await AddCollectionAsync("b");
+        Write(folderA, "um.txt", "abacaxi");
+        await RunAsync(a);
+        Write(folderB, "1.block", "banana");
+        await StartBlockedAsync(b);
+
+        // act
+        await WaitAsync(_collectionService.DeleteAsync(a, Ct));
+        var running = _service.Current?.CollectionId;
+        _blocking.Release.SetResult();
+        await WaitAsync(_service.Running);
+
+        // assert
+        Assert.Equal(b, running);
+        Assert.Equal(new IndexingResult(b) { Indexed = 1 }, _service.LastResult);
+        Assert.Equal("banana", Assert.Single(DiskEntries()).Text);
+    }
+
+    [Fact]
+    public async Task WhenThePathChangesOnlyInCase_ThenNothingIsRemoved() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        Write(folder, "um.txt", "abacaxi");
+        Write(folder, "dois.txt", "banana");
+        await RunAsync(id);
+        var rows = await RowsAsync(id);
+        var entries = DiskEntries();
+        var date = await LastIndexedAtAsync(id);
+
+        // act
+        var result = await WaitAsync(_collectionService.UpdateAsync(id, "Renamed", folder.ToUpperInvariant(), Ct));
+
+        // assert
+        Assert.True(result.Succeeded);
+        Assert.Equal(rows, await RowsAsync(id));
+        Assert.Equal(entries, DiskEntries());
+        Assert.Equal(date, await LastIndexedAtAsync(id));
+        Assert.Equal(new IndexingResult(id) { Skipped = 2 }, await RunAsync(id));
+    }
+
     private (DocumentIndex, IndexingService, CollectionService) Create() {
         var index = new DocumentIndex(_paths);
         var service = new IndexingService(_collections, _documents, index,
                                           new DocumentReaders([new TxtDocumentReader(), _blocking]), _logger);
 
-        return (index, service, new CollectionService(_collections));
+        return (index, service, new CollectionService(_collections, service));
     }
 
     private async Task<(Guid Id, string Folder)> AddCollectionAsync(string name) {
@@ -455,6 +555,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     }
 
     private static Task WaitAsync(Task task) => task.WaitAsync(Limit, Ct);
+
+    private static Task<T> WaitAsync<T>(Task<T> task) => task.WaitAsync(Limit, Ct);
 
     private async Task<IndexingResult> RunAsync(Guid id, TimeSpan? limit = null) {
         Assert.Null(_service.Start(id));

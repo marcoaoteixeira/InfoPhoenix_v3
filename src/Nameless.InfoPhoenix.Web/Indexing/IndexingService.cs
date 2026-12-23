@@ -64,6 +64,28 @@ public sealed class IndexingService(
         _cancellation.Cancel();
     }
 
+    /// <summary>
+    ///     Removes the documents of a collection from the index and the table, stopping its run first. An index that
+    ///     cannot be opened is logged and does not stop the removal of the rows.
+    /// </summary>
+    public async Task RemoveCollectionAsync(Guid collectionId) {
+        if (Current?.CollectionId == collectionId) {
+            Cancel();
+            await Running;
+        }
+
+        try {
+            index.RemoveCollection(collectionId);
+            index.Commit();
+        }
+        catch (Exception ex) {
+            logger.LogRemovalFailed(ex, collectionId);
+        }
+
+        var rows = await documents.ListAsync(collectionId);
+        await documents.RemoveAsync(rows.Select(row => row.Id));
+    }
+
     Task IHostedService.StartAsync(CancellationToken cancellationToken) {
         return Task.CompletedTask;
     }

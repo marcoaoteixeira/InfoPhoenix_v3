@@ -13,6 +13,9 @@ internal static partial class IndexingLog {
     [LoggerMessage(Level = LogLevel.Error, Message = "Indexing of collection {CollectionId} failed.")]
     public static partial void LogRunFailed(this ILogger logger, Exception exception, Guid collectionId);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not remove collection {CollectionId} from the index.")]
+    public static partial void LogRemovalFailed(this ILogger logger, Exception exception, Guid collectionId);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Indexing ended: {Result}")]
     public static partial void LogRunEnded(this ILogger logger, IndexingResult result);
 }

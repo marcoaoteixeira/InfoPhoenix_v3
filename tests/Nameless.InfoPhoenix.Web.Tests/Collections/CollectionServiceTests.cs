@@ -301,11 +301,12 @@ public class CollectionServiceTests {
         await service.CreateAsync("A", CreateFolder(factory, "a"), Ct);
         var created = (await service.CreateAsync("B", CreateFolder(factory, "b"), Ct)).Collection!;
         var indexedAt = new DateTimeOffset(2026, 5, 17, 10, 30, 0, TimeSpan.Zero);
+        var path = created.DirectoryPath;
         created.LastIndexedAt = indexedAt;
         await store.UpdateAsync(created, Ct);
 
         // act
-        await service.UpdateAsync(created.Id, "Renamed", CreateFolder(factory, "c"), Ct);
+        await service.UpdateAsync(created.Id, "Renamed", path, Ct);
         var loaded = await service.GetAsync(created.Id, Ct);
 
         // assert
