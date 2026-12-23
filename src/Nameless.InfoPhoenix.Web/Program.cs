@@ -41,6 +41,7 @@ public sealed class Program {
         builder.Services.AddSingleton<UiPreferencesStore>();
         builder.Services.AddSingleton<IDocumentReader, TxtDocumentReader>();
         builder.Services.AddSingleton<IDocumentReader, PdfDocumentReader>();
+        builder.Services.AddSingleton<IDocumentReader, DocxDocumentReader>();
         builder.Services.AddSingleton<WordApplication>();
         builder.Services.AddSingleton<IDocumentReader>(sp => new WordDocumentReader(".doc", sp.GetRequiredService<WordApplication>()));
         builder.Services.AddSingleton<IDocumentReader>(sp => new WordDocumentReader(".rtf", sp.GetRequiredService<WordApplication>()));

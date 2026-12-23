@@ -346,13 +346,27 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     }
 
     [Fact]
+    public async Task WhenAZippedDocumentIsNotAZip_ThenItFailsAndTheRunGoesOn() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        Write(folder, "1.docx", "not a zip");
+        Write(folder, "3.txt", "abacaxi");
+
+        // act
+        var actual = await RunAsync(id);
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Indexed = 1, Failed = 1 }, actual);
+    }
+
+    [Fact]
     public async Task WhenIndexingTheSampleDocuments_ThenOnlyTheSupportedFilesAreIndexed() {
         // arrange
         var samples = Path.Combine(FindRepositoryRoot(), "resources", "sample_docs");
         var expected = new Dictionary<string, (int Indexed, int Unsupported)> {
-            ["lorem_ipsum"] = (0, 1),
-            ["poems"] = (0, 4),
-            ["proverbs"] = (2, 4),
+            ["lorem_ipsum"] = (1, 0),
+            ["poems"] = (4, 0),
+            ["proverbs"] = (3, 3),
             ["stories"] = (0, 1),
             ["texts"] = (0, 0)
         };
@@ -377,8 +391,10 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
             },
             pair.Value));
         var entries = DiskEntries();
-        Assert.Equal(9, entries.Count);
+        Assert.Equal(15, entries.Count);
+        Assert.All(entries, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Text), entry.FileName));
         Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.pdf"));
+        Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.docx"));
 
         string[] WordsOf(string fileName) {
             return Assert.Single(entries, entry => entry.FileName == fileName).Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
@@ -725,7 +741,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     private (DocumentIndex, IndexingService, CollectionService) Create() {
         var index = new DocumentIndex(_paths);
         var service = new IndexingService(_collections, _documents, index,
-                                          new DocumentReaders([new TxtDocumentReader(), new PdfDocumentReader(), _blocking]), _logger);
+                                          new DocumentReaders([new TxtDocumentReader(), new PdfDocumentReader(), new DocxDocumentReader(), _blocking]), _logger);
 
         return (index, service, new CollectionService(_collections, service));
     }
