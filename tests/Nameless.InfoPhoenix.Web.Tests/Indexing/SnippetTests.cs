@@ -116,4 +116,16 @@ public sealed class SnippetTests {
         // assert
         Assert.Equal([Plain("… "), Match("xyz"), Plain(new string('b', 237)), Plain(" …")], parts);
     }
+
+    [Fact]
+    public void Create_WhenTheOnlySpaceIsBeforeTheFirstMatch_ThenTheMatchIsIncluded() {
+        // arrange
+        var text = "um xyz" + new string('a', 300);
+
+        // act
+        var parts = Snippet.Create(text, [(3, 6)]);
+
+        // assert
+        Assert.Equal([Plain("um "), Match("xyz"), Plain(" …")], parts);
+    }
 }
