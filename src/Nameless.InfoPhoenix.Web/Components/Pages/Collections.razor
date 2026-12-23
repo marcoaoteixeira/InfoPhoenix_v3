@@ -1,8 +1,11 @@
 @page "/collections"
+@implements IDisposable
 @using System.Data.Common
 @using Microsoft.EntityFrameworkCore
 @using Nameless.InfoPhoenix.Web.Collections
+@using Nameless.InfoPhoenix.Web.Indexing
 @inject CollectionService Service
+@inject IndexingService Indexing
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject ILogger<Collections> Logger
@@ -33,35 +36,122 @@
 @code {
     private IReadOnlyList<Collection>? _collections;
     private MudDropContainer<Collection>? _container;
+    private Guid? _deletingId;
+    private bool _cancelling;
 
     // One fragment for the row so the drag-and-drop list (#9) can reuse it as the item renderer.
-    private RenderFragment<Collection> Row => collection => @<MudPaper Class="d-flex align-center pa-3 mb-2 gap-4" Outlined="true">
-        <MudDragHandle T="Collection" Class="d-flex" Style="cursor: grab;" title="@L["Collections_DragHandle"]">
-            <MudIcon Icon="@Icons.Material.Filled.DragIndicator" />
-        </MudDragHandle>
-        <div style="flex: 1 1 0; min-width: 0;">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Name"]</MudText>
-            <MudText Class="text-truncate">@collection.Name</MudText>
-        </div>
-        <div style="flex: 2 1 0; min-width: 0;">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Path"]</MudText>
-            <MudTooltip Text="@collection.DirectoryPath">
-                <MudText Class="text-truncate">@collection.DirectoryPath</MudText>
-            </MudTooltip>
-        </div>
-        <div style="flex: 0 0 11rem;">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_LastIndexed"]</MudText>
-            <MudText>@(collection.LastIndexedAt?.ToLocalTime().ToString("g") ?? L["Collections_NeverIndexed"].Value)</MudText>
-        </div>
-        <MudTooltip Text="@L["Collections_Edit"]">
-            <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@L["Collections_Edit"]" OnClick="() => OpenDialogAsync(collection)" />
-        </MudTooltip>
-        <MudTooltip Text="@L["Collections_Delete"]">
-            <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@L["Collections_Delete"]" OnClick="() => DeleteAsync(collection)" />
-        </MudTooltip>
-    </MudPaper>;
+    private RenderFragment<Collection> Row => collection => {
+        // Read once: both change on a background thread.
+        var current = Indexing.Current;
+        var run = current?.CollectionId == collection.Id ? current : null;
+        var result = run is null && Indexing.LastResult is { } last && last.CollectionId == collection.Id ? last : null;
+        var deleting = _deletingId == collection.Id;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+        return @<MudPaper Class="pa-3 mb-2" Outlined="true">
+            <div class="d-flex align-center gap-4">
+                <MudDragHandle T="Collection" Class="d-flex" Style="cursor: grab;" title="@L["Collections_DragHandle"]">
+                    <MudIcon Icon="@Icons.Material.Filled.DragIndicator" />
+                </MudDragHandle>
+                <div style="flex: 1 1 0; min-width: 0;">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Name"]</MudText>
+                    <MudText Truncate="true">@collection.Name</MudText>
+                </div>
+                <div style="flex: 2 1 0; min-width: 0;">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Path"]</MudText>
+                    <MudTooltip Text="@collection.DirectoryPath" Inline="false">
+                        <MudText Truncate="true">@collection.DirectoryPath</MudText>
+                    </MudTooltip>
+                </div>
+                <div style="flex: 0 0 11rem; min-width: 0;">
+                    @if (run is null) {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_LastIndexed"]</MudText>
+                        <MudText>@(collection.LastIndexedAt?.ToLocalTime().ToString("g") ?? L["Collections_NeverIndexed"].Value)</MudText>
+                    } else {
+                        <div class="d-flex align-center gap-2">
+                            <div style="flex: 1 1 0; min-width: 0;">
+                                <MudText Typo="Typo.caption">@(_cancelling ? L["Collections_Index_Cancelling"] : run.Total == 0 ? L["Collections_Index_Preparing"] : L["Collections_Index_Progress", run.Done, run.Total])</MudText>
+                                @* aria-live="off": MudBlazor would have every update announced. *@
+                                <MudProgressLinear Color="Color.Primary" Indeterminate="run.Total == 0" Max="Math.Max(run.Total, 1)" Value="run.Done"
+                                                   aria-label="@L["Collections_Index_ProgressLabel"]" aria-live="off" />
+                            </div>
+                            <MudTooltip Text="@L["Collections_Index_Cancel"]">
+                                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Disabled="_cancelling"
+                                               aria-label="@L["Collections_Index_Cancel"]" OnClick="CancelIndexing" />
+                            </MudTooltip>
+                        </div>
+                    }
+                </div>
+                <MudTooltip Text="@(current is null ? null : L["Collections_Index_Error_AlreadyRunning"].Value)">
+                    @* AlreadyRunning is ignored: the page already shows that run. *@
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Sync"
+                               Disabled="@(current is not null || deleting)" OnClick="() => Indexing.Start(collection.Id)">@L["Collections_Index"]</MudButton>
+                </MudTooltip>
+                <MudTooltip Text="@L["Collections_Edit"]">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@L["Collections_Edit"]" Disabled="deleting" OnClick="() => OpenDialogAsync(collection)" />
+                </MudTooltip>
+                <MudTooltip Text="@L["Collections_Delete"]">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@L["Collections_Delete"]" Disabled="deleting" OnClick="() => DeleteAsync(collection)" />
+                </MudTooltip>
+            </div>
+            @* Always present, so that screen readers announce the result when it appears. *@
+            <div role="status">
+                @if (result is not null) {
+                    @* The normal text color: the alert's own is below the WCAG AA contrast in our themes. *@
+                    <MudAlert Severity="IndexingMessage.GetSeverity(result)" Dense="true" Class="mt-2" Style="color: var(--mud-palette-text-primary);"
+                              ShowCloseIcon="true" CloseIconClicked="DismissResult">@IndexingMessage.Format(result, L)</MudAlert>
+                }
+            </div>
+        </MudPaper>;
+    };
+
+    protected override Task OnInitializedAsync() {
+        // Before the load, so that a run that ends during it is not missed.
+        Indexing.Changed += OnIndexingChanged;
+
+        return LoadAsync();
+    }
+
+    public void Dispose() => Indexing.Changed -= OnIndexingChanged;
+
+    // Raised on a background thread; the discarded task keeps any failure away from the run.
+    private void OnIndexingChanged() => _ = InvokeAsync(async () => {
+        if (Indexing.Current is null) {
+            _cancelling = false;
+            await RefreshLastIndexedAtAsync();
+        }
+
+        // StateHasChanged would not render the cards again: the drop zone keeps them.
+        _container?.Refresh();
+    });
+
+    // Changes the existing object: a reload would recreate the cards, dropping the focus and a drag in progress.
+    private async Task RefreshLastIndexedAtAsync() {
+        if (Indexing.LastResult is not { } result) {
+            return;
+        }
+
+        try {
+            var stored = await Service.GetAsync(result.CollectionId);
+            var shown = _collections?.FirstOrDefault(item => item.Id == result.CollectionId);
+
+            if (shown is not null && stored is not null) {
+                shown.LastIndexedAt = stored.LastIndexedAt;
+            }
+        } catch (DbException ex) {
+            Logger.LogDateRefreshFailure(ex);
+        }
+    }
+
+    private void CancelIndexing() {
+        _cancelling = true;
+        Indexing.Cancel();
+        _container?.Refresh();
+    }
+
+    private void DismissResult() {
+        Indexing.DismissLastResult();
+        _container?.Refresh();
+    }
 
     private async Task LoadAsync() {
         _collections = await Service.ListAsync();
@@ -124,6 +214,10 @@
         if (confirmed is not true) {
             return;
         }
+
+        // The delete can wait for a run to stop.
+        _deletingId = collection.Id;
+        _container?.Refresh();
 
         if (await Service.DeleteAsync(collection.Id)) {
             Snackbar.Add(L["Collections_Deleted"], Severity.Success);
