@@ -29,6 +29,18 @@ public sealed class PdfDocumentReaderTests : IDisposable {
     }
 
     [Fact]
+    public async Task WhenALineIsFarBelow_ThenABlankLineSeparatesIt() {
+        // arrange
+        var path = WriteFile(CreatePdfAt(("um", 700), ("dois", 686), ("três", 600)));
+
+        // act
+        var actual = await _sut.ReadAsync(path, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(["um", "dois", "", "três"], actual.Trim().ReplaceLineEndings("\n").Split('\n').Select(line => line.Trim()));
+    }
+
+    [Fact]
     public async Task WhenThePageHasNoText_ThenReturnsNoWords() {
         // arrange
         var path = WriteFile(CreatePdf(string.Empty));
@@ -74,8 +86,7 @@ public sealed class PdfDocumentReaderTests : IDisposable {
 
     private static byte[] CreatePdf(params string[] pages) {
         using var builder = new PdfDocumentBuilder();
-        // The builder writes accents only with a TrueType font.
-        var font = builder.AddTrueTypeFont(File.ReadAllBytes(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arial.ttf")));
+        var font = AddFont(builder);
 
         foreach (var text in pages) {
             var page = builder.AddPage(PageSize.A4);
@@ -86,6 +97,24 @@ public sealed class PdfDocumentReaderTests : IDisposable {
         }
 
         return builder.Build();
+    }
+
+    // One page with each line at its height.
+    private static byte[] CreatePdfAt(params (string Text, int Y)[] lines) {
+        using var builder = new PdfDocumentBuilder();
+        var font = AddFont(builder);
+        var page = builder.AddPage(PageSize.A4);
+
+        foreach (var (text, y) in lines) {
+            page.AddText(text, 12, new PdfPoint(25, y), font);
+        }
+
+        return builder.Build();
+    }
+
+    // The builder writes accents only with a TrueType font.
+    private static PdfDocumentBuilder.AddedFont AddFont(PdfDocumentBuilder builder) {
+        return builder.AddTrueTypeFont(File.ReadAllBytes(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arial.ttf")));
     }
 
     private string WriteFile(byte[] content) {
