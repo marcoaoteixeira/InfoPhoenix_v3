@@ -159,8 +159,110 @@ No bUnit, as decided in #8. The logic is in two classes that can be tested witho
 ## Manual check
 
 **Who does what.** QA does checks 1 to 5 and 8 to 11 with the Web only, and the Web side of 6 and 7 (control shutdown; kill by process id).
-The owner does only: "Fechar" in the tray during a run, then open again (6); kill the Web during a run, then open again from the tray (7); a
-quick look with one real drag during a run, and a read of the messages.
+The owner follows only the list in "Owner only" below. **QA already did** checks 1 to 5 and 8 to 11 and the Web side of 6 and 7.
+
+### Owner only
+
+`$repo` is the root folder of the repository, `C:\Workspace\InfoPhoenix_v3`, not a worktree, with `feat/29-index-button` (or `main`,
+after the merge) checked out. If Git refuses because a worktree holds the branch, run `git switch --detach feat/29-index-button`.
+
+Use two normal PowerShell windows, not "Run as administrator". `dotnet run` keeps the **first** one busy, so every other command goes in
+the **second**.
+
+#### A. Preparation
+
+Close the installed InfoPhoenix (tray icon > "Fechar"). First window:
+
+```powershell
+$repo = 'C:\Workspace\InfoPhoenix_v3'
+$t = 'C:\Temp\ip29'
+New-Item -ItemType Directory -Force "$t\data", "$t\grande", "$t\pequena" | Out-Null
+$text = 'contrato documento pesquisa ' * 1500
+1..1500 | ForEach-Object { [IO.File]::WriteAllText("$t\grande\$_.txt", "$_ $text") }
+1..3 | ForEach-Object { [IO.File]::WriteAllText("$t\pequena\$_.txt", "texto $_") }
+Set-Content "$t\pequena\a.pdf" 'x'
+cd $repo
+dotnet build InfoPhoenix_v3.slnx
+$env:InfoPhoenix__DataDirectory = "$t\data"
+dotnet run --project src/Nameless.InfoPhoenix.App
+```
+
+Open InfoPhoenix from the tray icon. Before creating anything, run this in the second window. It must print `True`, and "Coleções" must be
+empty. Otherwise stop: your own data is open.
+
+```powershell
+$t = 'C:\Temp\ip29'
+Test-Path "$t\data\infophoenix.db"
+```
+
+Create only the collections Grande (`C:\Temp\ip29\grande`) and Pequena (`C:\Temp\ip29\pequena`).
+
+**Touch files** (second window). Run it before each step below that says "touch", so that Grande is indexed from the start again:
+
+```powershell
+$t = 'C:\Temp\ip29'
+Get-ChildItem "$t\grande" | ForEach-Object { $_.LastWriteTime = Get-Date }
+```
+
+#### B. Messages (QA already did these in checks 1, 4 and 5; here, read the texts)
+
+1. **Success**: "Indexar" on Pequena. Expected: 3 files indexed and 1 ignored because of its type.
+2. **Cancelled**: "Indexar" on Grande, then the cancel icon. Expected: "Indexação cancelada", the number indexed, and
+   `Clique em "Indexar" para continuar.`
+3. **Failed file**: change a file and hold it open (second window), then "Indexar" on Pequena. Expected: 1 file could not be read, and how
+   to see its name.
+
+   ```powershell
+   $t = 'C:\Temp\ip29'
+   Set-Content "$t\pequena\1.txt" 'texto alterado'
+   $f = [IO.File]::Open("$t\pequena\1.txt", 'Open', 'Read', 'None')
+   ```
+
+   Then release it in the same window with `$f.Dispose()`, and index again: 1 file indexed.
+
+#### C. One real drag (QA already did this in check 2; here, with your mouse)
+
+Touch, "Indexar" on Grande and drag a card to the other place. The card stays where it was dropped, also after F5, and the numbers keep
+growing.
+
+#### D. Check 6, "Fechar" during a run (QA already did the Web side, not the tray)
+
+1. Touch. In the second window, run the process command. It must list **one** process.
+
+   ```powershell
+   $repo = 'C:\Workspace\InfoPhoenix_v3'
+   Get-Process Nameless.InfoPhoenix.Web -ErrorAction Ignore | Where-Object Path -like "$repo\src\*"
+   ```
+
+2. "Indexar" on Grande and, at about 200 files, note the number and use tray > "Fechar".
+3. A few seconds later, run the same command again. It must list **none**.
+4. Close the old browser tab. Then, in the first window, run `dotnet run --project src/Nameless.InfoPhoenix.App` and open InfoPhoenix from
+   the tray.
+5. "Indexar" on Grande: the files indexed plus the files without changes are 1500, and the second number is at least the number you noted.
+   Index once more: 1500 without changes.
+
+#### E. Check 7, kill the Web during a run (QA already did the Web side, not the tray)
+
+1. Touch, "Indexar" on Grande and, at about 200 files, run in the second window:
+
+   ```powershell
+   $repo = 'C:\Workspace\InfoPhoenix_v3'
+   Get-Process Nameless.InfoPhoenix.Web | Where-Object Path -like "$repo\src\*" | Stop-Process -Force
+   ```
+
+2. The page says that it lost the connection. Close that tab and open InfoPhoenix from the tray again.
+3. "Indexar" on Grande: the files indexed plus the files without changes are 1500, and the second number is not zero and is a multiple of 50.
+
+#### F. Cleanup
+
+Tray > "Fechar". Then, in the second window, and close both windows:
+
+```powershell
+$t = 'C:\Temp\ip29'
+Remove-Item $t -Recurse -Force
+```
+
+The installed InfoPhoenix opens with its own data.
 
 ### Preparation
 
