@@ -3,9 +3,6 @@
 Esse é o repositório de código do InfoPhoenix, uma nova implementação do antigo
 [InfoFenix](https://github.com/marcoaoteixeira/InfoFenix).
 
-![develop](https://github.com/marcoaoteixeira/InfoPhoenix_v3/actions/workflows/develop.yml/badge.svg)
-![publish](https://github.com/marcoaoteixeira/InfoPhoenix_v3/actions/workflows/publish.yml/badge.svg)
-
 ## Release Atual :floppy_disk:
 
 * TBD
@@ -14,17 +11,20 @@ Esse é o repositório de código do InfoPhoenix, uma nova implementação do an
 
 A grande diferença dessa nova implementação é o runtime utilizado. Na
 implementação anterior utilizamos o .NET Framework 4.5, porém a Microsoft já
-deixou de dar suporte para essa versão a algum tempo e pensando na
+deixou de dar suporte para essa versão há algum tempo e pensando na
 manutenibilidade da solução, optou-se por migrar esse projeto para o
-.NET Core 11.
+.NET 11.
 
 Principais tecnologias utilizadas:
 
 * C# (.NET 11, `net11.0`)
-* WinForms (Aplicativo da Barra de Tarefas)
-* [Nameless.Common](https://github.com/marcoaoteixeira/Nameless) (pacote privado) para hosting, DI, configuração e busca
+* ASP.NET Core e Blazor com MudBlazor (aplicação principal, aberta no navegador)
+* WinForms (ícone na área de notificação do Windows)
 * SQLite (via EF Core) como banco de dados relacional
-* Lucene para busca textual (via `Nameless.Common`)
+* Lucene.NET para busca textual
+* PdfPig para leitura de arquivos `.pdf`
+* Microsoft Word instalado, para leitura de arquivos `.doc` e `.rtf`
+* Serilog para os logs
 * xUnit para testes
 
 ## Contribuições :raising_hand:
@@ -34,10 +34,10 @@ Principais tecnologias utilizadas:
 ## Como Abrir Um Chamado :ledger:
 
 1. Para abrir um novo "chamado", vá na aba "Issues", clique no botão
-"New Issue" e preencha o formuário.
+"New Issue" e preencha o formulário.
 
 2. Não esqueça de adicionar a qual categoria essa "issue" pertence, utilizando
-o menu "Labels" a sua direita, basta clicar na engrenagem.
+o menu "Labels" à sua direita, basta clicar na engrenagem.
 
 3. Caso seja um possível "bug", forneça algum exemplo de como reproduzir o
-comportamente, screenshot e o log do sistema.
+comportamento, screenshot e o log do sistema.
