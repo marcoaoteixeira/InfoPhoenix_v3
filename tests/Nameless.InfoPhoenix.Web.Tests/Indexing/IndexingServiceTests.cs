@@ -330,6 +330,20 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     }
 
     [Fact]
+    public async Task WhenAPdfIsCorrupt_ThenItFailsAndTheRunGoesOn() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        Write(folder, "1.pdf", "not a pdf");
+        Write(folder, "2.txt", "abacaxi");
+
+        // act
+        var actual = await RunAsync(id);
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Indexed = 1, Failed = 1 }, actual);
+    }
+
+    [Fact]
     public async Task WhenIndexingTheSampleDocuments_ThenOnlyTheSupportedFilesAreIndexed() {
         // arrange
         var samples = Path.Combine(FindRepositoryRoot(), "resources", "sample_docs");
@@ -360,7 +374,13 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
                 Unsupported = expected[pair.Key].Unsupported
             },
             pair.Value));
-        Assert.Equal(9, DiskEntries().Count);
+        var entries = DiskEntries();
+        Assert.Equal(9, entries.Count);
+        Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.pdf"));
+
+        string[] WordsOf(string fileName) {
+            return Assert.Single(entries, entry => entry.FileName == fileName).Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        }
     }
 
     [Fact]

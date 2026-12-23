@@ -17,15 +17,15 @@ public sealed class PdfDocumentReaderTests : IDisposable {
     }
 
     [Fact]
-    public async Task WhenTextHasAccentsAndSeveralPages_ThenReturnsTheTextOfEachPage() {
+    public async Task WhenTextHasAccentsAndSeveralLinesAndPages_ThenReturnsEachLine() {
         // arrange
-        var path = WriteFile(CreatePdf("Ação de José", "Coleções"));
+        var path = WriteFile(CreatePdf("Ação de José\nabacaxi", "Coleções"));
 
         // act
         var actual = await _sut.ReadAsync(path, TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Equal(["Ação de José", "Coleções"], actual.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal(["Ação de José", "abacaxi", "Coleções"], actual.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
     }
 
     [Fact]
@@ -80,8 +80,8 @@ public sealed class PdfDocumentReaderTests : IDisposable {
         foreach (var text in pages) {
             var page = builder.AddPage(PageSize.A4);
 
-            if (text.Length > 0) {
-                page.AddText(text, 12, new PdfPoint(25, 700), font);
+            foreach (var (index, line) in text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Index()) {
+                page.AddText(line, 12, new PdfPoint(25, 700 - (20 * index)), font);
             }
         }
 
