@@ -374,7 +374,13 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
                 Unsupported = expected[pair.Key].Unsupported
             },
             pair.Value));
-        Assert.Equal(9, DiskEntries().Count);
+        var entries = DiskEntries();
+        Assert.Equal(9, entries.Count);
+        Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.pdf"));
+
+        string[] WordsOf(string fileName) {
+            return Assert.Single(entries, entry => entry.FileName == fileName).Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        }
     }
 
     [Fact]
