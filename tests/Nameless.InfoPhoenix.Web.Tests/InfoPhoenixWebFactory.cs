@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Nameless.InfoPhoenix.Web.Indexing;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 
 namespace Nameless.InfoPhoenix.Web;
@@ -32,6 +34,13 @@ public sealed class InfoPhoenixWebFactory : WebApplicationFactory<Program> {
         builder.UseSetting(AppPaths.DataDirectoryKey, DataDirectory);
         // The host closes the log file after this factory has deleted its folder; tests need no logs.
         builder.ConfigureLogging(logging => logging.ClearProviders());
+    }
+
+    public override async ValueTask DisposeAsync() {
+        // The host may still be closing the index after this returns, and its folder is about to be deleted.
+        Services.GetRequiredService<DocumentIndex>().Dispose();
+
+        await base.DisposeAsync();
     }
 
     protected override void Dispose(bool disposing) {

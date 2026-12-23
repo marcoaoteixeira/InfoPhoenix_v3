@@ -113,4 +113,24 @@ public class DocumentStoreTests {
         });
         Assert.Equal(documents[1].Id, Assert.Single(await store.ListAsync(collection.Id, Ct)).Id);
     }
+
+    [Fact]
+    public async Task WhenRemovingMoreRowsThanSqliteHasVariables_ThenOnlyTheOtherRemains() {
+        // arrange
+        const int sqliteVariableLimit = 32_766;
+        using var factory = new InfoPhoenixWebFactory();
+        var store = GetStore(factory);
+        var (collection, _) = await CreateCollectionAsync(factory, "docs");
+        var removed = Enumerable.Range(0, sqliteVariableLimit + 1)
+                                .Select(number => NewDocument(collection.Id, $@"C:\Docs\{number}.txt"))
+                                .ToList();
+        var remaining = NewDocument(collection.Id, @"C:\Docs\kept.txt");
+        await store.AddAsync([.. removed, remaining], Ct);
+
+        // act
+        await store.RemoveAsync(removed.Select(document => document.Id), Ct);
+
+        // assert
+        Assert.Equal(remaining.Id, Assert.Single(await store.ListAsync(collection.Id, Ct)).Id);
+    }
 }

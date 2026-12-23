@@ -1,10 +1,12 @@
+using Nameless.InfoPhoenix.Web.Indexing;
+
 namespace Nameless.InfoPhoenix.Web.Collections;
 
 /// <summary>
 ///     Collection rules: validation, normalization and positioning. Expected failures are returned as
 ///     <see cref="CollectionError" /> codes, never thrown.
 /// </summary>
-public sealed class CollectionService(CollectionStore store) {
+public sealed class CollectionService(CollectionStore store, IndexingService indexing) {
     public Task<IReadOnlyList<Collection>> ListAsync(CancellationToken cancellationToken = default) {
         return store.ListAsync(cancellationToken);
     }
@@ -47,7 +49,13 @@ public sealed class CollectionService(CollectionStore store) {
             return CollectionResult.Failure([.. errors]);
         }
 
-        // Position and LastIndexedAt are kept as loaded.
+        // Another folder has other documents. Windows paths ignore case, so a change only in case is the same folder.
+        if (!string.Equals(current.DirectoryPath, fullPath, StringComparison.OrdinalIgnoreCase)) {
+            await indexing.RemoveCollectionAsync(id);
+            current.LastIndexedAt = null;
+        }
+
+        // Position is kept as loaded.
         current.Name = cleanName;
         current.DirectoryPath = fullPath;
 
@@ -57,10 +65,13 @@ public sealed class CollectionService(CollectionStore store) {
     }
 
     /// <summary>
-    ///     Removes the collection record and, by cascade, its document rows; the folder and its files are never touched.
+    ///     Removes the collection, its documents and their index entries, stopping its indexing first; the folder and
+    ///     its files are never touched.
     /// </summary>
-    public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) {
-        return store.DeleteAsync(id, cancellationToken);
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) {
+        await indexing.RemoveCollectionAsync(id);
+
+        return await store.DeleteAsync(id, cancellationToken);
     }
 
     /// <summary>

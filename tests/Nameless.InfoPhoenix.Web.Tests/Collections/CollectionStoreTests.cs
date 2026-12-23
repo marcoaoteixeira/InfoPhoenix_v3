@@ -285,6 +285,24 @@ public class CollectionStoreTests {
         Assert.Equal([0, 1], list.Select(item => item.Position));
     }
 
+    [Fact]
+    public async Task WhenSettingLastIndexedAt_ThenOnlyThatColumnOfThatCollectionChanges() {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var store = factory.Services.GetRequiredService<CollectionStore>();
+        var items = await SeedAsync(store, 0, 1);
+        var indexedAt = new DateTimeOffset(2026, 5, 17, 10, 30, 0, TimeSpan.Zero);
+
+        // act
+        await store.SetLastIndexedAtAsync(items[0].Id, indexedAt, TestContext.Current.CancellationToken);
+
+        // assert
+        var list = await store.ListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(
+            [(items[0].Id, "A", items[0].DirectoryPath, 0, (DateTimeOffset?)indexedAt), (items[1].Id, "B", items[1].DirectoryPath, 1, null)],
+            list.Select(item => (item.Id, item.Name, item.DirectoryPath, item.Position, item.LastIndexedAt)));
+    }
+
     private static async Task AssertUnchangedAsync(CollectionStore store) {
         var list = await store.ListAsync(TestContext.Current.CancellationToken);
 
