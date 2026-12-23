@@ -21,13 +21,14 @@ public sealed class DocxDocumentReaderTests : IDisposable {
             Paragraph(Run("A") + Run("ção")) +
             Paragraph(Run("José")) +
             "<w:tbl><w:tr><w:tc>" + Paragraph(Run("um")) + "</w:tc><w:tc>" + Paragraph(Run("dois")) + "</w:tc></w:tr></w:tbl>" +
-            Paragraph(Run("três") + "<w:r><w:tab/></w:r>" + Run("quatro") + "<w:r><w:br/></w:r>" + Run("cinco"))));
+            Paragraph(Run("três") + "<w:r><w:tab/></w:r>" + Run("quatro") + "<w:r><w:br/></w:r>" + Run("cinco")) +
+            Paragraph(Run("fim") + "<w:r><w:noBreakHyphen/></w:r>" + Run("de"))));
 
         // act
         var actual = await _sut.ReadAsync(path, TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Equal(["Ação", "José", "um", "dois", "três", "quatro", "cinco"], Words(actual));
+        Assert.Equal(["Ação", "José", "um", "dois", "três", "quatro", "cinco", "fim-de"], Words(actual));
     }
 
     [Fact]
