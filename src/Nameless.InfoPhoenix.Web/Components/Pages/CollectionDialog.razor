@@ -11,7 +11,7 @@
                           Error="@(_nameError is not null)" @bind-ErrorText="_nameError"
                           OnKeyDown="OnKeyDownAsync" />
             <MudTextField T="string" Label="@L["Collections_Field_Path"]"
-                          HelperText="@L["Collections_Field_PathHelp"]"
+                          HelperText="@(Collection is null ? L["Collections_Field_PathHelp"] : L["Collections_Field_PathEditHelp"])"
                           Value="_path" ValueChanged="OnPathChanged" Immediate="true"
                           Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.FolderOpen"
                           AdornmentAriaLabel="@L["Collections_Browse"]" OnAdornmentClick="BrowseAsync"

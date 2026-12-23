@@ -504,6 +504,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var unread = Write(folderA, "4.txt", "embauba");
         _blocking.IgnoresCancellation = true;
         await StartBlockedAsync(a);
+        IndexingResult? ended = null;
+        _service.Changed += () => ended = _service.LastResult;
 
         // act
         Task change = delete
@@ -515,7 +517,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
 
         // assert
         Assert.True(_service.Running.IsCompleted);
-        Assert.Equal(new IndexingResult(a) { Cancelled = true, Indexed = 1, Skipped = 2 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(a) { Cancelled = true, Indexed = 1, Skipped = 2 }, ended);
+        Assert.Null(_service.LastResult);
         Assert.Empty(DiskEntries(a));
         Assert.Empty(await RowsAsync(a));
         Assert.Equal(entriesB, DiskEntries(b));
@@ -567,12 +570,155 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Equal(new IndexingResult(id) { Skipped = 2 }, await RunAsync(id));
     }
 
+    [Fact]
+    public async Task WhenDismissingTheLastResult_ThenItIsForgotten() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        Write(folder, "um.txt", "abacaxi");
+        await RunAsync(id);
+
+        // act
+        _service.DismissLastResult();
+
+        // assert
+        Assert.Null(_service.LastResult);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenDeletingOrMovingTheCollectionAfterItsRun_ThenItsResultIsForgotten(bool delete) {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
+        Write(folder, "um.txt", "abacaxi");
+        await RunAsync(id);
+
+        // act
+        await WaitAsync(delete
+                            ? _collectionService.DeleteAsync(id, Ct)
+                            : _collectionService.UpdateAsync(id, "a", other, Ct));
+
+        // assert
+        Assert.Null(_service.LastResult);
+    }
+
+    [Fact]
+    public async Task WhenDeletingACollectionThatDidNotRunLast_ThenTheLastResultIsKept() {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, _) = await AddCollectionAsync("b");
+        Write(folderA, "um.txt", "abacaxi");
+        await RunAsync(a);
+
+        // act
+        await WaitAsync(_collectionService.DeleteAsync(b, Ct));
+
+        // assert
+        Assert.Equal(new IndexingResult(a) { Indexed = 1 }, _service.LastResult);
+    }
+
+    [Fact]
+    public async Task WhenSeveralCollectionsAreStartedAtOnce_ThenOneRunsAndEachEndsWithItsOwnDocuments() {
+        // arrange
+        var collections = new List<(Guid Id, string Folder, List<string> Texts)>();
+
+        foreach (var (name, count) in new[] { ("a", 3), ("b", 5), ("c", 8), ("d", 13) }) {
+            var (id, folder) = await AddCollectionAsync(name);
+            var texts = Enumerable.Range(0, count).Select(number => $"{name}palavra{number:00}").ToList();
+
+            // The same file names in every folder. The first one holds whichever run is accepted.
+            foreach (var (text, number) in texts.Select((text, number) => (text, number))) {
+                Write(folder, number == 0 ? "00.block" : $"{number:00}.txt", text);
+            }
+
+            collections.Add((id, folder, texts));
+        }
+
+        // act
+        var errors = await AtOnceAsync(collections.Count, number => _service.Start(collections[number].Id));
+        var running = _service.Current?.CollectionId;
+        _blocking.Release.SetResult(); // only now: no run can end before every Start has returned
+        await WaitAsync(_service.Running);
+        var results = new List<IndexingResult> { _service.LastResult! };
+
+        foreach (var (collection, error) in collections.Zip(errors)) {
+            if (error is not null) {
+                results.Add(await RunAsync(collection.Id));
+            }
+        }
+
+        // assert
+        var accepted = Assert.Single(Enumerable.Range(0, errors.Length), number => errors[number] is null);
+        Assert.Equal(collections[accepted].Id, running);
+        Assert.Equal(3, errors.Count(error => error == IndexingError.AlreadyRunning));
+        Assert.Equal(collections.Select(collection => new IndexingResult(collection.Id) { Indexed = collection.Texts.Count })
+                                .OrderBy(result => result.CollectionId),
+                     results.OrderBy(result => result.CollectionId));
+
+        foreach (var (id, folder, texts) in collections) {
+            var rows = await RowsAsync(id);
+            var entries = DiskEntries(id);
+            Assert.Equal(Directory.GetFiles(folder).Order(), rows.Select(row => row.FilePath).Order());
+            Assert.Equal(rows.Select(row => row.Id).Order(), entries.Select(entry => entry.DocumentId).Order());
+            Assert.Equal(texts.Order(), entries.Select(entry => entry.Text).Order());
+        }
+
+        Assert.Equal(collections.Sum(collection => collection.Texts.Count), DiskEntries().Count);
+    }
+
+    // The service runs one collection at a time; this proves that the index itself takes several writers.
+    [Fact]
+    public async Task WhenSeveralThreadsSaveAndCommitAtOnce_ThenEveryDocumentIsOnDiskOnce() {
+        // arrange
+        var documents = Enumerable.Range(0, 4)
+                                  .Select(collection => (Id: Guid.NewGuid(), Number: collection))
+                                  .Select(collection => Enumerable.Range(0, 100)
+                                                                  .Select(number => new Entry(Guid.NewGuid(), collection.Id,
+                                                                                              $"{number}.txt",
+                                                                                              $"colecao{collection.Number} palavra{number}"))
+                                                                  .ToList())
+                                  .ToList();
+
+        // act
+        await AtOnceAsync(documents.Count, collection => {
+            foreach (var (document, number) in documents[collection].Select((document, number) => (document, number))) {
+                _index.Save(document.DocumentId, document.CollectionId, document.FileName, document.Text);
+
+                // Commits of one thread fall among the saves of the others; the last one is after the last save.
+                if (number % 10 == 9) {
+                    _index.Commit();
+                }
+            }
+
+            return true;
+        });
+
+        // assert
+        Assert.Equal(documents.SelectMany(collection => collection).OrderBy(entry => entry.DocumentId), DiskEntries());
+    }
+
     private (DocumentIndex, IndexingService, CollectionService) Create() {
         var index = new DocumentIndex(_paths);
         var service = new IndexingService(_collections, _documents, index,
                                           new DocumentReaders([new TxtDocumentReader(), _blocking]), _logger);
 
         return (index, service, new CollectionService(_collections, service));
+    }
+
+    // Each call gets its own thread, and none begins before all of them are ready.
+    private static async Task<T[]> AtOnceAsync<T>(int count, Func<int, T> action) {
+        var token = Ct;
+        using var barrier = new Barrier(count);
+        var tasks = Enumerable.Range(0, count)
+                              .Select(number => Task.Factory.StartNew(() => {
+                                  Assert.True(barrier.SignalAndWait(Limit, token));
+
+                                  return action(number);
+                              }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default))
+                              .ToList();
+
+        return await WaitAsync(Task.WhenAll(tasks));
     }
 
     private async Task<(Guid Id, string Folder)> AddCollectionAsync(string name) {
