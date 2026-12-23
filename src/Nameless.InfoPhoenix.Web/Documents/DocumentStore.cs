@@ -17,6 +17,18 @@ public sealed class DocumentStore(IDbContextFactory<InfoPhoenixDbContext> dbFact
     }
 
     /// <summary>
+    ///     The collection name of each of these documents; ids without a row are left out.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, string>> ListCollectionNamesAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        return await db.Documents.Where(document => ids.Contains(document.Id))
+                       .Join(db.Collections, document => document.CollectionId, collection => collection.Id,
+                             (document, collection) => new { document.Id, collection.Name })
+                       .ToDictionaryAsync(row => row.Id, row => row.Name, cancellationToken);
+    }
+
+    /// <summary>
     ///     Adds all the documents, or none of them.
     /// </summary>
     public async Task AddAsync(IEnumerable<DocumentFile> documents, CancellationToken cancellationToken = default) {

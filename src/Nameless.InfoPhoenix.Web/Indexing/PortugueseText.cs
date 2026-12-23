@@ -5,6 +5,7 @@ using Lucene.Net.Analysis.Core;
 using Lucene.Net.Analysis.Miscellaneous;
 using Lucene.Net.Analysis.Pattern;
 using Lucene.Net.Analysis.Standard;
+using Lucene.Net.Analysis.TokenAttributes;
 using Lucene.Net.Util;
 
 namespace Nameless.InfoPhoenix.Web.Indexing;
@@ -28,4 +29,23 @@ internal static class PortugueseText {
 
         return new TokenStreamComponents(tokenizer, stream);
     });
+
+    /// <summary>
+    ///     The distinct terms of a text, as the analyzer writes them in the index.
+    /// </summary>
+    public static IReadOnlySet<string> GetTerms(Analyzer analyzer, string text) {
+        using var stream = analyzer.GetTokenStream(DocumentIndex.TextField, text);
+        var term = stream.AddAttribute<ICharTermAttribute>();
+        var terms = new HashSet<string>();
+
+        stream.Reset();
+
+        while (stream.IncrementToken()) {
+            terms.Add(term.ToString()!);
+        }
+
+        stream.End();
+
+        return terms;
+    }
 }
