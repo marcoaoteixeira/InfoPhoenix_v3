@@ -34,6 +34,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public async ValueTask DisposeAsync() {
+        // First: a failed test can leave a read that ignores the cancel.
+        _blocking.Release.TrySetResult();
         _service.Cancel();
 
         // Not the test's token: the run must end before the index closes, also when the test was cancelled.
@@ -411,14 +413,19 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var (id, folder) = await AddCollectionAsync("a");
         Write(folder, "1.txt", "abacaxi");
         Write(folder, "2.block", "banana");
+        Write(folder, "3.txt", "caqui");
+        _blocking.IgnoresCancellation = true;
         await StartBlockedAsync(id);
 
         // act
-        await WaitAsync(((IHostedService)_service).StopAsync(Ct));
+        var stop = ((IHostedService)_service).StopAsync(Ct);
+        Assert.False(stop.IsCompleted);
+        _blocking.Release.SetResult();
+        await WaitAsync(stop);
 
         // assert
         Assert.True(_service.Running.IsCompleted);
-        Assert.Equal(new IndexingResult(id) { Cancelled = true, Indexed = 1 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(id) { Cancelled = true, Indexed = 2 }, _service.LastResult);
     }
 
     [Fact]
@@ -467,21 +474,26 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         await RunAsync(b);
         var entriesB = DiskEntries(b);
         var blocked = Write(folderA, "3.block", "damasco");
+        var unread = Write(folderA, "4.txt", "embauba");
+        _blocking.IgnoresCancellation = true;
         await StartBlockedAsync(a);
 
         // act
-        await WaitAsync(delete
-                            ? _collectionService.DeleteAsync(a, Ct)
-                            : _collectionService.UpdateAsync(a, "a", other, Ct));
+        Task change = delete
+                          ? _collectionService.DeleteAsync(a, Ct)
+                          : _collectionService.UpdateAsync(a, "a", other, Ct);
+        Assert.False(change.IsCompleted);
+        _blocking.Release.SetResult();
+        await WaitAsync(change);
 
         // assert
         Assert.True(_service.Running.IsCompleted);
-        Assert.Equal(new IndexingResult(a) { Cancelled = true, Skipped = 2 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(a) { Cancelled = true, Indexed = 1, Skipped = 2 }, _service.LastResult);
         Assert.Empty(DiskEntries(a));
         Assert.Empty(await RowsAsync(a));
         Assert.Equal(entriesB, DiskEntries(b));
         Assert.Null((await _collections.GetAsync(a, Ct))?.LastIndexedAt);
-        Assert.All([.. files, blocked], path => Assert.True(File.Exists(path)));
+        Assert.All([.. files, blocked, unread], path => Assert.True(File.Exists(path)));
     }
 
     [Fact]
@@ -619,19 +631,23 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
 
     private sealed record Entry(Guid DocumentId, Guid CollectionId, string FileName, string Text);
 
-    // Holds the run inside a read until the test releases or cancels it.
+    // Holds the run inside a read until the test releases it or, unless it ignores that, cancels it.
     private sealed class BlockingReader : IDocumentReader {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        // For the tests that must see a caller wait for the run: a cancel alone does not end the read.
+        public bool IgnoresCancellation { get; set; }
+
         public string Extension => ".block";
 
         public async Task<string> ReadAsync(string path, CancellationToken ct = default) {
             Started.TrySetResult();
-            await Release.Task.WaitAsync(ct);
+            var token = IgnoresCancellation ? CancellationToken.None : ct;
+            await Release.Task.WaitAsync(token);
 
-            return await File.ReadAllTextAsync(path, ct);
+            return await File.ReadAllTextAsync(path, token);
         }
     }
 
