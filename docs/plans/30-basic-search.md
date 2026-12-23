@@ -44,7 +44,7 @@ checked in Edge.
 | File name | **Searchable**, see below. | Content only: a user looking for a document often remembers its name, and adding it later means rebuilding the index. |
 | Reading | A new reader for each search, from the open writer, as `ListDocumentIds` does. It always sees the latest changes, including those of a run in progress, and needs no refresh or lifetime rules. | `SearcherManager`: has to be refreshed and disposed, to save a few milliseconds. |
 | Snippet | From the **word positions stored in the index**, see below. | Analyzing the text again: 1.1 s for 50 documents of 5000 words, against 0.02 s (verified). |
-| Nothing indexed | `IndexWriter.NumDocs == 0`. After a collection is removed and committed it is 0 again (verified). | `LastIndexedAt` in SQLite: wrong after the `index` folder is deleted. |
+| Nothing indexed | `NumDocs == 0` of the reader that `Search` opens, so the answer and the results come from the same state. After a collection is removed and committed it is 0 again (verified). | `LastIndexedAt` in SQLite: wrong after the `index` folder is deleted. |
 | Missing row | Skipped, so there can be fewer than 50 results. Accepted: such entries are rare, and indexing their collection again removes them. | Search again for more. |
 | Start | Enter or the button, with a `<form>`. | While typing: more searches, and results that move under the user. |
 | Query in the URL | **No.** Nothing on this page leads to another page, so there is no result to come back to. | `?q=`: worth it when there is a preview. |
@@ -73,7 +73,8 @@ private static readonly FieldType TextWithPositions = new(Lucene.Net.Documents.T
 };
 ```
 
-- About 240 characters, starting up to 60 before the first match, cut at spaces, with "…" where text is missing.
+- About 240 characters, starting up to 60 before the first match, cut at any whitespace, with "…" where text is missing.
+- No part is empty, so an empty text gives an empty list.
 - The text is copied from the original, so case and accents are kept. Every match inside the snippet is bold.
 - When only the file name matches, the snippet is the beginning of the text, with nothing in bold.
 
@@ -182,16 +183,18 @@ collections and rows with the stores, and entries with `DocumentIndex.Save`.
 
 | AC | Test |
 |---|---|
-| AC1 | `SearchServiceTests`: two collections with a common word. Both appear, each with its collection's name, and the document where the word weighs more comes first. After a rename of the collection, the new name appears. |
-| AC1 | `DocumentIndexTests`: two words find only the document that has both, also when one is in the text and the other in the file name. |
-| AC1 | `DocumentIndexTests`, theory: `Contrato_Aluguel.txt` is found by "contrato", "contrato aluguel", "Contrato_Aluguel" and "contrato_aluguel.txt". |
-| AC1 | `SearchServiceTests`: 51 matching documents give 50 results. An entry without a row is skipped. |
-| AC2 | `DocumentIndexTests`: "colecao" and "COLEÇÃO" find "Coleções", and the matched part of the snippet is "Coleções", as written. |
-| AC3 | `DocumentIndexTests`, theory: `"`, `(`, `*`, `\`, `a:b`, `[a TO`, `OR`, `de`, `?!` return an empty list. "contrato*" and `"contrato` find the document. |
-| AC4 | `DocumentIndexTests`: null with no index folder, and again after the only collection is removed and committed. Empty when nothing matches. |
-| – | `DocumentIndexTests`: a document saved and not yet committed is found; a replaced one is found only by its new text. |
-| – | `SnippetTests`: match at the start, in the middle ("…" on both sides, no word cut) and at the end; two matches; no match; empty text; a long text without spaces. The parts joined, without the "…", are a piece of the text. |
-| AC5 | The existing `StringsTests` checks every key used in the page. |
+| AC1 | `SearchServiceTests`: collections A and B, three texts of 3 words with "contrato" 3 times (A), twice (B) and once (A), saved in another order. The results come in that order, with the names A, B, A. |
+| AC1 | `DocumentIndexTests`: "contrato aluguel" finds the document with both words in the text, and the one with "contrato" in the text and "aluguel" in the name, not those with only one of the words. |
+| AC1 | `DocumentIndexTests`, theory, with the text "banana" so only the name matches: `Contrato_Aluguel.txt` by "contrato", "contrato aluguel", "Contrato_Aluguel" and "contrato_aluguel.txt"; `Contrato_Aluguel_2024.txt` by its full name with and without the extension; `ata.txt` by "ata". The snippet is the start of the text, with nothing in bold. |
+| AC1 | `SearchServiceTests`: 51 matching documents, all with rows, give exactly 50. Of two matching entries, only the one with a row is given. |
+| AC2 | `DocumentIndexTests`, theory: "colecao" and "COLEÇÃO" mark exactly "Coleções" in a longer text, and "colecao" finds `Coleção.txt`. |
+| AC2 | `DocumentIndexTests`: "aluguel contrato" on "contrato de aluguel" marks both, in text order. |
+| AC3 | `DocumentIndexTests`, theory: `"`, `(`, `*`, `\`, `a:b`, `[a TO`, `OR`, `de`, `?!` give an empty list. `contrato*`, `"contrato`, `(contrato` find the document. |
+| AC4 | `DocumentIndexTests`: null with no index folder, empty when nothing matches, null again after the only collection is removed and committed. |
+| AC4 | `SearchServiceTests`: null before anything is saved, empty (not null) for a query without a match afterwards. |
+| – | `DocumentIndexTests`: a document saved and not committed is found; a replaced one only by its new text. An index held by another `DocumentIndex` throws, it never gives null. |
+| – | `SnippetTests`, with exact parts: match at the start, at the end and in the middle (cut at any whitespace); two matches; a match that straddles or follows the end; no match; empty text; a long text without spaces, with and without a match. |
+| AC5 | The existing `StringsTests` checks every key used in the page, so each is written as a literal `L["Key"]`. |
 
 The page has no automated test, as in #8. Its logic is one `switch`, and everything below it is tested.
 
@@ -225,7 +228,8 @@ call `IndexingService.Start` for each one, awaiting `Running`. The prototype did
 ## Accepted behaviour
 
 - **Only whole words**, in the forms the analyzer knows: "contr" does not find "contrato".
-- **Part of a name with an underscore**: "contrato_aluguel" does not find `Contrato_Aluguel_2024.txt`, but "contrato aluguel" does.
+- **Part of a name typed with underscores** is not found: "contrato_aluguel" does not find `Contrato_Aluguel_2024.txt`.
+  A pasted full name, with or without the extension, is found, and so is "contrato aluguel".
 - **"txt" finds every `.txt` file**, because the extension is part of the name.
 - **A run in progress** makes its documents appear little by little. While the first run starts, the message is still that nothing is indexed.
 - **A restored database backup** can hide results until the collections are indexed again, because the ids no longer match.
