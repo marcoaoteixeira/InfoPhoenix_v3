@@ -14,7 +14,8 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
     private const string UrlPrefix = "INFOPHOENIX_URL=";
 
     private readonly TimeSpan _startupTimeout = startupTimeout ?? TimeSpan.FromSeconds(30);
-    private readonly TimeSpan _stopTimeout = stopTimeout ?? TimeSpan.FromSeconds(5);
+    // Long enough for the Web to finish starting Word: killed before that, it would leave a hidden Word behind.
+    private readonly TimeSpan _stopTimeout = stopTimeout ?? TimeSpan.FromSeconds(15);
 
     private string? _controlKey;
     private Process? _process;

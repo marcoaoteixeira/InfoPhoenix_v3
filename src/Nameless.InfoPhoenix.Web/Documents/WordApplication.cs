@@ -25,6 +25,11 @@ public sealed class WordApplication : IDisposable {
     internal int? ProcessId => _instance?.Process.Id;
 
     /// <summary>
+    ///     What ends Word when this process dies; for tests.
+    /// </summary>
+    internal KillOnCloseJob? Job => _instance?.Job;
+
+    /// <summary>
     ///     Opens a document as read-only, returns its text, also of headers, footers and notes, and closes it. Throws
     ///     when Word is not installed or cannot read the file.
     /// </summary>
@@ -80,7 +85,7 @@ public sealed class WordApplication : IDisposable {
             instance.Word.Quit(SaveChanges: false);
             instance.Process.WaitForExit(QuitLimit);
         }
-        catch (COMException) {
+        catch (Exception) {
             // Word is gone or does not answer; the job ends it.
         }
 
@@ -133,7 +138,7 @@ public sealed class WordApplication : IDisposable {
             instance.Word.DisplayAlerts = WdAlertLevel.wdAlertsAll;
             instance.Word.AutomationSecurity = MsoAutomationSecurity.msoAutomationSecurityByUI;
         }
-        catch (COMException) {
+        catch (Exception) {
             // Already closed, or busy with the user.
         }
 

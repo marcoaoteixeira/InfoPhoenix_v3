@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Nameless.InfoPhoenix.Web.Documents;
 
@@ -85,6 +86,42 @@ public sealed partial class WordApplicationTests : IDisposable {
         Assert.True(first.HasExited);
         Assert.Null(_sut.ProcessId);
         Assert.NotEmpty(_sut.Read(path));
+    }
+
+    [Fact]
+    public async Task WhenUsedByTheApp_ThenBothTypesShareOneWordAndClosingTheReadersEndsIt() {
+        // arrange
+        await using var factory = new InfoPhoenixWebFactory();
+        var readers = factory.Services.GetRequiredService<DocumentReaders>();
+        var word = factory.Services.GetRequiredService<WordApplication>();
+        var doc = CopySample("proverbs", "proverbs.doc");
+        var rtf = CopySample("proverbs", "proverbs.rtf");
+
+        // act
+        await readers.Find(doc)!.ReadAsync(doc, TestContext.Current.CancellationToken);
+        var first = word.ProcessId;
+        await readers.Find(rtf)!.ReadAsync(rtf, TestContext.Current.CancellationToken);
+        var second = word.ProcessId;
+
+        // assert
+        Assert.NotNull(first);
+        Assert.Equal(first, second);
+        using var process = Process.GetProcessById(first.Value);
+        readers.Close();
+        Assert.True(process.HasExited);
+    }
+
+    [Fact]
+    public void WhenTheWebDies_ThenWordEndsToo() {
+        // arrange
+        _sut.Read(CopySample("proverbs", "proverbs.rtf"));
+        using var process = Process.GetProcessById(_sut.ProcessId!.Value);
+
+        // act: what Windows does with the handles of a dead process
+        _sut.Job!.Dispose();
+
+        // assert
+        Assert.True(process.WaitForExit(TimeSpan.FromSeconds(10)));
     }
 
     [Fact]
