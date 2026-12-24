@@ -545,6 +545,9 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("casa", "casa +(casa)", new[] { "casa" })]
     [InlineData("a praia", "+(de praia)", new[] { "praia" })]
     [InlineData("alvo praia", "alvo -(praia)", new[] { "alvo" })]
+    [InlineData("um contratante", "*(ratan)", new[] { "contratante" })]
+    [InlineData("As Coleções", "*(COLEÇ)", new[] { "Coleções" })]
+    [InlineData("contrato e contratante", "contrato *(contrat)", new[] { "contrato", "contratante" })]
     public void Read_WhenTheSearchHasPatterns_ThenMarksTheWordsAndTheEmphasizedTerms(string text, string search, string[] marked) {
         // arrange
         using var index = new DocumentIndex(_paths);
@@ -631,6 +634,21 @@ public sealed class DocumentIndexTests : IDisposable {
         Assert.Equal(new[] { a, b }.Order(), withExcluded.Order());
         Assert.Equal(new[] { a, b, d }.Order(), withEmphasized.Order());
         Assert.Equal(d, withEmphasized[0]);
+    }
+
+    [Fact]
+    public void Search_WhenAPartIsFarIntoTheText_ThenTheSnippetMarksTheWholeWord() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", string.Concat(Enumerable.Repeat("banana ", 100)) + "subcontratado");
+
+        // act
+        var hits = index.Search("*(contrat)", 10);
+
+        // assert
+        var snippet = Assert.Single(hits!).Snippet;
+        Assert.StartsWith("… ", snippet[0].Text, StringComparison.Ordinal);
+        Assert.Equal(["subcontratado"], snippet.Where(part => part.IsMatch).Select(part => part.Text));
     }
 
     // Documents with and without "casa de praia", all with "alvo", by the name the tests give each one.

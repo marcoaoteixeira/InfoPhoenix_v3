@@ -1,3 +1,5 @@
+using Lucene.Net.Analysis;
+using Lucene.Net.Analysis.TokenAttributes;
 using Lucene.Net.Documents;
 using Lucene.Net.Index;
 using Lucene.Net.Search;
@@ -146,9 +148,11 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         return searcher.Search(query, limit).ScoreDocs
                        .Select(hit => {
                            var document = searcher.Doc(hit.Doc);
+                           var content = document.Get(TextField);
+                           var matches = FindMatches(reader, hit.Doc, search, writer.Analyzer, content);
 
                            return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField), hit.Score,
-                                                Snippet.Create(document.Get(TextField), FindMatches(reader, hit.Doc, search)));
+                                                Snippet.Create(content, matches));
                        })
                        .ToList();
     }
@@ -168,7 +172,8 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         }
 
         var text = searcher.Doc(hits[0].Doc).Get(TextField);
-        var matches = FindMatches(reader, hits[0].Doc, SearchQuery.Parse(writer.Analyzer, searchText));
+        var search = SearchQuery.Parse(writer.Analyzer, searchText);
+        var matches = FindMatches(reader, hits[0].Doc, search, writer.Analyzer, text);
 
         return Snippet.Split(text, matches, 0, text.Length);
     }
@@ -213,9 +218,10 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         return query;
     }
 
-    // Where the words and the emphasized terms are in the text of a document, in order and without overlaps. A term of
-    // several words is one match.
-    private static List<(int Start, int End)> FindMatches(IndexReader reader, int document, SearchQuery search) {
+    // Where the words, the emphasized terms and the words with a part are in the text of a document, in order and without
+    // overlaps. A term of several words is one match.
+    private static List<(int Start, int End)> FindMatches(IndexReader reader, int document, SearchQuery search,
+                                                          Analyzer analyzer, string text) {
         var found = new List<(int Start, int End)>();
 
         foreach (var phrase in search.Words.Concat(search.Emphasized)) {
@@ -226,6 +232,10 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
                     found.Add((first.Start, places[^1][position + phrase[^1].Position].End));
                 }
             }
+        }
+
+        if (search.Parts.Count > 0) {
+            found.AddRange(FindParts(analyzer, text, search.Parts));
         }
 
         found.Sort();
@@ -240,6 +250,29 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         }
 
         return matches;
+    }
+
+    // Where the words with one of the parts are. The text is analyzed again: positions of whole words in the index would
+    // take more space, and one lookup for each word found in each result.
+    private static List<(int Start, int End)> FindParts(Analyzer analyzer, string text, IReadOnlyList<string> parts) {
+        using var stream = analyzer.GetTokenStream(WholeTextField, text);
+        var term = stream.AddAttribute<ICharTermAttribute>();
+        var offset = stream.AddAttribute<IOffsetAttribute>();
+        var places = new List<(int Start, int End)>();
+
+        stream.Reset();
+
+        while (stream.IncrementToken()) {
+            var word = term.ToString()!;
+
+            if (parts.Any(part => word.Contains(part, StringComparison.Ordinal))) {
+                places.Add((offset.StartOffset, offset.EndOffset));
+            }
+        }
+
+        stream.End();
+
+        return places;
     }
 
     // Where a term is in the text of a document, by its position among the words.
