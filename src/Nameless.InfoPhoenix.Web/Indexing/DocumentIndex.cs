@@ -40,16 +40,21 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     ///     Adds a document, or replaces the one with the same id.
     /// </summary>
     public void Save(Guid documentId, Guid collectionId, string fileName, string text) {
-        _writer.Value.UpdateDocument(new Term(DocumentIdField, documentId.ToString()), new Document {
+        var document = new Document {
             new StringField(DocumentIdField, documentId.ToString(), Field.Store.YES),
             new StringField(CollectionIdField, collectionId.ToString(), Field.Store.YES),
             new StoredField(FileNameField, fileName),
-            // Searchable as a whole and word by word: the analyzer keeps "relatorio_2024" and "ata.txt" as one word.
-            new TextField(FileNameField,
-                          $"{fileName} {Path.GetFileNameWithoutExtension(fileName)} {fileName.Replace('_', ' ').Replace('.', ' ')}",
-                          Field.Store.NO),
             new Field(TextField, text, TextWithPositions)
-        });
+        };
+
+        // Searchable as a whole and word by word: the analyzer keeps "relatorio_2024" and "ata.txt" as one word.
+        string[] names = [fileName, Path.GetFileNameWithoutExtension(fileName), fileName.Replace('_', ' ').Replace('.', ' ')];
+
+        foreach (var name in names) {
+            document.Add(new TextField(FileNameField, name, Field.Store.NO));
+        }
+
+        _writer.Value.UpdateDocument(new Term(DocumentIdField, documentId.ToString()), document);
     }
 
     /// <summary>

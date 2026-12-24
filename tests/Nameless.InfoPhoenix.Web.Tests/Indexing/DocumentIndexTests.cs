@@ -558,6 +558,21 @@ public sealed class DocumentIndexTests : IDisposable {
         Assert.Equal(["alvo", "casa\nde praia"], Assert.Single(hits!).Snippet.Where(part => part.IsMatch).Select(part => part.Text));
     }
 
+    [Theory]
+    [InlineData("alvo -(praia casa)", true)]
+    [InlineData("alvo -(casa praia)", false)]
+    public void Search_WhenAnExcludedTermIsInTheFileName_ThenDoesNotJoinTwoFormsOfTheName(string search, bool found) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "casa praia.txt", "alvo");
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.Equal(found, hits!.Count == 1);
+    }
+
     // Documents with and without "casa de praia", all with "alvo", by the name the tests give each one.
     private static Dictionary<Guid, string> AddHouseDocuments(DocumentIndex index) => new() {
         [Add(index, "a.txt", "alvo casa de praia")] = "text",
