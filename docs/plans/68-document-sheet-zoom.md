@@ -214,8 +214,10 @@ mark[aria-current] { scroll-margin-inline: 48px; /* plus the rules of today */ }
 </div>
 ```
 
-- Parameters `int Zoom` (copied to `_zoom` in `OnInitialized`) and `EventCallback<int> OnZoom`.
-- `ChangeAsync(int zoom)`: sets `_zoom`, saves with `PreferencesStore.Update`, then calls `OnZoom`.
+- Parameters `int Zoom` (copied to `_zoom` in `OnInitialized`) and `Func<int, Task> OnZoom`. Not an `EventCallback`: that renders
+  `Document`, with the whole text, on each step (measured: 4 renders for 2 steps; with `Func`, none).
+- `ChangeAsync(int zoom)`: limits the value to `MinZoom`..`MaxZoom` with `Math.Clamp` (a held key or a second click already on its
+  way must not go past the ends), sets `_zoom`, saves with `PreferencesStore.Update`, then calls `OnZoom`.
 - `ZoomBar.razor.css`: `.bar { display: flex; align-items: center; justify-content: center; gap: 8px; border-top: 1px solid
   var(--mud-palette-divider); background-color: var(--mud-palette-background); }`
 - Sizes inside MudBlazor components use `Style`: the CSS of a component does not reach them.
