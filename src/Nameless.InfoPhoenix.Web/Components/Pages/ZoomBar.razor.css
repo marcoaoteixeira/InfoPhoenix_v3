@@ -1,0 +1,8 @@
+.bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-top: 1px solid var(--mud-palette-divider);
+    background-color: var(--mud-palette-background);
+}

@@ -50,6 +50,9 @@
   <data name="Document_OpenFileFailed" xml:space="preserve"><value>Não foi possível abrir o arquivo original.</value></data>
   <data name="Document_FileChanged" xml:space="preserve"><value>O arquivo foi alterado depois da indexação e o texto abaixo pode estar desatualizado. Indexe a coleção de novo.</value></data>
   <data name="Document_FileMissing" xml:space="preserve"><value>Arquivo não encontrado. Ele pode ter sido movido ou excluído. O texto abaixo é o que foi indexado.</value></data>
+  <data name="Zoom_Title" xml:space="preserve"><value>Zoom</value></data>
+  <data name="Zoom_Out" xml:space="preserve"><value>Diminuir zoom</value></data>
+  <data name="Zoom_In" xml:space="preserve"><value>Aumentar zoom</value></data>
   <data name="Collections_Title" xml:space="preserve"><value>Coleções</value></data>
   <data name="Collections_Description" xml:space="preserve"><value>Pastas de documentos que o InfoPhoenix indexa e pesquisa.</value></data>
   <data name="Collections_Add" xml:space="preserve"><value>Nova coleção</value></data>

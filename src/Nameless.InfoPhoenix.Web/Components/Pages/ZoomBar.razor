@@ -1,0 +1,43 @@
+@inject UiPreferencesStore PreferencesStore
+
+@* The zoom lives here and not in the page, so a step does not render the text again on the server. *@
+<div class="bar" role="group" aria-label="@L["Zoom_Title"]">
+    <MudIconButton Icon="@Icons.Material.Filled.ZoomOut" aria-label="@L["Zoom_Out"]" title="@L["Zoom_Out"]"
+                   Disabled="_zoom == UiPreferences.MinZoom" OnClick="() => ChangeAsync(_zoom - UiPreferences.ZoomStep)" />
+    <MudSlider T="int" Value="_zoom" ValueChanged="ChangeAsync" Min="UiPreferences.MinZoom" Max="UiPreferences.MaxZoom"
+               Step="UiPreferences.ZoomStep" TickMarks="true" Style="width: 220px;"
+               aria-label="@L["Zoom_Title"]" aria-valuetext="@($"{_zoom}%")" />
+    <MudIconButton Icon="@Icons.Material.Filled.ZoomIn" aria-label="@L["Zoom_In"]" title="@L["Zoom_In"]"
+                   Disabled="_zoom == UiPreferences.MaxZoom" OnClick="() => ChangeAsync(_zoom + UiPreferences.ZoomStep)" />
+    <MudText Typo="Typo.body2" Style="min-width: 3rem; text-align: end;">@($"{_zoom}%")</MudText>
+</div>
+
+@code {
+    private int _zoom;
+
+    /// <summary>
+    ///     Zoom when the bar is shown, as a percentage.
+    /// </summary>
+    [Parameter]
+    public int Zoom { get; set; }
+
+    /// <summary>
+    ///     Applies a new zoom to the page. Not an <see cref="EventCallback" />, which would render the page again.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required Func<int, Task> OnZoom { get; set; }
+
+    protected override void OnInitialized() {
+        _zoom = Zoom;
+    }
+
+    private Task ChangeAsync(int zoom) {
+        // A held key, or a second click already on its way, would go past the ends.
+        _zoom = Math.Clamp(zoom, UiPreferences.MinZoom, UiPreferences.MaxZoom);
+
+        var saved = _zoom;
+        PreferencesStore.Update(preferences => preferences.Zoom = saved);
+
+        return OnZoom(saved);
+    }
+}
