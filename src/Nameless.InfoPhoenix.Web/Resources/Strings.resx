@@ -31,6 +31,9 @@
   <data name="Search_CountMax" xml:space="preserve"><value>Há mais de {0} documentos. Mostrando só os {0} mais relevantes.</value></data>
   <data name="Search_IndexedOn" xml:space="preserve"><value>Indexado em {0}</value></data>
   <data name="Search_Relevance" xml:space="preserve"><value>Relevância: {0}%</value></data>
+  <data name="Search_View" xml:space="preserve"><value>Exibição dos resultados</value></data>
+  <data name="Search_ViewList" xml:space="preserve"><value>Lista</value></data>
+  <data name="Search_ViewGroups" xml:space="preserve"><value>Por coleção</value></data>
   <data name="Search_NothingFound" xml:space="preserve"><value>Nenhum documento encontrado. Tente outras palavras ou menos palavras.</value></data>
   <data name="Search_NothingIndexed" xml:space="preserve"><value>Nenhum documento foi indexado ainda. Indexe uma coleção na página Coleções.</value></data>
   <data name="Search_Failed" xml:space="preserve"><value>Não foi possível pesquisar. Feche e abra o InfoPhoenix e tente novamente.</value></data>
