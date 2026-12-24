@@ -1,0 +1,21 @@
+.toolbar {
+    position: sticky;
+    top: var(--mud-appbar-height);
+    background-color: var(--mud-palette-background);
+}
+
+.text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* The same in every theme and mode. */
+mark {
+    background-color: #ffeb3b;
+    color: #1b1b1b;
+}
+
+mark[aria-current] {
+    background-color: #ff9800;
+    outline: 2px solid var(--mud-palette-text-primary);
+}
