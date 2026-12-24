@@ -1,0 +1,9 @@
+A cidade e seus sensores
+
+Semáforos que se ajustam ao trânsito, lixeiras que avisam quando estão cheias, postes que medem a poluição. A promessa da cidade inteligente é usar dados para melhorar serviços e gastar menos.
+
+Barcelona instalou sensores para irrigar parques conforme a umidade do solo e economizou água. Singapura simula ventos e sombras em um modelo digital antes de autorizar novos prédios.
+
+Há, porém, quem pergunte a quem pertencem os dados. Câmeras que localizam um carro roubado também podem seguir um manifestante. Em Toronto, um bairro planejado por uma empresa de tecnologia foi abandonado depois de anos de críticas.
+
+A urbanista Jane Jacobs, muito antes dos sensores, ensinava a observar calçadas. Uma rua segura, dizia, é aquela com muitos olhos: o dono da padaria, a vizinha na janela, as crianças voltando da escola. Nenhuma cidade fica inteligente sem eles.

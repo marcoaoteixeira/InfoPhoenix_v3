@@ -368,6 +368,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
             ["lorem_ipsum"] = (1, 0),
             ["poems"] = (4, 0),
             ["proverbs"] = (4, 2),
+            ["random"] = (50, 0),
             ["stories"] = (0, 1),
             ["texts"] = (0, 0)
         };
@@ -392,7 +393,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
             },
             pair.Value));
         var entries = DiskEntries();
-        Assert.Equal(16, entries.Count);
+        Assert.Equal(66, entries.Count);
         Assert.All(entries, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Text), entry.FileName));
         Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.pdf"));
         Assert.Equal(WordsOf("proverbs.txt"), WordsOf("proverbs.docx"));
