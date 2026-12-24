@@ -77,16 +77,18 @@ properties gets the defaults (verified).
 
 ```razor
 <form @onsubmit="Save" novalidate>
-    <MudNumericField T="int?" @bind-Value="_maxLatestSearches" Min="0" Max="UiPreferences.LatestSearchesLimit"
+    <MudNumericField T="int?" @ref="_field" @bind-Value="_maxLatestSearches" Min="0" Max="UiPreferences.LatestSearchesLimit"
                      Required="true" Label=… HelperText=… RequiredError=… />
     <MudButton ButtonType="ButtonType.Submit" …>@L["Common_Save"]</MudButton>
 </form>
 ```
 
-- `int?`, not `int`: an empty field must be an error, not 0, which would erase the searches. `Save` returns when the value is null.
+- `int?`, not `int`: an empty field must be an error, not 0, which would erase the searches. When the value is null, `Save` calls
+  `_field.ValidateAsync()` and returns. Without that call, Enter shows no error until the field loses the focus.
 - `novalidate`: otherwise the browser also shows its own message, which does not come from `Strings.resx`.
 - Out of range: `MudNumericField` changes the value to the nearest limit before `Save` runs (verified: 60 and Enter saves 50, and the field
-  shows 50). An empty field shows the error and is not saved (verified). The mouse wheel does not change the value (verified).
+  shows 50). An empty field shows the error and is not saved (verified, with the call above). The mouse wheel does not change the value
+  (verified).
 - `Save` calls `SetMaxLatestSearches` and shows `Settings_Saved` in a snackbar, as "Coleções" does.
 
 `Strings.resx` (`{0}` is `LatestSearchesLimit`):
@@ -152,7 +154,7 @@ The pages have no automated test, as in #30 and #52.
 - With text in the box, only the searches that contain it are offered. After a search, the user clears the box to see them all.
 - The browser draws the list, so it does not follow the InfoPhoenix theme.
 - Another open tab offers its old list until it searches or is reloaded.
-- A negative number becomes 0, which erases the searches when saved.
+- A negative number becomes 0, which erases the searches when saved. `2,5` and `2.5` become 25.
 - When the file cannot be saved, this is only logged, as with the theme. "Configurações salvas." is shown anyway.
 - The searches are not in the database backup.
 
