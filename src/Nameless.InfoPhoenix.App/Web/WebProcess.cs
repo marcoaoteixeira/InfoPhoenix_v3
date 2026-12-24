@@ -69,6 +69,8 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
 
         // null: the output ended without the URL.
         var url = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The App has no console, so its own input and error handles may be invalid, and the Web would not start with them.
+        using var noHandle = File.OpenNullHandle();
         var process = new Process {
             StartInfo = new ProcessStartInfo(executablePath, "--urls http://127.0.0.1:0") {
                 // The Web finds its static assets relative to the working directory.
@@ -76,6 +78,8 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
+                StandardInputHandle = noHandle,
+                StandardErrorHandle = noHandle,
                 // Dispose does not run when the App is killed or crashes; without this the Web would be orphaned.
                 KillOnParentExit = true
             }
