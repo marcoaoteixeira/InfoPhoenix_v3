@@ -64,6 +64,34 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.True(actual.GroupResults);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{ "themeKey": "antwarp-blue" }""")]
+    public void WhenTheZoomWasNeverChanged_ThenItIs100(string? storedFile) {
+        // arrange
+        if (storedFile is not null) {
+            WriteRawFile(storedFile);
+        }
+
+        // act
+        var preferences = CreateStore().Read();
+
+        // assert
+        Assert.Equal(100, preferences.Zoom);
+    }
+
+    [Fact]
+    public void WhenTheThemeIsChanged_ThenKeepsTheZoom() {
+        // arrange
+        CreateStore().Update(preferences => preferences.Zoom = 120);
+
+        // act
+        CreateStore().Update(preferences => preferences.ThemeKey = "antwarp-blue");
+
+        // assert
+        Assert.Equal(120, CreateStore().Read().Zoom);
+    }
+
     [Fact]
     public void WhenFileIsCorrupt_ThenReturnsDefaults() {
         // arrange

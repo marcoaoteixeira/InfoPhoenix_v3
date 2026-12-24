@@ -10,6 +10,21 @@ public sealed class UiPreferences {
     public const int LatestSearchesLimit = 50;
 
     /// <summary>
+    ///     Smallest zoom of the document sheet, as a percentage.
+    /// </summary>
+    public const int MinZoom = 50;
+
+    /// <summary>
+    ///     Largest zoom of the document sheet, as a percentage.
+    /// </summary>
+    public const int MaxZoom = 150;
+
+    /// <summary>
+    ///     Difference between two neighbouring zoom values.
+    /// </summary>
+    public const int ZoomStep = 10;
+
+    /// <summary>
     ///     Selected theme key; <see langword="null" /> means the default theme.
     /// </summary>
     public string? ThemeKey { get; set; }
@@ -23,6 +38,11 @@ public sealed class UiPreferences {
     ///     Whether the search results are grouped by collection instead of shown as one list.
     /// </summary>
     public bool GroupResults { get; set; }
+
+    /// <summary>
+    ///     Zoom of the document sheet, as a percentage.
+    /// </summary>
+    public int Zoom { get; set; } = 100;
 
     /// <summary>
     ///     How many latest searches are kept; 0 keeps none.
