@@ -29,17 +29,20 @@ public sealed class SearchServiceTests : IAsyncDisposable {
 
         // assert
         Assert.Equal([("tres.txt", "A"), ("dois.txt", "B"), ("um.txt", "A")],
-                     results!.Select(result => (result.FileName, result.CollectionName)));
-        Assert.Equal(3, results![0].Snippet.Count(part => part.IsMatch));
+                     results!.Items.Select(result => (result.FileName, result.CollectionName)));
+        Assert.Equal([100, 82, 58], results.Items.Select(result => result.Relevance));
+        Assert.Equal(3, results.Items[0].Snippet.Count(part => part.IsMatch));
         var rows = await _factory.Services.GetRequiredService<DocumentStore>().ListAsync(a, Ct);
-        Assert.Equal(rows.Single(row => row.FilePath == "tres.txt").Id, results[0].DocumentId);
+        Assert.Equal(rows.Single(row => row.FilePath == "tres.txt").Id, results.Items[0].DocumentId);
     }
 
-    [Fact]
-    public async Task SearchAsync_WhenMoreDocumentsMatch_ThenGivesTheMaximum() {
+    [Theory]
+    [InlineData(200, false)]
+    [InlineData(201, true)]
+    public async Task SearchAsync_WhenManyDocumentsMatch_ThenGivesUpTo200AndTellsIfThereAreMore(int count, bool hasMore) {
         // arrange
         var collectionId = await AddCollectionAsync("A", position: 0);
-        var rows = Enumerable.Range(0, SearchService.MaxResults + 1)
+        var rows = Enumerable.Range(0, count)
                              .Select(number => Row(collectionId, $"{number}.txt"))
                              .ToList();
         await _factory.Services.GetRequiredService<DocumentStore>().AddAsync(rows, Ct);
@@ -52,21 +55,69 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         var results = await Service.SearchAsync("contrato");
 
         // assert
-        Assert.Equal(50, results!.Count);
+        Assert.Equal(200, results!.Items.Count);
+        Assert.Equal(hasMore, results.HasMore);
     }
 
     [Fact]
     public async Task SearchAsync_WhenAnEntryHasNoRow_ThenItIsSkipped() {
         // arrange
         var collectionId = await AddCollectionAsync("A", position: 0);
-        await AddDocumentAsync(collectionId, "um.txt", "contrato");
-        Index.Save(Guid.NewGuid(), collectionId, "orfao.txt", "contrato");
+        await AddDocumentAsync(collectionId, "um.txt", "contrato banana caqui");
+        Index.Save(Guid.NewGuid(), collectionId, "orfao.txt", "contrato contrato contrato"); // scores higher
 
         // act
         var results = await Service.SearchAsync("contrato");
 
         // assert
-        Assert.Equal("um.txt", Assert.Single(results!).FileName);
+        var result = Assert.Single(results!.Items);
+        Assert.Equal("um.txt", result.FileName);
+        Assert.Equal(100, result.Relevance);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenTheRowHasADate_ThenGivesIt() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        var indexedAt = new DateTimeOffset(2026, 1, 15, 1, 30, 0, TimeSpan.Zero);
+        var row = Row(collectionId, "um.txt");
+        row.LastIndexedAt = indexedAt;
+        await _factory.Services.GetRequiredService<DocumentStore>().AddAsync([row], Ct);
+        Index.Save(row.Id, collectionId, row.FilePath, "contrato");
+
+        // act
+        var results = await Service.SearchAsync("contrato");
+
+        // assert
+        Assert.Equal(indexedAt, Assert.Single(results!.Items).IndexedAt);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenTheRowHasNoDate_ThenGivesTheTimeOfTheSearch() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, "um.txt", "contrato");
+        var before = DateTimeOffset.UtcNow;
+
+        // act
+        var results = await Service.SearchAsync("contrato");
+
+        // assert
+        Assert.InRange(Assert.Single(results!.Items).IndexedAt, before, DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenADocumentScoresFarBelowTheBest_ThenItsRelevanceIsOne() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, "a.txt", "contrato");
+        await AddDocumentAsync(collectionId, "b.txt", "contrato" + string.Concat(Enumerable.Repeat(" banana", 200_000)));
+
+        // act
+        var results = await Service.SearchAsync("contrato");
+
+        // assert
+        Assert.Equal([100, 1], results!.Items.Select(result => result.Relevance));
     }
 
     [Fact]
@@ -79,7 +130,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         // assert
         Assert.Null(beforeIndexing);
         Assert.NotNull(withoutMatch);
-        Assert.Empty(withoutMatch);
+        Assert.Empty(withoutMatch.Items);
     }
 
     [Fact]

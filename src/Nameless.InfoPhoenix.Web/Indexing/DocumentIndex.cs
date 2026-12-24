@@ -10,7 +10,7 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 /// <summary>
 ///     A document found by <see cref="DocumentIndex.Search" />.
 /// </summary>
-public sealed record SearchHit(Guid DocumentId, string FileName, IReadOnlyList<SnippetPart> Snippet);
+public sealed record SearchHit(Guid DocumentId, string FileName, float Score, IReadOnlyList<SnippetPart> Snippet);
 
 /// <summary>
 ///     The search index of the application. It is opened at first use, and changes are written to disk on
@@ -111,7 +111,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
                        .Select(hit => {
                            var document = searcher.Doc(hit.Doc);
 
-                           return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField),
+                           return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField), hit.Score,
                                                 Snippet.Create(document.Get(TextField), FindMatches(reader, hit.Doc, terms)));
                        })
                        .ToList();

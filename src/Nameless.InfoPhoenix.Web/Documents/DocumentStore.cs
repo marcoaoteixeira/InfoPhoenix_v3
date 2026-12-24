@@ -26,15 +26,16 @@ public sealed class DocumentStore(IDbContextFactory<InfoPhoenixDbContext> dbFact
     }
 
     /// <summary>
-    ///     The collection name of each of these documents; ids without a row are left out.
+    ///     The collection name and the last indexed date of each of these documents; ids without a row are left out.
     /// </summary>
-    public async Task<IReadOnlyDictionary<Guid, string>> ListCollectionNamesAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default) {
+    public async Task<IReadOnlyDictionary<Guid, (string CollectionName, DateTimeOffset? LastIndexedAt)>> ListSearchInfoAsync(
+        IEnumerable<Guid> ids, CancellationToken cancellationToken = default) {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         return await db.Documents.Where(document => ids.Contains(document.Id))
                        .Join(db.Collections, document => document.CollectionId, collection => collection.Id,
-                             (document, collection) => new { document.Id, collection.Name })
-                       .ToDictionaryAsync(row => row.Id, row => row.Name, cancellationToken);
+                             (document, collection) => new { document.Id, collection.Name, document.LastIndexedAt })
+                       .ToDictionaryAsync(row => row.Id, row => (row.Name, row.LastIndexedAt), cancellationToken);
     }
 
     /// <summary>
