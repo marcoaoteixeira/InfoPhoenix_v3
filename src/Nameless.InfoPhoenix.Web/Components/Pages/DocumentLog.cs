@@ -1,0 +1,9 @@
+namespace Nameless.InfoPhoenix.Web.Components.Pages;
+
+/// <summary>
+///     Source-generated log messages for the Document page. The search text is never logged.
+/// </summary>
+internal static partial class DocumentLog {
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not open the document {DocumentId}.")]
+    public static partial void LogDocumentFailure(this ILogger logger, Exception exception, Guid documentId);
+}

@@ -1,0 +1,92 @@
+@page "/documents/{Id:guid}"
+@using Nameless.InfoPhoenix.Web.Indexing
+@inject SearchService Search
+@inject IScrollManager ScrollManager
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@inject ILogger<Document> Logger
+
+<PageTitle>@(_fileName ?? L["Document_Title"])</PageTitle>
+
+@if (_document is null) {
+    <div role="status">
+        <MudText Typo="Typo.body1">@_message</MudText>
+    </div>
+} else {
+    <MudText Typo="Typo.h4" Style="overflow-wrap: anywhere;">@_fileName</MudText>
+    <MudButton EndIcon="@Icons.Material.Filled.ContentCopy" title="@L["Document_CopyPath"]" OnClick="CopyPathAsync" Class="mb-2"
+               Style="text-transform: none; text-align: start; overflow-wrap: anywhere;">@_document.File.FilePath</MudButton>
+
+    <div class="toolbar py-2" role="group" aria-label="@L["Document_Matches"]">
+        <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowUp" Disabled="_matchCount == 0"
+                   OnClick="() => Move(-1)">@L["Document_Previous"]</MudButton>
+        <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowDown" Disabled="_matchCount == 0"
+                   OnClick="() => Move(1)">@L["Document_Next"]</MudButton>
+    </div>
+
+    @* On one line: with pre-wrap, a space between the tags would show in the text. The spans keep the page fast, because
+       Blazor gets much slower with thousands of siblings in one element. *@
+    <div class="text mud-typography-body1">@{ var match = 0; }@foreach (var group in _document.Text.Chunk(200)) {<span>@foreach (var part in group) {if (part.IsMatch) {<mark aria-current="@(match++ == _current ? "true" : null)">@part.Text</mark>} else {@part.Text}}</span>}</div>
+}
+
+@code {
+    private IndexedDocument? _document;
+    private string? _fileName;
+    private string? _message;
+    private int _matchCount;
+    private int _current;
+    private bool _scroll;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? SearchText { get; set; }
+
+    protected override async Task OnInitializedAsync() {
+        try {
+            _document = await Search.ReadAsync(Id, SearchText ?? string.Empty);
+        }
+        catch (Exception ex) {
+            Logger.LogDocumentFailure(ex, Id);
+            _message = L["Document_Failed"];
+
+            return;
+        }
+
+        if (_document is null) {
+            _message = L["Document_NotFound"];
+
+            return;
+        }
+
+        _fileName = Path.GetFileName(_document.File.FilePath);
+        _matchCount = _document.Text.Count(part => part.IsMatch);
+        _scroll = _matchCount > 0; // the page opens at the first match
+    }
+
+    // The current match is scrolled to after it is on the page.
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        if (!_scroll) {
+            return;
+        }
+
+        _scroll = false;
+        await ScrollManager.ScrollIntoViewAsync("mark[aria-current]", ScrollBehavior.Auto);
+    }
+
+    private void Move(int step) {
+        _current = (_current + step + _matchCount) % _matchCount;
+        _scroll = true;
+    }
+
+    private async Task CopyPathAsync() {
+        try {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", _document!.File.FilePath);
+            Snackbar.Add(L["Document_PathCopied"], Severity.Success);
+        }
+        catch (JSException) {
+            Snackbar.Add(L["Document_CopyFailed"], Severity.Error);
+        }
+    }
+}

@@ -19,7 +19,7 @@ public sealed class PdfDocumentReader : IDocumentReader {
         foreach (var page in document.GetPages()) {
             ct.ThrowIfCancellationRequested();
             // The line break keeps the last word of a page apart from the first of the next.
-            text.AppendLine(ContentOrderTextExtractor.GetText(page));
+            text.AppendLine(ContentOrderTextExtractor.GetText(page, addDoubleNewline: true));
         }
 
         return Task.FromResult(text.ToString());

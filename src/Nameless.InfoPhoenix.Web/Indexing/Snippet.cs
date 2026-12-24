@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
 /// <summary>
@@ -8,7 +10,7 @@ public sealed record SnippetPart(string Text, bool IsMatch);
 /// <summary>
 ///     Cuts the part of a text around its first match.
 /// </summary>
-internal static class Snippet {
+internal static partial class Snippet {
     private const int Length = 240;
     private const int LengthBeforeMatch = 60;
 
@@ -36,14 +38,29 @@ internal static class Snippet {
             end = Math.Max(space < 0 ? end : space, firstEnd);
         }
 
+        var parts = Split(text, [.. matches.TakeWhile(match => match.End <= end)], start, end);
+
+        if (start > 0) {
+            parts.Insert(0, new SnippetPart("… ", IsMatch: false));
+        }
+
+        if (end < text.Length) {
+            parts.Add(new SnippetPart(" …", IsMatch: false));
+        }
+
+        return parts;
+    }
+
+    /// <summary>
+    ///     The text between <paramref name="start" /> and <paramref name="end" />, with its matches apart.
+    ///     <paramref name="matches" /> are in order, without overlaps and within those positions. Line breaks outside the
+    ///     matches become <c>\n</c>.
+    /// </summary>
+    public static List<SnippetPart> Split(string text, IReadOnlyList<(int Start, int End)> matches, int start, int end) {
         var parts = new List<SnippetPart>();
         var position = start;
 
-        if (start > 0) {
-            parts.Add(new SnippetPart("… ", IsMatch: false));
-        }
-
-        foreach (var match in matches.TakeWhile(match => match.End <= end)) {
+        foreach (var match in matches) {
             AddText(match.Start);
             parts.Add(new SnippetPart(text[match.Start..match.End], IsMatch: true));
             position = match.End;
@@ -51,17 +68,17 @@ internal static class Snippet {
 
         AddText(end);
 
-        if (end < text.Length) {
-            parts.Add(new SnippetPart(" …", IsMatch: false));
-        }
-
         return parts;
 
         // The text between the previous match and the given position, when there is any.
         void AddText(int until) {
             if (until > position) {
-                parts.Add(new SnippetPart(text[position..until], IsMatch: false));
+                parts.Add(new SnippetPart(LineBreak().Replace(text[position..until], "\n"), IsMatch: false));
             }
         }
     }
+
+    // Word ends paragraphs with \r and table cells with \r\a; \v is a manual line break and \f a page break.
+    [GeneratedRegex(@"\r\n|\r\a?|\v|\f")]
+    private static partial Regex LineBreak();
 }

@@ -7,6 +7,7 @@ public class PageRoutingTests(InfoPhoenixWebFactory factory) : IClassFixture<Inf
     [InlineData("/")]
     [InlineData("/collections")]
     [InlineData("/settings")]
+    [InlineData("/documents/0b6f0f0e-5d0c-4a53-9a43-8f1f0a6f2b11?q=a")]
     public async Task WhenRequestingPage_ThenReturnsOk(string path) {
         // arrange
         using var client = factory.CreateClient();
@@ -16,6 +17,18 @@ public class PageRoutingTests(InfoPhoenixWebFactory factory) : IClassFixture<Inf
 
         // assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WhenTheDocumentIdIsNotAnId_ThenReturnsNotFound() {
+        // arrange
+        using var client = factory.CreateClient();
+
+        // act
+        using var response = await client.GetAsync("/documents/abc", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Theory]

@@ -323,6 +323,88 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Fact]
+    public void Read_WhenTheWordIsAnywhereInALongText_ThenMarksEveryFormOfIt() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var documentId = Guid.NewGuid();
+        var text = "Um contrato. " + string.Concat(Enumerable.Repeat("abacaxi ", 100)) + "Contratos.";
+        index.Save(documentId, Guid.NewGuid(), "a.txt", text);
+
+        // act
+        var parts = index.Read(documentId, "contratos");
+
+        // assert
+        Assert.NotNull(parts);
+        Assert.Equal(["contrato", "Contratos"], parts.Where(part => part.IsMatch).Select(part => part.Text));
+        Assert.Equal(text, string.Concat(parts.Select(part => part.Text)));
+    }
+
+    [Theory]
+    [InlineData("relatorio")]
+    [InlineData("")]
+    public void Read_WhenNoWordOfTheSearchIsInTheText_ThenGivesTheWholeTextWithoutMatches(string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var documentId = Guid.NewGuid();
+        index.Save(documentId, Guid.NewGuid(), "relatorio.txt", "um contrato");
+
+        // act
+        var parts = index.Read(documentId, search);
+
+        // assert
+        Assert.Equal([new SnippetPart("um contrato", IsMatch: false)], parts);
+    }
+
+    [Fact]
+    public void Read_WhenTheTextIsEmpty_ThenIsEmpty() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var documentId = Guid.NewGuid();
+        index.Save(documentId, Guid.NewGuid(), "a.pdf", string.Empty);
+
+        // act
+        var parts = index.Read(documentId, "contrato");
+
+        // assert
+        Assert.NotNull(parts);
+        Assert.Empty(parts);
+    }
+
+    [Fact]
+    public void Read_WhenTheTextHasHtml_ThenKeepsItAsWritten() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var documentId = Guid.NewGuid();
+        index.Save(documentId, Guid.NewGuid(), "a.txt", "<b>um</b> <script>alert(1)</script>");
+
+        // act
+        var parts = index.Read(documentId, string.Empty);
+
+        // assert
+        Assert.Equal([new SnippetPart("<b>um</b> <script>alert(1)</script>", IsMatch: false)], parts);
+    }
+
+    [Fact]
+    public void Read_WhenTheDocumentIsNotInTheIndex_ThenIsNull() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var removed = Guid.NewGuid();
+
+        // act
+        var fromEmptyIndex = index.Read(Guid.NewGuid(), "contrato");
+        index.Save(Guid.NewGuid(), Guid.NewGuid(), "a.txt", "contrato");
+        index.Save(removed, Guid.NewGuid(), "b.txt", "contrato");
+        index.Remove(removed);
+        var unknown = index.Read(Guid.NewGuid(), "contrato");
+        var afterRemoval = index.Read(removed, "contrato");
+
+        // assert
+        Assert.Null(fromEmptyIndex);
+        Assert.Null(unknown);
+        Assert.Null(afterRemoval);
+    }
+
+    [Fact]
     public void Search_WhenTheIndexCannotBeOpened_ThenThrows() {
         // arrange
         using var owner = new DocumentIndex(_paths);

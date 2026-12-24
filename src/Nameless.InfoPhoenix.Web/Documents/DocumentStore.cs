@@ -17,6 +17,15 @@ public sealed class DocumentStore(IDbContextFactory<InfoPhoenixDbContext> dbFact
     }
 
     /// <summary>
+    ///     The document with this id; <see langword="null" /> when there is no row.
+    /// </summary>
+    public async Task<DocumentFile?> FindAsync(Guid id, CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        return await db.Documents.AsNoTracking().SingleOrDefaultAsync(document => document.Id == id, cancellationToken);
+    }
+
+    /// <summary>
     ///     The collection name of each of these documents; ids without a row are left out.
     /// </summary>
     public async Task<IReadOnlyDictionary<Guid, string>> ListCollectionNamesAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default) {

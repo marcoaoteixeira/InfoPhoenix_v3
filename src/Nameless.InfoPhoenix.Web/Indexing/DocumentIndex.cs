@@ -118,6 +118,26 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     }
 
     /// <summary>
+    ///     The whole text of a document, with the words of a search apart. <see langword="null" /> when the document is
+    ///     not in the index.
+    /// </summary>
+    public IReadOnlyList<SnippetPart>? Read(Guid documentId, string searchText) {
+        var writer = _writer.Value;
+        using var reader = DirectoryReader.Open(writer, applyAllDeletes: true);
+        var searcher = new IndexSearcher(reader);
+        var hits = searcher.Search(new TermQuery(new Term(DocumentIdField, documentId.ToString())), 1).ScoreDocs;
+
+        if (hits.Length == 0) {
+            return null;
+        }
+
+        var text = searcher.Doc(hits[0].Doc).Get(TextField);
+        var matches = FindMatches(reader, hits[0].Doc, PortugueseText.GetTerms(writer.Analyzer, searchText));
+
+        return Snippet.Split(text, matches, 0, text.Length);
+    }
+
+    /// <summary>
     ///     Commits the pending changes and closes the index.
     /// </summary>
     public void Dispose() {

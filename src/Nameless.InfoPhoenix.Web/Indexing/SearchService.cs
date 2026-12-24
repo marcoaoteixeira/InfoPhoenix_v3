@@ -5,7 +5,12 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 /// <summary>
 ///     A document found, with the name of its collection.
 /// </summary>
-public sealed record SearchResult(string FileName, string CollectionName, IReadOnlyList<SnippetPart> Snippet);
+public sealed record SearchResult(Guid DocumentId, string FileName, string CollectionName, IReadOnlyList<SnippetPart> Snippet);
+
+/// <summary>
+///     An indexed document: its file and its whole text, with the words searched apart.
+/// </summary>
+public sealed record IndexedDocument(DocumentFile File, IReadOnlyList<SnippetPart> Text);
 
 /// <summary>
 ///     Searches the documents of all collections.
@@ -28,6 +33,21 @@ public sealed class SearchService(DocumentIndex index, DocumentStore documents) 
 
         // An entry without a row has no collection to show.
         return [.. hits.Where(hit => collectionNames.ContainsKey(hit.DocumentId))
-                       .Select(hit => new SearchResult(hit.FileName, collectionNames[hit.DocumentId], hit.Snippet))];
+                       .Select(hit => new SearchResult(hit.DocumentId, hit.FileName, collectionNames[hit.DocumentId], hit.Snippet))];
+    }
+
+    /// <summary>
+    ///     A document with the words of a search apart; <see langword="null" /> when it has no row or is not in the index.
+    /// </summary>
+    public async Task<IndexedDocument?> ReadAsync(Guid documentId, string searchText) {
+        var file = await documents.FindAsync(documentId);
+
+        if (file is null) {
+            return null;
+        }
+
+        var text = await Task.Run(() => index.Read(documentId, searchText));
+
+        return text is null ? null : new IndexedDocument(file, text);
     }
 }

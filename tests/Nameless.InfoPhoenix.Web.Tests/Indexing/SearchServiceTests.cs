@@ -31,6 +31,8 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         Assert.Equal([("tres.txt", "A"), ("dois.txt", "B"), ("um.txt", "A")],
                      results!.Select(result => (result.FileName, result.CollectionName)));
         Assert.Equal(3, results![0].Snippet.Count(part => part.IsMatch));
+        var rows = await _factory.Services.GetRequiredService<DocumentStore>().ListAsync(a, Ct);
+        Assert.Equal(rows.Single(row => row.FilePath == "tres.txt").Id, results[0].DocumentId);
     }
 
     [Fact]
@@ -78,6 +80,41 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         Assert.Null(beforeIndexing);
         Assert.NotNull(withoutMatch);
         Assert.Empty(withoutMatch);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WhenTheRowAndTheEntryExist_ThenGivesThePathAndTheText() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        var row = Row(collectionId, @"C:\A\um.txt");
+        await _factory.Services.GetRequiredService<DocumentStore>().AddAsync([row], Ct);
+        Index.Save(row.Id, collectionId, "um.txt", "um contrato");
+
+        // act
+        var document = await Service.ReadAsync(row.Id, "contrato");
+
+        // assert
+        Assert.NotNull(document);
+        Assert.Equal(@"C:\A\um.txt", document.File.FilePath);
+        Assert.Equal([new SnippetPart("um ", IsMatch: false), new SnippetPart("contrato", IsMatch: true)], document.Text);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WhenTheRowOrTheEntryIsMissing_ThenIsNull() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        var withoutEntry = Row(collectionId, "um.txt");
+        await _factory.Services.GetRequiredService<DocumentStore>().AddAsync([withoutEntry], Ct);
+        var withoutRow = Guid.NewGuid();
+        Index.Save(withoutRow, collectionId, "orfao.txt", "contrato");
+
+        // act
+        var first = await Service.ReadAsync(withoutEntry.Id, "contrato");
+        var second = await Service.ReadAsync(withoutRow, "contrato");
+
+        // assert
+        Assert.Null(first);
+        Assert.Null(second);
     }
 
     private static DocumentFile Row(Guid collectionId, string fileName) => new() {

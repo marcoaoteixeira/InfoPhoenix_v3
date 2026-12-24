@@ -24,7 +24,9 @@
         @foreach (var result in _results) {
             <li>
                 <MudPaper Class="pa-3 mb-2" Outlined="true">
-                    <MudText Typo="Typo.subtitle1" HtmlTag="h5" Style="overflow-wrap: anywhere;">@result.FileName</MudText>
+                    <MudText Typo="Typo.subtitle1" HtmlTag="h5" Style="overflow-wrap: anywhere;">
+                        <a href="@($"documents/{result.DocumentId}?q={Uri.EscapeDataString(_searchedText)}")" target="_blank">@result.FileName</a>
+                    </MudText>
                     <MudText Typo="Typo.caption" Color="Color.Secondary" Style="overflow-wrap: anywhere;">@result.CollectionName</MudText>
                     <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">
                         @foreach (var part in result.Snippet) {
@@ -43,6 +45,7 @@
 
 @code {
     private string? _text;
+    private string _searchedText = string.Empty; // of the results on the page, which the box may no longer hold
     private string? _message;
     private bool _searching;
     private IReadOnlyList<SearchResult> _results = [];
@@ -55,9 +58,13 @@
         _searching = true;
         _message = null; // a repeated message is announced again
 
+        // The box can be typed in while the search runs.
+        var text = _text;
+
         try {
-            var results = await Search.SearchAsync(_text);
+            var results = await Search.SearchAsync(text);
             _results = results ?? [];
+            _searchedText = text;
             _message = results switch {
                 null => L["Search_NothingIndexed"],
                 { Count: 0 } => L["Search_NothingFound"],
