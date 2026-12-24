@@ -34,7 +34,7 @@ Task<IReadOnlyDictionary<Guid, (string CollectionName, DateTimeOffset? LastIndex
 | Percentage | `Math.Max(1, (int)Math.Round(100 * hit.Score / best))`, in `SearchService`, where `best` is the score of the first hit **that has a row**. So the first card always has 100%. | In `DocumentIndex`: the best hit may be dropped later. |
 | Rounding | To the nearest. A result almost as good as the best can also show 100%, and the order still tells them apart. | Always down: 99.9% would show as 99%, no more useful. |
 | Date | `DocumentFile.LastIndexedAt`, the document's own date, not the collection's. Stored in UTC; the page shows `ToLocalTime().ToString("dd/MM/yyyy")`. The Web runs on the user's computer, so local time is the user's. | `"g"`, as on "Coleções": also shows the time. |
-| Date is null | Only when the document is being indexed for the first time: it enters the index at once, and its row gets the date with its batch of 50. The service uses `?? DateTimeOffset.UtcNow`, which is the date the row is about to get. | A card without a date, or one more text. |
+| Date is null | While a document is being indexed for the first time (it enters the index at once, and its row gets the date with its batch of 50), or after a run that was killed or failed between the index commit and the row update. The service uses `?? DateTimeOffset.UtcNow`. **Accepted:** in the second case the card shows today's date until the collection is indexed again. | A card without a date, or one more text. |
 | Accessibility | Both are plain visible text with their meaning in words ("Indexado em …", "Relevância: …"), so no `aria` is needed. The link is still named only by the file name. | "100%" alone with a `title`: the link covers the card, so the tooltip never appears. |
 
 ## Page (`Home.razor`)
@@ -76,9 +76,10 @@ All in `SearchServiceTests`; the existing tests change only to read `Items`.
 
 | AC | Test |
 |---|---|
-| AC1 | A row with a date gives that date. A row without one gives a date between the start and the end of the search. |
-| AC2 | Different scores: the first is 100, and none is higher than the one before. A document of one word and another with the word once in 200,000 words: the second is 1. |
-| AC2 | The best entry has no row: the first result given still is 100. |
+| AC1 | A row with `LastIndexedAt` 2026-01-15 01:30 +00:00 gives that instant. A row without one gives a date between the times taken before and after the search. |
+| AC2 | The three documents of the existing order test give exactly 100, 82 and 58. |
+| AC2 | The best entry has no row (and scores higher than the document that has one): the only result is 100. |
+| AC2 | A document with just "contrato" and another with it once among 200,000 other words give 100 and 1. |
 | AC4, AC5 | Theory, replacing the test of 51 documents: 200 matching documents give 200 and `HasMore` false; 201 give 200 and `HasMore` true. |
 | AC3 | The existing `SnippetTests` and `DocumentIndexTests`. |
 | AC7 | The existing `StringsTests`. |
@@ -133,6 +134,8 @@ About a minute, plus the build. **Never use the real data directory**, and close
 
 - When entries without a row are among the first 201, fewer than 200 cards can be shown, and the message can be missing. They are rare, and
   indexing their collection again removes them (as in #30).
+- When an indexing run is killed or fails between the index commit and the row update, a new document's card shows today's date
+  until its collection is indexed again.
 - A percentage compares results of the same search only. The same document can have another one in another search.
 
 ## Later tickets
