@@ -73,7 +73,7 @@ Other situations, today and with the chosen option:
 
 | Topic | Decision | Alternative (rejected) |
 |---|---|---|
-| Base | BM25 with the same weight for every word. The results do not depend on how many names match, and hardly on the length. | A boost on the default scoring: a value that works for one collection fails in another. Plain BM25: worse than today, because a word that is in all texts scores almost nothing. |
+| Base | BM25 with the same weight for every word. The results do not depend on how many names match, and hardly on the length when the texts have similar lengths. | A boost on the default scoring: a value that works for one collection fails in another. Plain BM25: worse than today, because a word that is in all texts scores almost nothing. |
 | Score of the name | Constant, 2.2. For one word, a match in the name always comes before one only in the text, so it is among the 200 shown unless more than 200 names match. | Without it or with a boost of 0.0001, the name-only document is the last of 251, so it is **not shown**. A boost of 2 gives almost the same percentages, but a long name loses its place. |
 | Rare words | No longer count more than common ones. All the words are required, so this changes only the order. | Keeping it brings the problem back. |
 
@@ -104,7 +104,7 @@ By hand, with the installed index and without indexing again: search for a word 
 ## Accepted behaviour
 
 - For one word, a match only in the file name comes before a text with the word many times, as today in most cases.
-- When a file name matches, a document with the word only once in its text shows about 25%.
+- When a file name matches, a document of about average length with the word only once in its text shows about 25%.
 
 ## Later tickets
 
