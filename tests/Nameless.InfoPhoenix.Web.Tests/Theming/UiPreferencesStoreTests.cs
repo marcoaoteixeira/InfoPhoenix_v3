@@ -24,6 +24,7 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         // assert
         Assert.Null(preferences.ThemeKey);
         Assert.Null(preferences.IsDarkMode);
+        Assert.False(preferences.GroupResults);
     }
 
     [Theory]
@@ -44,10 +45,13 @@ public sealed class UiPreferencesStoreTests : IDisposable {
     }
 
     [Fact]
-    public void WhenUpdatingOneField_ThenKeepsTheOtherField() {
+    public void WhenUpdatingOneField_ThenKeepsTheOtherFields() {
         // arrange
         var sut = CreateStore();
-        sut.Update(preferences => preferences.IsDarkMode = true);
+        sut.Update(preferences => {
+            preferences.IsDarkMode = true;
+            preferences.GroupResults = true;
+        });
 
         // act
         sut.Update(preferences => preferences.ThemeKey = "antwarp-blue");
@@ -56,6 +60,7 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         // assert
         Assert.Equal("antwarp-blue", actual.ThemeKey);
         Assert.True(actual.IsDarkMode);
+        Assert.True(actual.GroupResults);
     }
 
     [Fact]
