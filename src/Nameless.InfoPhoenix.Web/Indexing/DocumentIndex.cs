@@ -52,7 +52,9 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             new StringField(CollectionIdField, collectionId.ToString(), Field.Store.YES),
             new StoredField(FileNameField, fileName),
             new Field(TextField, text, TextWithPositions),
-            new TextField(WholeTextField, text, Field.Store.NO)
+            new TextField(WholeTextField, text, Field.Store.NO),
+            // The whole name is enough for *(): a part of the other forms is inside one of its words.
+            new TextField(WholeFileNameField, fileName, Field.Store.NO)
         };
 
         // Searchable as a whole and word by word: the analyzer keeps "relatorio_2024" and "ata.txt" as one word.
@@ -60,7 +62,6 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
         foreach (var name in names) {
             document.Add(new TextField(FileNameField, name, Field.Store.NO));
-            document.Add(new TextField(WholeFileNameField, name, Field.Store.NO));
         }
 
         _writer.Value.UpdateDocument(new Term(DocumentIdField, documentId.ToString()), document);

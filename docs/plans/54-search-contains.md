@@ -30,7 +30,8 @@ their names and their analysis.
 
   `PER_FIELD_REUSE_STRATEGY` is required: the default one reuses the filters of the first field for all the
   others, so the new fields get stems (verified). The examples of the ticket still pass then, but `*(coes)` no longer finds "Coleções".
-- **File name:** its three forms become three values of the field instead of one text, so the gap goes between them. This fixes the
+- **File name:** its three forms become three values of the field instead of one text, so the gap goes between them. `wholeFileName` takes
+  only the whole name: a part found in the other forms is inside one of its words, and the name scores a constant. The gap fixes the
   defect left by #53: `-(praia casa)` keeps `casa praia.txt`, and `-(casa praia)` still leaves it out (verified).
 - **Stop words** are left out of the new fields and of the terms, as in the rest of the search. See "Decisions".
 
@@ -127,7 +128,7 @@ The message of today says that "para" does not count. It does: it is not in the 
 ## Developer tasks (build order)
 
 1. **`PortugueseText`**: the analyzer class with the gap; the field in `GetTerms`. (AC3)
-2. **`DocumentIndex.Save`**: the two fields and the three values of the name. (AC1, AC4, AC9)
+2. **`DocumentIndex.Save`**: the two fields, and the three values of the name in `fileName`. (AC1, AC4, AC9)
 3. **`SearchQuery`**: the parts. (AC2, AC5)
 4. **`DocumentIndex.Search`** and **`WordSimilarity`**. (AC1–AC6)
 5. **`FindMatches`**. (AC7)
