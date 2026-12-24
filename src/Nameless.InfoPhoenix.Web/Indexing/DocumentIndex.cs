@@ -2,6 +2,7 @@ using Lucene.Net.Documents;
 using Lucene.Net.Index;
 using Lucene.Net.Search;
 using Lucene.Net.Search.Similarities;
+using Lucene.Net.Search.Spans;
 using Lucene.Net.Store;
 using Lucene.Net.Util;
 using Nameless.InfoPhoenix.Web.Infrastructure;
@@ -24,6 +25,10 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     internal const string FileNameField = "fileName";
     internal const string TextField = "text";
 
+    // The same as the two above, with whole words instead of stems.
+    internal const string WholeFileNameField = "wholeFileName";
+    internal const string WholeTextField = "wholeText";
+
     // The most a word can score in the text (BM25: k1 + 1), however often it is there.
     private const float FileNameScore = 2.2f;
 
@@ -44,7 +49,8 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             new StringField(DocumentIdField, documentId.ToString(), Field.Store.YES),
             new StringField(CollectionIdField, collectionId.ToString(), Field.Store.YES),
             new StoredField(FileNameField, fileName),
-            new Field(TextField, text, TextWithPositions)
+            new Field(TextField, text, TextWithPositions),
+            new TextField(WholeTextField, text, Field.Store.NO)
         };
 
         // Searchable as a whole and word by word: the analyzer keeps "relatorio_2024" and "ata.txt" as one word.
@@ -52,6 +58,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
         foreach (var name in names) {
             document.Add(new TextField(FileNameField, name, Field.Store.NO));
+            document.Add(new TextField(WholeFileNameField, name, Field.Store.NO));
         }
 
         _writer.Value.UpdateDocument(new Term(DocumentIdField, documentId.ToString()), document);
@@ -94,7 +101,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
     /// <summary>
     ///     The documents that have all the words of a text, in their text or file name, by relevance, including changes
-    ///     not yet committed. <see langword="null" /> when the index is empty.
+    ///     not yet committed. The parts of words in <c>*()</c> count together as one more word. <see langword="null" /> when the index is empty.
     /// </summary>
     public IReadOnlyList<SearchHit>? Search(string text, int limit) {
         var writer = _writer.Value;
@@ -112,6 +119,13 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             words.Add(new BooleanQuery {
                 { CreateQuery(TextField, word), Occur.SHOULD },
                 { new ConstantScoreQuery(CreateQuery(FileNameField, word)) { Boost = FileNameScore }, Occur.SHOULD }
+            }, Occur.MUST);
+        }
+
+        if (search.Parts.Count > 0) {
+            words.Add(new BooleanQuery {
+                { Containing(WholeTextField, search.Parts), Occur.SHOULD },
+                { new ConstantScoreQuery(Containing(WholeFileNameField, search.Parts)) { Boost = FileNameScore }, Occur.SHOULD }
             }, Occur.MUST);
         }
 
@@ -181,6 +195,12 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         return query;
     }
 
+    // The words with one of the parts. As spans, they score together like one word, and have no limit in number.
+    private static SpanOrQuery Containing(string field, IEnumerable<string> parts) {
+        return new SpanOrQuery([.. parts.Select(part => new SpanMultiTermQueryWrapper<WildcardQuery>(
+            new WildcardQuery(new Term(field, $"*{part}*"))))]);
+    }
+
     // The documents with at least one of the phrases, in the text or the file name.
     private static BooleanQuery AnyOf(IEnumerable<Phrase> phrases) {
         var query = new BooleanQuery();
@@ -241,5 +261,11 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     // Every word weighs the same. By default, a word that most documents have scores almost nothing in the text.
     private sealed class WordSimilarity : BM25Similarity {
         protected override float Idf(long docFreq, long numDocs) => 1;
+
+        // For the spans of *(): by default, the weights of all the words found would add up, and each place would
+        // count half.
+        public override Explanation IdfExplain(CollectionStatistics collectionStats, TermStatistics[] termStats) => new(1, "");
+
+        protected override float SloppyFreq(int distance) => 1;
     }
 }

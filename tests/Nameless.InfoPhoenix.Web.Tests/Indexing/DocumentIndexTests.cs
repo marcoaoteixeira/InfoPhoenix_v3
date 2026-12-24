@@ -199,6 +199,8 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("Contrato_Aluguel_2024.txt", "Contrato_Aluguel_2024.txt")]
     [InlineData("ata.txt", "ata")]
     [InlineData("Coleção.txt", "colecao")]
+    [InlineData("Meu_Contratinho.pdf", "*(contrat)")]
+    [InlineData("Coleção.txt", "*(colec)")]
     public void Search_WhenOnlyTheFileNameMatches_ThenGivesTheBeginningOfTheText(string fileName, string search) {
         // arrange
         using var index = new DocumentIndex(_paths);
@@ -490,6 +492,16 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("alvo +(praia) +(casa)", "alvo +(praia;casa)")]
     [InlineData("alvo -(praia +(casa)", "alvo praia +(casa)")]
     [InlineData("alvo +()", "alvo")]
+    [InlineData("*(praia;casa)", "*(praia casa)")]
+    [InlineData("*(praia) *(casa)", "*(praia;casa)")]
+    [InlineData("alvo *()", "alvo")]
+    [InlineData("alvo *(;)", "alvo")]
+    [InlineData("alvo *(*)", "alvo")]
+    [InlineData("alvo *(.)", "alvo")]
+    [InlineData("alvo *(de)", "alvo")]
+    [InlineData("*(praia", "praia")]
+    [InlineData("*(pra*)", "*(pra)")]
+    [InlineData("*(p?aia)", "*(p;aia)")]
     public void Search_WhenAPatternIsTypedInAnotherWay_ThenItIsTheSameAs(string typed, string equivalent) {
         // arrange
         using var index = new DocumentIndex(_paths);
@@ -503,6 +515,7 @@ public sealed class DocumentIndexTests : IDisposable {
         var hits = index.Search(typed, 10);
 
         // assert
+        Assert.NotEmpty(hits!);
         Assert.Equal(index.Search(equivalent, 10)!.Select(hit => (hit.DocumentId, hit.Score)),
                      hits!.Select(hit => (hit.DocumentId, hit.Score)));
     }
@@ -571,6 +584,53 @@ public sealed class DocumentIndexTests : IDisposable {
 
         // assert
         Assert.Equal(found, hits!.Count == 1);
+    }
+
+    [Theory]
+    [InlineData("um contrato", "*(contrat)", true)]
+    [InlineData("o contratante", "*(contrat)", true)]
+    [InlineData("o subcontratado", "*(contrat)", true)]
+    [InlineData("o contratante", "*(ratante)", true)]
+    [InlineData("um contrato", "*(ratante)", false)]
+    [InlineData("As Coleções", "*(colec)", true)]
+    [InlineData("As Coleções", "*(coes)", true)]
+    [InlineData("o contratante", "*(ratante;colec)", true)]
+    [InlineData("As Coleções", "*(ratante;colec)", true)]
+    [InlineData("o contratante", "*(ratante colec)", true)]
+    [InlineData("As Coleções", "*(ratante colec)", true)]
+    [InlineData("valor 1.234,56", "*(1.234)", true)]
+    [InlineData("valor 1234", "*(1.234)", false)]
+    public void Search_WhenAPartOfAWordIsSearched_ThenFindsTheWordsThatContainIt(string text, string search, bool found) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", text);
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.Equal(found, hits!.Count == 1);
+    }
+
+    [Fact]
+    public void Search_WhenAPartIsSearchedWithWordsAndPatterns_ThenAllOfThemCount() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var a = Add(index, "a.txt", "alvo contrato");
+        var b = Add(index, "b.txt", "contrato");
+        Add(index, "c.txt", "alvo");
+        var d = Add(index, "d.txt", "alvo contrato praia");
+
+        // act
+        var withWord = index.Search("alvo *(contrat)", 10)!.Select(hit => hit.DocumentId).ToList();
+        var withExcluded = index.Search("*(contrat) -(praia)", 10)!.Select(hit => hit.DocumentId).ToList();
+        var withEmphasized = index.Search("*(contrat) +(praia)", 10)!.Select(hit => hit.DocumentId).ToList();
+
+        // assert
+        Assert.Equal(new[] { a, d }.Order(), withWord.Order());
+        Assert.Equal(new[] { a, b }.Order(), withExcluded.Order());
+        Assert.Equal(new[] { a, b, d }.Order(), withEmphasized.Order());
+        Assert.Equal(d, withEmphasized[0]);
     }
 
     // Documents with and without "casa de praia", all with "alvo", by the name the tests give each one.

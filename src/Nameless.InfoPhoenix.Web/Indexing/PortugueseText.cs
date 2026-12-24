@@ -20,8 +20,9 @@ internal static class PortugueseText {
     ///     The terms of a text in order, as the analyzer writes them in the index, with their positions from the first one.
     ///     Stop words are left out, but count in the positions.
     /// </summary>
-    public static IReadOnlyList<(string Term, int Position)> GetTerms(Analyzer analyzer, string text) {
-        using var stream = analyzer.GetTokenStream(DocumentIndex.TextField, text);
+    public static IReadOnlyList<(string Term, int Position)> GetTerms(Analyzer analyzer, string text,
+                                                                     string field = DocumentIndex.TextField) {
+        using var stream = analyzer.GetTokenStream(field, text);
         var term = stream.AddAttribute<ICharTermAttribute>();
         var increment = stream.AddAttribute<IPositionIncrementAttribute>();
         var terms = new List<(string Term, int Position)>();
@@ -39,7 +40,8 @@ internal static class PortugueseText {
         return terms;
     }
 
-    private sealed class PortugueseAnalyzer : Analyzer {
+    // By default, the filters made for the first field would be used for all of them.
+    private sealed class PortugueseAnalyzer() : Analyzer(PER_FIELD_REUSE_STRATEGY) {
         protected override TokenStreamComponents CreateComponents(string fieldName, TextReader reader) {
             var tokenizer = new StandardTokenizer(LuceneVersion.LUCENE_48, reader);
             TokenStream stream = new LowerCaseFilter(LuceneVersion.LUCENE_48, tokenizer);
@@ -47,6 +49,12 @@ internal static class PortugueseText {
             // Before the stop words, which are listed without accents.
             stream = new ASCIIFoldingFilter(stream);
             stream = new StopFilter(LuceneVersion.LUCENE_48, stream, BrazilianAnalyzer.DefaultStopSet);
+
+            // Parts of words are searched in whole words, not in stems.
+            if (fieldName is DocumentIndex.WholeTextField or DocumentIndex.WholeFileNameField) {
+                return new TokenStreamComponents(tokenizer, stream);
+            }
+
             // Plurals the stemmer misses: coleções, imagens, and jornais or papéis (but not país or leis).
             stream = new PatternReplaceFilter(stream, new Regex("(oes|aos)$"), "ao", all: false);
             stream = new PatternReplaceFilter(stream, new Regex("ns$"), "m", all: false);
