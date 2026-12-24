@@ -31,17 +31,21 @@ internal static class PortugueseText {
     });
 
     /// <summary>
-    ///     The distinct terms of a text, as the analyzer writes them in the index.
+    ///     The terms of a text in order, as the analyzer writes them in the index, with their positions from the first one.
+    ///     Stop words are left out, but count in the positions.
     /// </summary>
-    public static IReadOnlySet<string> GetTerms(Analyzer analyzer, string text) {
+    public static IReadOnlyList<(string Term, int Position)> GetTerms(Analyzer analyzer, string text) {
         using var stream = analyzer.GetTokenStream(DocumentIndex.TextField, text);
         var term = stream.AddAttribute<ICharTermAttribute>();
-        var terms = new HashSet<string>();
+        var increment = stream.AddAttribute<IPositionIncrementAttribute>();
+        var terms = new List<(string Term, int Position)>();
+        var position = 0;
 
         stream.Reset();
 
         while (stream.IncrementToken()) {
-            terms.Add(term.ToString()!);
+            position = terms.Count == 0 ? 0 : position + increment.PositionIncrement;
+            terms.Add((term.ToString()!, position));
         }
 
         stream.End();
