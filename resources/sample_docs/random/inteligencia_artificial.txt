@@ -1,0 +1,9 @@
+Máquinas que aprendem
+
+Durante décadas, programar significou escrever regras. Na aprendizagem de máquina, o caminho é outro: o programa recebe exemplos e ajusta milhões de parâmetros até acertar com frequência suficiente.
+
+O termo inteligência artificial surgiu em um encontro de verão na universidade de Dartmouth, em 1956. Os participantes acreditavam que o problema seria resolvido em pouco tempo. Seguiram-se períodos de entusiasmo e de abandono, chamados de invernos da área.
+
+As redes neurais atuais inspiram-se de longe no cérebro. Reconhecem rostos, traduzem textos e sugerem diagnósticos, mas podem errar com enorme confiança e repetir preconceitos presentes nos dados.
+
+Por isso, a discussão deixou de ser apenas técnica. Quem responde pelo erro de um algoritmo que nega um empréstimo? Que trabalhos desaparecem e quais nascem? São perguntas de direito, de economia e de filosofia.

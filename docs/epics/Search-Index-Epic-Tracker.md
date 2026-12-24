@@ -87,6 +87,7 @@ because unchanged files are skipped.
 | #54 | Search pattern: contains | #49, #53 |
 | #55 | Latest searches in the search box | – |
 | #56 | Investigate showing the original layout | – |
+| #60 | Balance the weight of the file name in the relevance | #51 (best before #53) |
 
 ## References
 - #30 Basic search, #24 Document indexing with Lucene
