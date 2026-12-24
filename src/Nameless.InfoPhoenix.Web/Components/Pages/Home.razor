@@ -61,8 +61,12 @@
         }
 
         if (!SearchService.HasWords(_text)) {
+            _searching = true; // no other search until the message is back
             _results = [];
+            _message = null; // a repeated message is announced again
+            await Task.Yield(); // the empty status is rendered before the message returns
             _message = L["Search_WordRequired"];
+            _searching = false;
 
             return;
         }
