@@ -25,6 +25,15 @@ public sealed class SearchService(DocumentIndex index, DocumentStore documents) 
     public const int MaxResults = 200;
 
     /// <summary>
+    ///     Whether a search has a word to search for, outside <c>+()</c> and <c>-()</c>.
+    /// </summary>
+    public static bool HasWords(string text) {
+        using var analyzer = PortugueseText.CreateAnalyzer();
+
+        return SearchQuery.Parse(analyzer, text).Words.Count > 0;
+    }
+
+    /// <summary>
     ///     The most relevant documents first; <see langword="null" /> when nothing is indexed.
     /// </summary>
     public async Task<SearchResults?> SearchAsync(string text) {

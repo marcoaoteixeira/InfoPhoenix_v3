@@ -233,6 +233,20 @@ public sealed class SearchServiceTests : IAsyncDisposable {
                      with!.Items.Select(result => (result.DocumentId, result.Relevance)));
     }
 
+    [Theory]
+    [InlineData("-(casa)", false)]
+    [InlineData("+(casa) -(praia)", false)]
+    [InlineData("+()", false)]
+    [InlineData("de +(casa)", false)]
+    [InlineData("-(garagem", true)]
+    public void HasWords_ThenTellsIfThereIsAWordOutsideThePatterns(string search, bool expected) {
+        // act
+        var hasWords = SearchService.HasWords(search);
+
+        // assert
+        Assert.Equal(expected, hasWords);
+    }
+
     private static DocumentFile Row(Guid collectionId, string fileName) => new() {
         Id = Guid.NewGuid(),
         CollectionId = collectionId,
