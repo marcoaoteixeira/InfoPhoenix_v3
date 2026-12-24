@@ -97,6 +97,45 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.Equal([UiPreferencesStore.FileName], Directory.GetFiles(_dataDirectory).Select(Path.GetFileName));
     }
 
+    [Fact]
+    public void WhenSearchesAreAdded_ThenTheyComeNewestFirst() {
+        // act
+        AddSearches("contrato", "aluguel", "recibo");
+
+        // assert
+        Assert.Equal(["recibo", "aluguel", "contrato"], CreateStore().Read().LatestSearches);
+    }
+
+    [Theory]
+    [InlineData("contrato", "contrato")]
+    [InlineData("CONTRATO", "CONTRATO")]
+    [InlineData("  contrato ", "contrato")]
+    public void WhenASearchIsRepeated_ThenItMovesToTheTopWithTheNewSpelling(string repeated, string expected) {
+        // act
+        AddSearches("contrato", "aluguel", repeated);
+
+        // assert
+        Assert.Equal([expected, "aluguel"], CreateStore().Read().LatestSearches);
+    }
+
+    [Fact]
+    public void WhenAnotherFieldIsUpdated_ThenKeepsTheSearchesAsTyped() {
+        // arrange
+        AddSearches("locação", "+(a;b)");
+
+        // act
+        CreateStore().Update(preferences => preferences.ThemeKey = "antwarp-blue");
+
+        // assert
+        Assert.Equal(["+(a;b)", "locação"], CreateStore().Read().LatestSearches);
+    }
+
+    private void AddSearches(params string[] searches) {
+        foreach (var search in searches) {
+            CreateStore().Update(preferences => preferences.AddLatestSearch(search));
+        }
+    }
+
     private void WriteRawFile(string content) {
         Directory.CreateDirectory(_dataDirectory);
         File.WriteAllText(Path.Combine(_dataDirectory, UiPreferencesStore.FileName), content);

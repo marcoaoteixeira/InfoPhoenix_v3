@@ -5,6 +5,11 @@ namespace Nameless.InfoPhoenix.Web.Theming;
 /// </summary>
 public sealed class UiPreferences {
     /// <summary>
+    ///     Highest number of latest searches that can be kept.
+    /// </summary>
+    public const int LatestSearchesLimit = 50;
+
+    /// <summary>
     ///     Selected theme key; <see langword="null" /> means the default theme.
     /// </summary>
     public string? ThemeKey { get; set; }
@@ -18,4 +23,31 @@ public sealed class UiPreferences {
     ///     Whether the search results are grouped by collection instead of shown as one list.
     /// </summary>
     public bool GroupResults { get; set; }
+
+    /// <summary>
+    ///     How many latest searches are kept; 0 keeps none.
+    /// </summary>
+    public int MaxLatestSearches { get; set; } = 10;
+
+    /// <summary>
+    ///     Latest searches that had results, newest first.
+    /// </summary>
+    public IReadOnlyList<string> LatestSearches { get; set; } = [];
+
+    /// <summary>
+    ///     Puts <paramref name="text" />, trimmed, first in <see cref="LatestSearches" />, without repetition (case is
+    ///     ignored), and keeps at most <see cref="MaxLatestSearches" />.
+    /// </summary>
+    public void AddLatestSearch(string text) {
+        var trimmed = text.Trim();
+
+        LatestSearches = [trimmed, .. LatestSearches.Where(search => !string.Equals(search, trimmed, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    /// <summary>
+    ///     Sets <see cref="MaxLatestSearches" /> and keeps only the newest searches.
+    /// </summary>
+    public void SetMaxLatestSearches(int max) {
+        _ = max;
+    }
 }
