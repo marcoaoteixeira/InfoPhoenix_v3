@@ -30,10 +30,33 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         // assert
         Assert.Equal([("tres.txt", "A"), ("dois.txt", "B"), ("um.txt", "A")],
                      results!.Items.Select(result => (result.FileName, result.CollectionName)));
-        Assert.Equal([100, 82, 58], results.Items.Select(result => result.Relevance));
+        Assert.Equal([100, 86, 60], results.Items.Select(result => result.Relevance));
         Assert.Equal(3, results.Items[0].Snippet.Count(part => part.IsMatch));
         var rows = await _factory.Services.GetRequiredService<DocumentStore>().ListAsync(a, Ct);
         Assert.Equal(rows.Single(row => row.FilePath == "tres.txt").Id, results.Items[0].DocumentId);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenAFileNameHasTheWord_ThenTheOtherDocumentsKeepAUsefulRelevance() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        var otherWords = string.Concat(Enumerable.Repeat(" banana", 4_800));
+        var text = "contrato contrato contrato contrato contrato" + otherWords;
+
+        foreach (var number in Enumerable.Range(0, 10)) {
+            await AddDocumentAsync(collectionId, $"{number}.txt", text);
+        }
+
+        await AddDocumentAsync(collectionId, "so o nome contrato.txt", otherWords);
+        await AddDocumentAsync(collectionId, "contrato.txt", text);
+
+        // act
+        var results = await Service.SearchAsync("contrato");
+
+        // assert
+        Assert.Equal(12, results!.Items.Count);
+        Assert.Equal(["contrato.txt", "so o nome contrato.txt"], results.Items.Take(2).Select(result => result.FileName));
+        Assert.Equal([100, 56, .. Enumerable.Repeat(44, 10)], results.Items.Select(result => result.Relevance));
     }
 
     [Theory]
@@ -112,6 +135,11 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         var collectionId = await AddCollectionAsync("A", position: 0);
         await AddDocumentAsync(collectionId, "a.txt", "contrato");
         await AddDocumentAsync(collectionId, "b.txt", "contrato" + string.Concat(Enumerable.Repeat(" banana", 200_000)));
+
+        // The length of a text counts against the average one: with only two documents the long one would show 36%.
+        foreach (var number in Enumerable.Range(0, 400)) {
+            Index.Save(Guid.NewGuid(), collectionId, $"{number}.txt", "banana");
+        }
 
         // act
         var results = await Service.SearchAsync("contrato");

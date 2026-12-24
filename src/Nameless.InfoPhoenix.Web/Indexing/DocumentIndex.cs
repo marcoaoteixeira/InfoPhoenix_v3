@@ -1,6 +1,7 @@
 using Lucene.Net.Documents;
 using Lucene.Net.Index;
 using Lucene.Net.Search;
+using Lucene.Net.Search.Similarities;
 using Lucene.Net.Store;
 using Lucene.Net.Util;
 using Nameless.InfoPhoenix.Web.Infrastructure;
@@ -21,6 +22,9 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     internal const string CollectionIdField = "collectionId";
     internal const string FileNameField = "fileName";
     internal const string TextField = "text";
+
+    // The most a word can score in the text (BM25: k1 + 1), however often it is there.
+    private const float FileNameScore = 2.2f;
 
     // The character positions of each word, to find the matches for a snippet without analyzing the text again.
     private static readonly FieldType TextWithPositions = new(Lucene.Net.Documents.TextField.TYPE_STORED) {
@@ -101,11 +105,11 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         foreach (var term in terms) {
             query.Add(new BooleanQuery {
                 { new TermQuery(new Term(TextField, term)), Occur.SHOULD },
-                { new TermQuery(new Term(FileNameField, term)), Occur.SHOULD }
+                { new ConstantScoreQuery(new TermQuery(new Term(FileNameField, term))) { Boost = FileNameScore }, Occur.SHOULD }
             }, Occur.MUST);
         }
 
-        var searcher = new IndexSearcher(reader);
+        var searcher = new IndexSearcher(reader) { Similarity = new WordSimilarity() };
 
         return searcher.Search(query, limit).ScoreDocs
                        .Select(hit => {
@@ -169,5 +173,10 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         matches.Sort();
 
         return matches;
+    }
+
+    // Every word weighs the same. By default, a word that most documents have scores almost nothing in the text.
+    private sealed class WordSimilarity : BM25Similarity {
+        protected override float Idf(long docFreq, long numDocs) => 1;
     }
 }
