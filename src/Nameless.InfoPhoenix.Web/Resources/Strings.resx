@@ -113,7 +113,11 @@
   <data name="Collections_Error_PathTaken" xml:space="preserve"><value>Já existe uma coleção para esta pasta.</value></data>
   <data name="Collections_Error_NotFound" xml:space="preserve"><value>A coleção não foi encontrada. Ela pode ter sido removida.</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>Configurações</value></data>
-  <data name="Settings_Description" xml:space="preserve"><value>Configurações do aplicativo. Em breve.</value></data>
+  <data name="Settings_Description" xml:space="preserve"><value>Configurações do aplicativo.</value></data>
+  <data name="Settings_LatestSearches" xml:space="preserve"><value>Número de pesquisas recentes</value></data>
+  <data name="Settings_LatestSearchesHelp" xml:space="preserve"><value>De 0 a {0}. São as últimas pesquisas que encontraram documentos, oferecidas no campo de pesquisa. Ao diminuir o número, as mais antigas são apagadas. Com 0, nenhuma é guardada.</value></data>
+  <data name="Settings_LatestSearchesRequired" xml:space="preserve"><value>Digite um número de 0 a {0}.</value></data>
+  <data name="Settings_Saved" xml:space="preserve"><value>Configurações salvas.</value></data>
   <data name="Error_Title" xml:space="preserve"><value>Algo deu errado</value></data>
   <data name="Error_Description" xml:space="preserve"><value>Ocorreu um erro ao processar a sua solicitação.</value></data>
   <data name="Error_RequestId" xml:space="preserve"><value>ID da solicitação:</value></data>
