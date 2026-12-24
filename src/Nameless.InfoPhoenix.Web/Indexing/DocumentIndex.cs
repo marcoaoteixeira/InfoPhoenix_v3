@@ -188,26 +188,49 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         return query;
     }
 
-    // Where the words and the emphasized terms are in the text of a document, in order.
+    // Where the words and the emphasized terms are in the text of a document, in order and without overlaps. A term of
+    // several words is one match.
     private static List<(int Start, int End)> FindMatches(IndexReader reader, int document, SearchQuery search) {
-        var matches = new List<(int Start, int End)>();
+        var found = new List<(int Start, int End)>();
 
-        foreach (var term in search.Words.Concat(search.Emphasized).SelectMany(phrase => phrase).Select(word => word.Term).Distinct()) {
-            var positions = MultiFields.GetTermPositionsEnum(reader, liveDocs: null, TextField, new BytesRef(term));
+        foreach (var phrase in search.Words.Concat(search.Emphasized)) {
+            var places = phrase.Select(word => FindPlaces(reader, document, word.Term)).ToList();
 
-            if (positions?.Advance(document) != document) {
-                continue; // the term is only in the file name
-            }
-
-            for (var i = 0; i < positions.Freq; i++) {
-                positions.NextPosition();
-                matches.Add((positions.StartOffset, positions.EndOffset));
+            foreach (var (position, first) in places[0]) {
+                if (phrase.Zip(places).All(word => word.Second.ContainsKey(position + word.First.Position))) {
+                    found.Add((first.Start, places[^1][position + phrase[^1].Position].End));
+                }
             }
         }
 
-        matches.Sort();
+        found.Sort();
+        var matches = new List<(int Start, int End)>();
+
+        foreach (var match in found) {
+            if (matches.Count > 0 && match.Start < matches[^1].End) {
+                matches[^1] = (matches[^1].Start, Math.Max(matches[^1].End, match.End));
+            } else {
+                matches.Add(match);
+            }
+        }
 
         return matches;
+    }
+
+    // Where a term is in the text of a document, by its position among the words.
+    private static Dictionary<int, (int Start, int End)> FindPlaces(IndexReader reader, int document, string term) {
+        var places = new Dictionary<int, (int Start, int End)>();
+        var positions = MultiFields.GetTermPositionsEnum(reader, liveDocs: null, TextField, new BytesRef(term));
+
+        if (positions?.Advance(document) != document) {
+            return places; // the term is only in the file name
+        }
+
+        for (var i = 0; i < positions.Freq; i++) {
+            places.Add(positions.NextPosition(), (positions.StartOffset, positions.EndOffset));
+        }
+
+        return places;
     }
 
     // Every word weighs the same. By default, a word that most documents have scores almost nothing in the text.

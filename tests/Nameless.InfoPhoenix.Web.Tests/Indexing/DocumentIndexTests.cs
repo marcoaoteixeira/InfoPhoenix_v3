@@ -523,6 +523,40 @@ public sealed class DocumentIndexTests : IDisposable {
         Assert.All(repeated, hit => Assert.Single(hit.Snippet, part => part.IsMatch));
     }
 
+    [Theory]
+    [InlineData("casa e casa de praia", "alvo +(casa de praia)", new[] { "casa de praia" })]
+    [InlineData("casa\r\nde praia", "+(casa de praia)", new[] { "casa\nde praia" })]
+    [InlineData("casa de praia", "casa +(casa de praia)", new[] { "casa de praia" })]
+    [InlineData("casa de praia nova", "+(casa de praia;praia nova)", new[] { "casa de praia nova" })]
+    [InlineData("casa", "casa +(casa)", new[] { "casa" })]
+    [InlineData("a praia", "+(de praia)", new[] { "praia" })]
+    [InlineData("alvo praia", "alvo -(praia)", new[] { "alvo" })]
+    public void Read_WhenTheSearchHasPatterns_ThenMarksTheWordsAndTheEmphasizedTerms(string text, string search, string[] marked) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var documentId = Add(index, "a.txt", text);
+
+        // act
+        var parts = index.Read(documentId, search)!;
+
+        // assert
+        Assert.Equal(marked, parts.Where(part => part.IsMatch).Select(part => part.Text));
+        Assert.Equal(text.Replace("\r\n", "\n"), string.Concat(parts.Select(part => part.Text)));
+    }
+
+    [Fact]
+    public void Search_WhenAnEmphasizedTermCrossesALineBreak_ThenTheSnippetMarksItAsOnePart() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", string.Concat(Enumerable.Repeat("banana ", 20)) + "alvo e casa\r\nde praia");
+
+        // act
+        var hits = index.Search("alvo +(casa de praia)", 10);
+
+        // assert
+        Assert.Equal(["alvo", "casa\nde praia"], Assert.Single(hits!).Snippet.Where(part => part.IsMatch).Select(part => part.Text));
+    }
+
     // Documents with and without "casa de praia", all with "alvo", by the name the tests give each one.
     private static Dictionary<Guid, string> AddHouseDocuments(DocumentIndex index) => new() {
         [Add(index, "a.txt", "alvo casa de praia")] = "text",
