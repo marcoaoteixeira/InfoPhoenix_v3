@@ -8,7 +8,7 @@
 <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">@L["Settings_Description"]</MudText>
 
 <form @onsubmit="Save" novalidate style="max-width: 30rem;">
-    <MudNumericField T="int?" @bind-Value="_maxLatestSearches" Min="0" Max="UiPreferences.LatestSearchesLimit" Required="true"
+    <MudNumericField T="int?" @ref="_field" @bind-Value="_maxLatestSearches" Min="0" Max="UiPreferences.LatestSearchesLimit" Required="true"
                      Variant="Variant.Outlined" Margin="Margin.Dense" Label="@L["Settings_LatestSearches"]"
                      HelperText="@L["Settings_LatestSearchesHelp", UiPreferences.LatestSearchesLimit]"
                      RequiredError="@L["Settings_LatestSearchesRequired", UiPreferences.LatestSearchesLimit]" />
@@ -16,15 +16,18 @@
 </form>
 
 @code {
+    private MudNumericField<int?> _field = default!;
     private int? _maxLatestSearches;
 
     protected override void OnInitialized() {
         _maxLatestSearches = PreferencesStore.Read().MaxLatestSearches;
     }
 
-    private void Save() {
-        // An empty field shows its error. It is not 0, which would erase the searches.
+    private async Task Save() {
+        // An empty field is not 0, which would erase the searches. Enter does not leave the field, so its error is asked for here.
         if (_maxLatestSearches is not { } max) {
+            await _field.ValidateAsync();
+
             return;
         }
 
