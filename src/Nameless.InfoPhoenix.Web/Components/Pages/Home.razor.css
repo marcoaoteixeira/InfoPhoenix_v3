@@ -1,0 +1,14 @@
+/* The link covers the whole card. */
+li {
+    position: relative;
+}
+
+a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+a:focus-visible::after {
+    outline: 2px solid var(--mud-palette-primary);
+}
