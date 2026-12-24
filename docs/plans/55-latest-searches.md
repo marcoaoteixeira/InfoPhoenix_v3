@@ -35,7 +35,8 @@ properties gets the defaults (verified).
 | Several tabs | No lock, as today. `Update` reads the file again, so a tab adds to what the others saved, and an old tab does not bring erased searches back. Only two saves in the same instant could lose one. | A lock: protects one user from clicking in two tabs in the same millisecond. |
 | Repetition | Same text without outer spaces, ignoring case (F15), with `OrdinalIgnoreCase`. The newest spelling is kept. Accents and inner spaces count as different. | Comparing the parsed search: hides texts that look different to the user. |
 | How to offer | Native `<datalist>`, linked by `list` on the existing `MudTextField`. | `MudAutocomplete`: while its list is open, it takes Enter to pick an item, so Enter does not search; when closed, Enter also opens the list (verified in its source). A `MudMenu` next to the box: one more control, and outside the box. |
-| When to save the number | With "Salvar". A lower number erases searches, so it must not happen while the user is still changing it. | Saving on each change: going from 10 to 20 with the arrow keys is safe, but one step too low erases. |
+| Field of the number | `MudSelect` with the values 0 to 50, and `QuickSearchInterval` of 1 second. | `MudNumericField`: it turns -5 into 0, which erases the searches, also when pasted. |
+| When to save the number | With "Salvar". A lower number erases searches, so it must not happen while the user is still changing it. | Saving on each change: one choice too low erases. |
 
 ### What the native list does
 
@@ -76,19 +77,16 @@ properties gets the defaults (verified).
 **`Settings.razor`**: below the description, a form with the number and "Salvar".
 
 ```razor
-<form @onsubmit="Save" novalidate>
-    <MudNumericField T="int?" @ref="_field" @bind-Value="_maxLatestSearches" Min="0" Max="UiPreferences.LatestSearchesLimit"
-                     Required="true" Label=… HelperText=… RequiredError=… />
+<form @onsubmit="Save">
+    <MudSelect T="int" @bind-Value="_maxLatestSearches" MaxHeight="300" QuickSearchInterval="TimeSpan.FromSeconds(1)"
+               Label=… HelperText=…>
+        @* one MudSelectItem for each number from 0 to UiPreferences.LatestSearchesLimit *@
+    </MudSelect>
     <MudButton ButtonType="ButtonType.Submit" …>@L["Common_Save"]</MudButton>
 </form>
 ```
 
-- `int?`, not `int`: an empty field must be an error, not 0, which would erase the searches. When the value is null, `Save` calls
-  `_field.ValidateAsync()` and returns. Without that call, Enter shows no error until the field loses the focus.
-- `novalidate`: otherwise the browser also shows its own message, which does not come from `Strings.resx`.
-- Out of range: `MudNumericField` changes the value to the nearest limit before `Save` runs (verified: 60 and Enter saves 50, and the field
-  shows 50). An empty field shows the error and is not saved (verified, with the call above). The mouse wheel does not change the value
-  (verified).
+- Without `QuickSearchInterval`, each typed character is a search of its own: typing 20 chooses 0.
 - `Save` calls `SetMaxLatestSearches` and shows `Settings_Saved` in a snackbar, as "Coleções" does.
 
 `Strings.resx` (`{0}` is `LatestSearchesLimit`):
@@ -98,7 +96,6 @@ properties gets the defaults (verified).
 | `Settings_Description` (changed) | `Configurações do aplicativo.` |
 | `Settings_LatestSearches` (new) | `Número de pesquisas recentes` |
 | `Settings_LatestSearchesHelp` (new) | `De 0 a {0}. São as últimas pesquisas que encontraram documentos, oferecidas no campo de pesquisa. Ao diminuir o número, as mais antigas são apagadas. Com 0, nenhuma é guardada.` |
-| `Settings_LatestSearchesRequired` (new) | `Digite um número de 0 a {0}.` |
 | `Settings_Saved` (new) | `Configurações salvas.` |
 
 ## Search text and the logs (AC7)
@@ -144,7 +141,8 @@ The pages have no automated test, as in #30 and #52.
 3. The same with the mouse and "Pesquisar". (AC3)
 4. With the list open and nothing chosen in it, Enter searches what was typed. (AC3)
 5. Restart, and the searches are still there. (AC4)
-6. In "Configurações": 2, 0, 60 and empty. After 0, the box offers nothing. (AC5, AC6)
+6. In "Configurações": choose 2, 0 and 50, with the mouse and with the keyboard. Nothing changes before "Salvar". After 0, the box offers
+   nothing. (AC5, AC6)
 7. The log has none of the texts searched. (AC7)
 
 **If step 2 or 4 fails, stop and report**: the choice of the native list depends on them.
@@ -154,7 +152,8 @@ The pages have no automated test, as in #30 and #52.
 - With text in the box, only the searches that contain it are offered. After a search, the user clears the box to see them all.
 - The browser draws the list, so it does not follow the InfoPhoenix theme.
 - Another open tab offers its old list until it searches or is reloaded.
-- A negative number becomes 0, which erases the searches when saved. `2,5` and `2.5` become 25.
+- In the number list, the arrow keys change the value at once, and Escape closes the list without going back. Only "Salvar" saves it.
+- Digits typed more than 1 second apart are separate searches, so the last one is chosen: `2`, a pause and `0` choose 0.
 - When the file cannot be saved, this is only logged, as with the theme. "Configurações salvas." is shown anyway.
 - The searches are not in the database backup.
 
