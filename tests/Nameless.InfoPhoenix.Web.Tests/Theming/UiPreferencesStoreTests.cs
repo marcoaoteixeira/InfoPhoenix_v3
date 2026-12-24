@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 
@@ -194,6 +195,41 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.Empty(CreateStore().Read().LatestSearches);
     }
 
+    [Fact]
+    public void WhenADamagedFileIsRead_ThenTheWarningDoesNotHaveTheSearches() {
+        // arrange
+        WriteRawFile("""{ "latestSearches": ["segredo123"], oops""");
+        var logger = new CollectingLogger();
+
+        // act
+        CreateStore(logger).Read();
+
+        // assert
+        AssertWarnsWithoutTheSearch(logger);
+    }
+
+    [Fact]
+    public void WhenSavingFails_ThenTheWarningDoesNotHaveTheSearches() {
+        // arrange
+        // A folder where the temporary file goes makes the save fail.
+        Directory.CreateDirectory(Path.Combine(_dataDirectory, UiPreferencesStore.FileName + ".tmp"));
+        var logger = new CollectingLogger();
+
+        // act
+        CreateStore(logger).Update(preferences => preferences.AddLatestSearch("segredo123"));
+
+        // assert
+        AssertWarnsWithoutTheSearch(logger);
+    }
+
+    private static void AssertWarnsWithoutTheSearch(CollectingLogger logger) {
+        var (level, message, exception) = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, level);
+        Assert.DoesNotContain("segredo123", message, StringComparison.Ordinal);
+        Assert.NotNull(exception);
+        Assert.DoesNotContain("segredo123", exception.ToString(), StringComparison.Ordinal);
+    }
+
     private static string[] Numbered(int count) => [.. Enumerable.Range(1, count).Select(number => $"search{number}")];
 
     private void AddSearches(params string[] searches) {
@@ -207,11 +243,24 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         File.WriteAllText(Path.Combine(_dataDirectory, UiPreferencesStore.FileName), content);
     }
 
-    private UiPreferencesStore CreateStore() {
+    private UiPreferencesStore CreateStore(ILogger<UiPreferencesStore>? logger = null) {
         var configuration = new ConfigurationBuilder()
                            .AddInMemoryCollection(new Dictionary<string, string?> { [AppPaths.DataDirectoryKey] = _dataDirectory })
                            .Build();
 
-        return new UiPreferencesStore(new AppPaths(configuration), NullLogger<UiPreferencesStore>.Instance);
+        return new UiPreferencesStore(new AppPaths(configuration), logger ?? NullLogger<UiPreferencesStore>.Instance);
+    }
+
+    private sealed class CollectingLogger : ILogger<UiPreferencesStore> {
+        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+                                Func<TState, Exception?, string> formatter) {
+            Entries.Add((logLevel, formatter(state, exception), exception));
+        }
     }
 }
