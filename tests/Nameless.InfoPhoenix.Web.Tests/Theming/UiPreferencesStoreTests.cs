@@ -162,6 +162,38 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.Equal(11, actual.LatestSearches.Count);
     }
 
+    [Fact]
+    public void WhenTheNumberIsLowered_ThenKeepsOnlyTheNewestSearches() {
+        // arrange
+        AddSearches(Numbered(5));
+
+        // act
+        CreateStore().Update(preferences => preferences.SetMaxLatestSearches(2));
+        CreateStore().Update(preferences => preferences.SetMaxLatestSearches(10));
+
+        // assert
+        Assert.Equal(["search5", "search4"], CreateStore().Read().LatestSearches);
+    }
+
+    [Fact]
+    public void WhenTheNumberIsZero_ThenErasesTheSearchesAndStoresNone() {
+        // arrange
+        // ASCII: the serializer escapes accents and "+", so their absence would prove nothing.
+        var file = Path.Combine(_dataDirectory, UiPreferencesStore.FileName);
+        AddSearches("segredo123");
+        Assert.Contains("segredo123", File.ReadAllText(file), StringComparison.Ordinal);
+
+        // act
+        CreateStore().Update(preferences => preferences.SetMaxLatestSearches(0));
+        var erased = File.ReadAllText(file);
+        AddSearches("segredo456");
+
+        // assert
+        Assert.DoesNotContain("segredo123", erased, StringComparison.Ordinal);
+        Assert.DoesNotContain("segredo456", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Empty(CreateStore().Read().LatestSearches);
+    }
+
     private static string[] Numbered(int count) => [.. Enumerable.Range(1, count).Select(number => $"search{number}")];
 
     private void AddSearches(params string[] searches) {

@@ -51,5 +51,6 @@ public sealed class UiPreferences {
     /// </summary>
     public void SetMaxLatestSearches(int max) {
         MaxLatestSearches = max;
+        LatestSearches = [.. LatestSearches.Take(max)];
     }
 }
