@@ -24,10 +24,15 @@
         @foreach (var result in _results) {
             <li>
                 <MudPaper Class="pa-3 mb-2" Outlined="true">
-                    <MudText Typo="Typo.subtitle1" HtmlTag="h5" Style="overflow-wrap: anywhere;">
-                        <a href="@($"documents/{result.DocumentId}?q={Uri.EscapeDataString(_searchedText)}")" target="_blank">@result.FileName</a>
+                    <div class="d-flex justify-space-between gap-4">
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h5" Style="overflow-wrap: anywhere;">
+                            <a href="@($"documents/{result.DocumentId}?q={Uri.EscapeDataString(_searchedText)}")" target="_blank">@result.FileName</a>
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Style="white-space: nowrap;">@L["Search_Relevance", result.Relevance]</MudText>
+                    </div>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Style="overflow-wrap: anywhere;">
+                        @result.CollectionName · @L["Search_IndexedOn", result.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy")]
                     </MudText>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Style="overflow-wrap: anywhere;">@result.CollectionName</MudText>
                     <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">
                         @foreach (var part in result.Snippet) {
                             if (part.IsMatch) {
@@ -63,14 +68,14 @@
 
         try {
             var results = await Search.SearchAsync(text);
-            _results = results ?? [];
+            _results = results?.Items ?? [];
             _searchedText = text;
             _message = results switch {
                 null => L["Search_NothingIndexed"],
-                { Count: 0 } => L["Search_NothingFound"],
-                { Count: 1 } => L["Search_CountOne"],
-                { Count: SearchService.MaxResults } => L["Search_CountMax", SearchService.MaxResults],
-                _ => L["Search_Count", results.Count]
+                { Items.Count: 0 } => L["Search_NothingFound"],
+                { Items.Count: 1 } => L["Search_CountOne"],
+                { HasMore: true } => L["Search_CountMax", SearchService.MaxResults],
+                _ => L["Search_Count", results.Items.Count]
             };
         }
         catch (Exception ex) {

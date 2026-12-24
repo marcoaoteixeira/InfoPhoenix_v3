@@ -3,9 +3,15 @@ using Nameless.InfoPhoenix.Web.Documents;
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
 /// <summary>
-///     A document found, with the name of its collection.
+///     A document found, with the name of its collection. <see cref="Relevance" /> is a percentage of the best result.
 /// </summary>
-public sealed record SearchResult(Guid DocumentId, string FileName, string CollectionName, IReadOnlyList<SnippetPart> Snippet);
+public sealed record SearchResult(Guid DocumentId, string FileName, string CollectionName, DateTimeOffset IndexedAt,
+                                  int Relevance, IReadOnlyList<SnippetPart> Snippet);
+
+/// <summary>
+///     The results of a search; <see cref="HasMore" /> when only the most relevant ones are given.
+/// </summary>
+public sealed record SearchResults(IReadOnlyList<SearchResult> Items, bool HasMore);
 
 /// <summary>
 ///     An indexed document: its file and its whole text, with the words searched apart.
@@ -16,24 +22,35 @@ public sealed record IndexedDocument(DocumentFile File, IReadOnlyList<SnippetPar
 ///     Searches the documents of all collections.
 /// </summary>
 public sealed class SearchService(DocumentIndex index, DocumentStore documents) {
-    public const int MaxResults = 50;
+    public const int MaxResults = 200;
 
     /// <summary>
     ///     The most relevant documents first; <see langword="null" /> when nothing is indexed.
     /// </summary>
-    public async Task<IReadOnlyList<SearchResult>?> SearchAsync(string text) {
-        // Lucene is synchronous and would block the page.
-        var hits = await Task.Run(() => index.Search(text, MaxResults));
+    public async Task<SearchResults?> SearchAsync(string text) {
+        // Lucene is synchronous and would block the page. One more than shown, to know whether there are more.
+        var hits = await Task.Run(() => index.Search(text, MaxResults + 1));
 
         if (hits is null) {
             return null;
         }
 
-        var collectionNames = await documents.ListCollectionNamesAsync(hits.Select(hit => hit.DocumentId));
+        var rows = await documents.ListSearchInfoAsync(hits.Select(hit => hit.DocumentId));
 
         // An entry without a row has no collection to show.
-        return [.. hits.Where(hit => collectionNames.ContainsKey(hit.DocumentId))
-                       .Select(hit => new SearchResult(hit.DocumentId, hit.FileName, collectionNames[hit.DocumentId], hit.Snippet))];
+        var found = hits.Where(hit => rows.ContainsKey(hit.DocumentId)).ToList();
+        var items = found.Take(MaxResults)
+                         .Select(hit => {
+                             var (collectionName, lastIndexedAt) = rows[hit.DocumentId];
+
+                             // A row has no date while its document is being indexed for the first time.
+                             return new SearchResult(hit.DocumentId, hit.FileName, collectionName,
+                                                     lastIndexedAt ?? DateTimeOffset.UtcNow,
+                                                     Math.Max(1, (int)Math.Round(100 * hit.Score / found[0].Score)), hit.Snippet);
+                         })
+                         .ToList();
+
+        return new SearchResults(items, found.Count > MaxResults);
     }
 
     /// <summary>
