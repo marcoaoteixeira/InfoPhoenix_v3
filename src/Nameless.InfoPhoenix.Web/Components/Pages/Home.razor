@@ -11,10 +11,16 @@
 
 <form role="search" class="d-flex align-start gap-4 mb-4" @onsubmit="SearchAsync">
     <MudTextField T="string" Label="@L["Search_Field"]" @bind-Value="_text" Variant="Variant.Outlined" Margin="Margin.Dense"
-                  InputType="InputType.Search" MaxLength="200" AutoFocus="true" HelperText="@L["Search_Help"]" />
+                  InputType="InputType.Search" MaxLength="200" AutoFocus="true" HelperText="@L["Search_Help"]"
+                  list="latest-searches" autocomplete="off" />
     <MudButton Class="mt-2 flex-shrink-0" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
                StartIcon="@Icons.Material.Filled.Search" Disabled="_searching">@L["Search_Submit"]</MudButton>
 </form>
+<datalist id="latest-searches">
+    @foreach (var search in _latestSearches) {
+        <option value="@search"></option>
+    }
+</datalist>
 
 <div class="d-flex flex-wrap align-center justify-space-between gap-4 mb-2">
     <div role="status" style="min-height: 1.5rem;">
@@ -57,9 +63,12 @@
     private bool _searching;
     private bool _grouped;
     private IReadOnlyList<SearchResult> _results = [];
+    private IReadOnlyList<string> _latestSearches = [];
 
     protected override void OnInitialized() {
-        _grouped = PreferencesStore.Read().GroupResults;
+        var preferences = PreferencesStore.Read();
+        _grouped = preferences.GroupResults;
+        _latestSearches = preferences.LatestSearches;
     }
 
     private void SetGrouped(bool grouped) {
@@ -128,6 +137,13 @@
                 { HasMore: true } => L["Search_CountMax", SearchService.MaxResults],
                 _ => L["Search_Count", results.Items.Count]
             };
+
+            if (_results.Count > 0) {
+                PreferencesStore.Update(preferences => {
+                    preferences.AddLatestSearch(text);
+                    _latestSearches = preferences.LatestSearches;
+                });
+            }
         }
         catch (Exception ex) {
             Logger.LogSearchFailure(ex);
