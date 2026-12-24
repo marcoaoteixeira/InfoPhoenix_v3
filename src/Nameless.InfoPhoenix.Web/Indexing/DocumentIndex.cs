@@ -104,7 +104,8 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
     /// <summary>
     ///     The documents that have all the words of a text, in their text or file name, by relevance, including changes
-    ///     not yet committed. The parts of words in <c>*()</c> count together as one more word. <see langword="null" /> when the index is empty.
+    ///     not yet committed. The parts of words in <c>*()</c> count together as one more word.
+    ///     <see langword="null" /> when the index is empty.
     /// </summary>
     public IReadOnlyList<SearchHit>? Search(string text, int limit) {
         var writer = _writer.Value;
