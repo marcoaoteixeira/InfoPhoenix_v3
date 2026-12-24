@@ -53,8 +53,8 @@ internal static partial class Snippet {
 
     /// <summary>
     ///     The text between <paramref name="start" /> and <paramref name="end" />, with its matches apart.
-    ///     <paramref name="matches" /> are in order, without overlaps and within those positions. Line breaks outside the
-    ///     matches become <c>\n</c>.
+    ///     <paramref name="matches" /> are in order, without overlaps and within those positions. Line breaks become
+    ///     <c>\n</c>.
     /// </summary>
     public static List<SnippetPart> Split(string text, IReadOnlyList<(int Start, int End)> matches, int start, int end) {
         var parts = new List<SnippetPart>();
@@ -62,7 +62,8 @@ internal static partial class Snippet {
 
         foreach (var match in matches) {
             AddText(match.Start);
-            parts.Add(new SnippetPart(text[match.Start..match.End], IsMatch: true));
+            // A term of several words can cross a line.
+            parts.Add(new SnippetPart(LineBreak().Replace(text[match.Start..match.End], "\n"), IsMatch: true));
             position = match.End;
         }
 

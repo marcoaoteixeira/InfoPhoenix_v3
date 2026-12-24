@@ -23,6 +23,8 @@
   <data name="Search_Title" xml:space="preserve"><value>Pesquisa</value></data>
   <data name="Search_Description" xml:space="preserve"><value>Pesquise em todas as coleções de documentos.</value></data>
   <data name="Search_Field" xml:space="preserve"><value>Texto da pesquisa</value></data>
+  <data name="Search_Help" xml:space="preserve"><value>Junto com outras palavras, +(aluguel; casa de praia) mostra primeiro os documentos com qualquer um dos termos, e -(garagem) deixa de fora os documentos com o termo.</value></data>
+  <data name="Search_WordRequired" xml:space="preserve"><value>Digite também uma palavra para pesquisar, fora de +() e -(). Palavras como "de" e "para" não contam.</value></data>
   <data name="Search_Submit" xml:space="preserve"><value>Pesquisar</value></data>
   <data name="Search_CountOne" xml:space="preserve"><value>1 documento encontrado.</value></data>
   <data name="Search_Count" xml:space="preserve"><value>{0} documentos encontrados.</value></data>

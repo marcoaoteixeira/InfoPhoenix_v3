@@ -5,6 +5,7 @@ using Lucene.Net.Search.Similarities;
 using Lucene.Net.Store;
 using Lucene.Net.Util;
 using Nameless.InfoPhoenix.Web.Infrastructure;
+using Phrase = System.Collections.Generic.IReadOnlyList<(string Term, int Position)>;
 
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
@@ -98,25 +99,37 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             return null;
         }
 
-        // Built from the terms, not parsed: there is no syntax, so no text can be invalid.
-        var terms = PortugueseText.GetTerms(writer.Analyzer, text);
-        var query = new BooleanQuery(); // without terms it finds nothing
+        // Built from the terms, not by the parser of Lucene: no text can be invalid.
+        var search = SearchQuery.Parse(writer.Analyzer, text);
+        var words = new BooleanQuery(); // without words it finds nothing
 
-        foreach (var term in terms) {
-            query.Add(new BooleanQuery {
-                { new TermQuery(new Term(TextField, term)), Occur.SHOULD },
-                { new ConstantScoreQuery(new TermQuery(new Term(FileNameField, term))) { Boost = FileNameScore }, Occur.SHOULD }
+        foreach (var word in search.Words) {
+            words.Add(new BooleanQuery {
+                { CreateQuery(TextField, word), Occur.SHOULD },
+                { new ConstantScoreQuery(CreateQuery(FileNameField, word)) { Boost = FileNameScore }, Occur.SHOULD }
             }, Occur.MUST);
         }
 
+        var query = new BooleanQuery { { words, Occur.MUST } };
+
+        if (search.Excluded.Count > 0) {
+            query.Add(AnyOf(search.Excluded), Occur.MUST_NOT);
+        }
+
         var searcher = new IndexSearcher(reader) { Similarity = new WordSimilarity() };
+
+        if (search.Emphasized.Count > 0) {
+            // As much as the best document scores without it, so that the emphasized ones always come first.
+            var best = searcher.Search(query, 1).MaxScore;
+            query.Add(new ConstantScoreQuery(AnyOf(search.Emphasized)) { Boost = best }, Occur.SHOULD);
+        }
 
         return searcher.Search(query, limit).ScoreDocs
                        .Select(hit => {
                            var document = searcher.Doc(hit.Doc);
 
                            return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField), hit.Score,
-                                                Snippet.Create(document.Get(TextField), FindMatches(reader, hit.Doc, terms)));
+                                                Snippet.Create(document.Get(TextField), FindMatches(reader, hit.Doc, search)));
                        })
                        .ToList();
     }
@@ -136,7 +149,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         }
 
         var text = searcher.Doc(hits[0].Doc).Get(TextField);
-        var matches = FindMatches(reader, hits[0].Doc, PortugueseText.GetTerms(writer.Analyzer, searchText));
+        var matches = FindMatches(reader, hits[0].Doc, SearchQuery.Parse(writer.Analyzer, searchText));
 
         return Snippet.Split(text, matches, 0, text.Length);
     }
@@ -153,26 +166,71 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         _writer.Value.Directory.Dispose();
     }
 
-    // Where the terms are in the text of a document, in order.
-    private static List<(int Start, int End)> FindMatches(IndexReader reader, int document, IEnumerable<string> terms) {
-        var matches = new List<(int Start, int End)>();
+    private static PhraseQuery CreateQuery(string field, Phrase phrase) {
+        var query = new PhraseQuery();
 
-        foreach (var term in terms) {
-            var positions = MultiFields.GetTermPositionsEnum(reader, liveDocs: null, TextField, new BytesRef(term));
+        foreach (var (term, position) in phrase) {
+            query.Add(new Term(field, term), position);
+        }
 
-            if (positions?.Advance(document) != document) {
-                continue; // the term is only in the file name
-            }
+        return query;
+    }
 
-            for (var i = 0; i < positions.Freq; i++) {
-                positions.NextPosition();
-                matches.Add((positions.StartOffset, positions.EndOffset));
+    // The documents with at least one of the phrases, in the text or the file name.
+    private static BooleanQuery AnyOf(IEnumerable<Phrase> phrases) {
+        var query = new BooleanQuery();
+
+        foreach (var phrase in phrases) {
+            query.Add(CreateQuery(TextField, phrase), Occur.SHOULD);
+            query.Add(CreateQuery(FileNameField, phrase), Occur.SHOULD);
+        }
+
+        return query;
+    }
+
+    // Where the words and the emphasized terms are in the text of a document, in order and without overlaps. A term of
+    // several words is one match.
+    private static List<(int Start, int End)> FindMatches(IndexReader reader, int document, SearchQuery search) {
+        var found = new List<(int Start, int End)>();
+
+        foreach (var phrase in search.Words.Concat(search.Emphasized)) {
+            var places = phrase.Select(word => FindPlaces(reader, document, word.Term)).ToList();
+
+            foreach (var (position, first) in places[0]) {
+                if (phrase.Zip(places).All(word => word.Second.ContainsKey(position + word.First.Position))) {
+                    found.Add((first.Start, places[^1][position + phrase[^1].Position].End));
+                }
             }
         }
 
-        matches.Sort();
+        found.Sort();
+        var matches = new List<(int Start, int End)>();
+
+        foreach (var match in found) {
+            if (matches.Count > 0 && match.Start < matches[^1].End) {
+                matches[^1] = (matches[^1].Start, Math.Max(matches[^1].End, match.End));
+            } else {
+                matches.Add(match);
+            }
+        }
 
         return matches;
+    }
+
+    // Where a term is in the text of a document, by its position among the words.
+    private static Dictionary<int, (int Start, int End)> FindPlaces(IndexReader reader, int document, string term) {
+        var places = new Dictionary<int, (int Start, int End)>();
+        var positions = MultiFields.GetTermPositionsEnum(reader, liveDocs: null, TextField, new BytesRef(term));
+
+        if (positions?.Advance(document) != document) {
+            return places; // the term is only in the file name
+        }
+
+        for (var i = 0; i < positions.Freq; i++) {
+            places.Add(positions.NextPosition(), (positions.StartOffset, positions.EndOffset));
+        }
+
+        return places;
     }
 
     // Every word weighs the same. By default, a word that most documents have scores almost nothing in the text.

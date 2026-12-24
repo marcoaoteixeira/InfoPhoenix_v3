@@ -415,6 +415,160 @@ public sealed class DocumentIndexTests : IDisposable {
         Assert.Throws<LockObtainFailedException>(() => other.Search("contrato", 10));
     }
 
+    [Theory]
+    [InlineData("alvo -(casa de praia)")]
+    [InlineData("alvo -(CASAS da Práia)")]
+    [InlineData("alvo -(barco;casa de praia)")]
+    public void Search_WhenATermIsExcluded_ThenLeavesOutTheDocumentsWithItsWordsTogether(string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var names = AddHouseDocuments(index);
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.Equal(["only casa", "other order", "reversed pair", "without"],
+                     hits!.Select(hit => names[hit.DocumentId]).Order());
+    }
+
+    [Fact]
+    public void Search_WhenATermIsEmphasized_ThenItsDocumentsComeFirstAndNoneIsLeftOut() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var names = AddHouseDocuments(index);
+
+        // act
+        var found = index.Search("alvo +(CASAS da Práia)", 10)!.Select(hit => names[hit.DocumentId]).ToList();
+
+        // assert
+        Assert.Equal(7, found.Count);
+        Assert.Equal(["another form", "name", "text"], found.Take(3).Order());
+    }
+
+    [Theory]
+    [InlineData("+(casa)")]
+    [InlineData("-(casa)")]
+    [InlineData("inexistente +(casa)")]
+    public void Search_WhenNoDocumentHasTheWords_ThenIsEmpty(string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "alvo casa");
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.NotNull(hits);
+        Assert.Empty(hits);
+    }
+
+    [Fact]
+    public void Search_WhenAnExcludedTermHasAStopWordInTheMiddle_ThenKeepsItsPlace() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "alvo dia a dia");
+        var kept = Add(index, "b.txt", "alvo um dia");
+
+        // act
+        var hits = index.Search("alvo -(dia a dia)", 10);
+
+        // assert
+        Assert.Equal(kept, Assert.Single(hits!).DocumentId);
+    }
+
+    [Theory]
+    [InlineData("alvo -(praia) -(casa)", "alvo -(praia;casa)")]
+    [InlineData("alvo -(;praia; ;casa;)", "alvo -(praia;casa)")]
+    [InlineData("alvo -(praia", "alvo praia")]
+    [InlineData("alvo - (praia)", "alvo praia")]
+    [InlineData("alvo -(praia (casa))", "alvo praia casa")]
+    [InlineData("alvo -(;)", "alvo")]
+    [InlineData("alvo -(de)", "alvo")]
+    [InlineData("alvo-(praia)", "alvo -(praia)")]
+    [InlineData("-(praia)alvo", "alvo -(praia)")]
+    [InlineData("alvo +(praia) +(casa)", "alvo +(praia;casa)")]
+    [InlineData("alvo -(praia +(casa)", "alvo praia +(casa)")]
+    [InlineData("alvo +()", "alvo")]
+    public void Search_WhenAPatternIsTypedInAnotherWay_ThenItIsTheSameAs(string typed, string equivalent) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "alvo");
+        Add(index, "b.txt", "alvo praia");
+        Add(index, "c.txt", "alvo casa");
+        Add(index, "d.txt", "alvo praia e casa");
+        Add(index, "e.txt", "alvo barco");
+
+        // act
+        var hits = index.Search(typed, 10);
+
+        // assert
+        Assert.Equal(index.Search(equivalent, 10)!.Select(hit => (hit.DocumentId, hit.Score)),
+                     hits!.Select(hit => (hit.DocumentId, hit.Score)));
+    }
+
+    [Fact]
+    public void Search_WhenAWordIsRepeated_ThenCountsItOnce() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "praia");
+        Add(index, "b.txt", "praia alvo barco casa");
+
+        // act
+        var once = index.Search("praia", 10)!;
+        var repeated = index.Search("praia Praia praias", 10)!;
+
+        // assert
+        Assert.Equal(once.Select(hit => (hit.DocumentId, hit.Score)), repeated.Select(hit => (hit.DocumentId, hit.Score)));
+        Assert.All(repeated, hit => Assert.Single(hit.Snippet, part => part.IsMatch));
+    }
+
+    [Theory]
+    [InlineData("casa e casa de praia", "alvo +(casa de praia)", new[] { "casa de praia" })]
+    [InlineData("casa\r\nde praia", "+(casa de praia)", new[] { "casa\nde praia" })]
+    [InlineData("casa de praia", "casa +(casa de praia)", new[] { "casa de praia" })]
+    [InlineData("casa de praia nova", "+(casa de praia;praia nova)", new[] { "casa de praia nova" })]
+    [InlineData("casa de praia nova", "praia +(casa de praia nova)", new[] { "casa de praia nova" })]
+    [InlineData("casa", "casa +(casa)", new[] { "casa" })]
+    [InlineData("a praia", "+(de praia)", new[] { "praia" })]
+    [InlineData("alvo praia", "alvo -(praia)", new[] { "alvo" })]
+    public void Read_WhenTheSearchHasPatterns_ThenMarksTheWordsAndTheEmphasizedTerms(string text, string search, string[] marked) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var documentId = Add(index, "a.txt", text);
+
+        // act
+        var parts = index.Read(documentId, search)!;
+
+        // assert
+        Assert.Equal(marked, parts.Where(part => part.IsMatch).Select(part => part.Text));
+        Assert.Equal(text.Replace("\r\n", "\n"), string.Concat(parts.Select(part => part.Text)));
+    }
+
+    [Fact]
+    public void Search_WhenAnEmphasizedTermCrossesALineBreak_ThenTheSnippetMarksItAsOnePart() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", string.Concat(Enumerable.Repeat("banana ", 20)) + "alvo e casa\r\nde praia");
+
+        // act
+        var hits = index.Search("alvo +(casa de praia)", 10);
+
+        // assert
+        Assert.Equal(["alvo", "casa\nde praia"], Assert.Single(hits!).Snippet.Where(part => part.IsMatch).Select(part => part.Text));
+    }
+
+    // Documents with and without "casa de praia", all with "alvo", by the name the tests give each one.
+    private static Dictionary<Guid, string> AddHouseDocuments(DocumentIndex index) => new() {
+        [Add(index, "a.txt", "alvo casa de praia")] = "text",
+        [Add(index, "b.txt", "alvo CASAS da Práia")] = "another form",
+        [Add(index, "Casa_de_Praia.txt", "alvo")] = "name",
+        [Add(index, "c.txt", "alvo praia casa")] = "other order",
+        [Add(index, "d.txt", "alvo casa praia")] = "reversed pair",
+        [Add(index, "e.txt", "alvo casa")] = "only casa",
+        [Add(index, "f.txt", "alvo")] = "without"
+    };
+
     private static Guid Add(DocumentIndex index, string fileName, string text) {
         var documentId = Guid.NewGuid();
         index.Save(documentId, Guid.NewGuid(), fileName, text);

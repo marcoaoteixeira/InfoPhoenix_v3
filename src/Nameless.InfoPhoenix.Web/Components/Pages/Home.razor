@@ -8,10 +8,10 @@
 <MudText Typo="Typo.h4" GutterBottom="true">@L["Search_Title"]</MudText>
 <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">@L["Search_Description"]</MudText>
 
-<form role="search" class="d-flex align-center gap-4 mb-4" @onsubmit="SearchAsync">
+<form role="search" class="d-flex align-start gap-4 mb-4" @onsubmit="SearchAsync">
     <MudTextField T="string" Label="@L["Search_Field"]" @bind-Value="_text" Variant="Variant.Outlined" Margin="Margin.Dense"
-                  InputType="InputType.Search" MaxLength="200" AutoFocus="true" />
-    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                  InputType="InputType.Search" MaxLength="200" AutoFocus="true" HelperText="@L["Search_Help"]" />
+    <MudButton Class="mt-2 flex-shrink-0" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
                StartIcon="@Icons.Material.Filled.Search" Disabled="_searching">@L["Search_Submit"]</MudButton>
 </form>
 
@@ -57,6 +57,17 @@
 
     private async Task SearchAsync() {
         if (_searching || string.IsNullOrWhiteSpace(_text)) {
+            return;
+        }
+
+        if (!SearchService.HasWords(_text)) {
+            _searching = true; // no other search until the message is back
+            _results = [];
+            _message = null; // a repeated message is announced again
+            await Task.Yield(); // the empty status is rendered before the message returns
+            _message = L["Search_WordRequired"];
+            _searching = false;
+
             return;
         }
 
