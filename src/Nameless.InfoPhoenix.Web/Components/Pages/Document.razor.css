@@ -1,10 +1,64 @@
+.document {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* The vertical scroll bar is always there: 100cqw only leaves its width out in that case. */
+.content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto scroll;
+    container-type: inline-size;
+    outline: none;
+}
+
+/* As wide as the sheet, so that the header and the toolbar can stay in place when it scrolls sideways. */
+.canvas {
+    display: flex;
+    flex-direction: column;
+    width: max-content;
+    min-width: 100%;
+    min-height: 100%;
+}
+
+.header,
 .toolbar {
     position: sticky;
-    top: var(--mud-appbar-height);
+    left: 0;
+    width: 100cqw;
+    padding-inline: max(24px, (100cqw - 1280px) / 2 + 24px); /* the same place as on the other pages */
+}
+
+.header {
+    padding-top: 24px;
+}
+
+.toolbar {
+    top: 0;
+    z-index: 1; /* a transformed sheet is drawn over it otherwise */
     background-color: var(--mud-palette-background);
 }
 
-.text {
+.desk {
+    flex: 1;
+    padding: 24px;
+    background-color: color-mix(in srgb, var(--mud-palette-background), black 8%);
+}
+
+.page {
+    width: calc(210mm * var(--zoom) / 100);
+    margin: 0 auto;
+}
+
+/* Always laid out at 100%, so the lines break at the same places at any zoom. */
+.sheet {
+    width: 210mm;
+    padding: 25mm;
+    transform: scale(calc(var(--zoom) / 100));
+    transform-origin: 0 0;
+    background-color: var(--mud-palette-surface);
+    box-shadow: var(--mud-elevation-4);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
@@ -16,6 +70,7 @@ mark {
 }
 
 mark[aria-current] {
+    scroll-margin-inline: 48px;
     background-color: #ff9800;
     outline: 2px solid var(--mud-palette-text-primary);
 }
