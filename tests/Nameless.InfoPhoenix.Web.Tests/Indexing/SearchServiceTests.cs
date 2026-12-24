@@ -233,12 +233,58 @@ public sealed class SearchServiceTests : IAsyncDisposable {
                      with!.Items.Select(result => (result.DocumentId, result.Relevance)));
     }
 
+    [Fact]
+    public async Task SearchAsync_WhenAPartOfAWordIsSearched_ThenMoreMatchesAreMoreRelevant() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, "uma.txt", "contrato banana banana banana");
+        await AddDocumentAsync(collectionId, "tres.txt", "contrato contratante subcontratado banana");
+        await AddDocumentAsync(collectionId, "duas.txt", "contrato contratante banana banana");
+        await AddDocumentAsync(collectionId, "contrato.txt", "banana banana banana banana");
+
+        // act
+        var results = await Service.SearchAsync("*(contrat)");
+
+        // assert
+        Assert.Equal(["contrato.txt", "tres.txt", "duas.txt", "uma.txt"], results!.Items.Select(result => result.FileName));
+        var relevances = results.Items.Select(result => result.Relevance).ToList();
+        Assert.Equal(100, relevances[0]);
+        Assert.Equal(relevances.Distinct().OrderDescending(), relevances);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenAPartFindsOnlyOneWord_ThenTheRelevanceIsTheSameAsForTheWord() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, "uma.txt", "contrato banana banana");
+        await AddDocumentAsync(collectionId, "tres.txt", "contrato contrato contrato");
+        await AddDocumentAsync(collectionId, "duas.txt", "contrato contrato banana");
+        await AddDocumentAsync(collectionId, "contrato.txt", "banana banana banana");
+
+        // act
+        var word = await Service.SearchAsync("contrato");
+        var part = await Service.SearchAsync("*(contrat)");
+
+        // assert
+        Assert.Equal(4, word!.Items.Count);
+        Assert.Equal(word.Items.Select(result => (result.DocumentId, result.Relevance)),
+                     part!.Items.Select(result => (result.DocumentId, result.Relevance)));
+    }
+
     [Theory]
     [InlineData("-(casa)", false)]
     [InlineData("+(casa) -(praia)", false)]
     [InlineData("+()", false)]
     [InlineData("de +(casa)", false)]
     [InlineData("-(garagem", true)]
+    [InlineData("*()", false)]
+    [InlineData("*(;)", false)]
+    [InlineData("*(*)", false)]
+    [InlineData("*(.)", false)]
+    [InlineData("*(de)", false)]
+    [InlineData("*(contrat)", true)]
+    [InlineData("*(contrat", true)]
+    [InlineData("contrato *()", true)]
     public void HasWords_ThenTellsIfThereIsAWordOutsideThePatterns(string search, bool expected) {
         // act
         var hasWords = SearchService.HasWords(search);
