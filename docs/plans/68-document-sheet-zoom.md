@@ -138,7 +138,8 @@ export function setZoom(content, page, zoom) {
     const before = page.getBoundingClientRect();
 
     page.style.setProperty("--zoom", zoom);
-    page.style.height = `${page.firstElementChild.offsetHeight * zoom / 100}px`; // offsetHeight ignores the transform
+    setHeight(page); // offsetHeight * zoom / 100: offsetHeight ignores the transform
+    document.fonts.ready.then(() => setHeight(page));
 
     const after = page.getBoundingClientRect();
     const scale = after.width / before.width;
@@ -146,6 +147,9 @@ export function setZoom(content, page, zoom) {
     content.scrollBy(after.left + (x - before.left) * scale - x, after.top + (y - before.top) * scale - y);
 }
 ```
+
+The height is measured again when the fonts are loaded: with DM Sans arriving 4 s late, the sheet grew from 13581 to 14253 px and
+one measurement left no space under it.
 
 ### `Document.razor.css`
 

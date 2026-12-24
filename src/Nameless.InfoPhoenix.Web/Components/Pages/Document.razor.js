@@ -2,6 +2,13 @@ export function showMatch(content) {
     content.querySelector("mark[aria-current]").scrollIntoView({ block: "center", inline: "nearest" });
 }
 
+// The transform does not change the space the sheet takes, so the wrapper gets the scaled height.
+function setHeight(page) {
+    const zoom = page.style.getPropertyValue("--zoom");
+
+    page.style.height = `${page.firstElementChild.offsetHeight * zoom / 100}px`; // offsetHeight ignores the transform
+}
+
 // The point of the sheet in the middle of the area stays there.
 export function setZoom(content, page, zoom) {
     const view = content.getBoundingClientRect();
@@ -10,7 +17,8 @@ export function setZoom(content, page, zoom) {
     const before = page.getBoundingClientRect();
 
     page.style.setProperty("--zoom", zoom);
-    page.style.height = `${page.firstElementChild.offsetHeight * zoom / 100}px`; // offsetHeight ignores the transform
+    setHeight(page);
+    document.fonts.ready.then(() => setHeight(page)); // a font that arrives late changes the height of the text
 
     const after = page.getBoundingClientRect();
     const scale = after.width / before.width;
