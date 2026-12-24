@@ -1,4 +1,5 @@
 @page "/documents/{Id:guid}"
+@using Nameless.InfoPhoenix.Web.Documents
 @using Nameless.InfoPhoenix.Web.Indexing
 @inject SearchService Search
 @inject IScrollManager ScrollManager
@@ -17,6 +18,15 @@
     <MudButton EndIcon="@Icons.Material.Filled.ContentCopy" title="@L["Document_CopyPath"]" OnClick="CopyPathAsync" Class="mb-2"
                Style="text-transform: none; text-align: start; overflow-wrap: anywhere;">@_document.File.FilePath</MudButton>
 
+    @if (_fileStatus != OriginalFileStatus.Unchanged) {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" Style="color: var(--mud-palette-text-primary);">
+            @(_fileStatus == OriginalFileStatus.Missing ? L["Document_FileMissing"] : L["Document_FileChanged"])
+        </MudAlert>
+    }
+
+    <MudButton StartIcon="@Icons.Material.Filled.OpenInNew" Variant="Variant.Outlined" Color="Color.Primary"
+               Disabled="_fileStatus == OriginalFileStatus.Missing" OnClick="OpenFileAsync">@L["Document_OpenFile"]</MudButton>
+
     <div class="toolbar py-2" role="group" aria-label="@L["Document_Matches"]">
         <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowUp" Disabled="_matchCount == 0"
                    OnClick="() => Move(-1)">@L["Document_Previous"]</MudButton>
@@ -31,6 +41,7 @@
 
 @code {
     private IndexedDocument? _document;
+    private OriginalFileStatus _fileStatus;
     private string? _fileName;
     private string? _message;
     private int _matchCount;
@@ -45,7 +56,13 @@
 
     protected override async Task OnInitializedAsync() {
         try {
-            _document = await Search.ReadAsync(Id, SearchText ?? string.Empty);
+            var document = await Search.ReadAsync(Id, SearchText ?? string.Empty);
+
+            if (document is not null) {
+                await UpdateFileStatusAsync(document.File);
+            }
+
+            _document = document;
         }
         catch (Exception ex) {
             Logger.LogDocumentFailure(ex, Id);
@@ -78,6 +95,27 @@
     private void Move(int step) {
         _current = (_current + step + _matchCount) % _matchCount;
         _scroll = true;
+    }
+
+    // In the background: a network folder may take long to answer.
+    private async Task UpdateFileStatusAsync(DocumentFile file) {
+        _fileStatus = await Task.Run(() => OriginalFile.GetStatus(file));
+    }
+
+    private async Task OpenFileAsync() {
+        var file = _document!.File;
+
+        try {
+            await UpdateFileStatusAsync(file); // the page may have been open for long
+
+            if (_fileStatus != OriginalFileStatus.Missing) {
+                OriginalFile.Open(file.FilePath);
+            }
+        }
+        catch (Exception ex) {
+            Logger.LogOpenFileFailure(ex, Id);
+            Snackbar.Add(L["Document_OpenFileFailed"], Severity.Error);
+        }
     }
 
     private async Task CopyPathAsync() {

@@ -6,4 +6,7 @@ namespace Nameless.InfoPhoenix.Web.Components.Pages;
 internal static partial class DocumentLog {
     [LoggerMessage(Level = LogLevel.Error, Message = "Could not open the document {DocumentId}.")]
     public static partial void LogDocumentFailure(this ILogger logger, Exception exception, Guid documentId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not open the original file of the document {DocumentId}.")]
+    public static partial void LogOpenFileFailure(this ILogger logger, Exception exception, Guid documentId);
 }
