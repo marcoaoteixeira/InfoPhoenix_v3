@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 
@@ -97,16 +98,169 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.Equal([UiPreferencesStore.FileName], Directory.GetFiles(_dataDirectory).Select(Path.GetFileName));
     }
 
+    [Fact]
+    public void WhenSearchesAreAdded_ThenTheyComeNewestFirst() {
+        // act
+        AddSearches("contrato", "aluguel", "recibo");
+
+        // assert
+        Assert.Equal(["recibo", "aluguel", "contrato"], CreateStore().Read().LatestSearches);
+    }
+
+    [Theory]
+    [InlineData("contrato", "contrato")]
+    [InlineData("CONTRATO", "CONTRATO")]
+    [InlineData("  contrato ", "contrato")]
+    public void WhenASearchIsRepeated_ThenItMovesToTheTopWithTheNewSpelling(string repeated, string expected) {
+        // act
+        AddSearches("contrato", "aluguel", repeated);
+
+        // assert
+        Assert.Equal([expected, "aluguel"], CreateStore().Read().LatestSearches);
+    }
+
+    [Fact]
+    public void WhenAnotherFieldIsUpdated_ThenKeepsTheSearchesAsTyped() {
+        // arrange
+        AddSearches("locação", "+(a;b)");
+
+        // act
+        CreateStore().Update(preferences => preferences.ThemeKey = "antwarp-blue");
+
+        // assert
+        Assert.Equal(["+(a;b)", "locação"], CreateStore().Read().LatestSearches);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{ "themeKey": "antwarp-blue" }""")]
+    public void WhenTheNumberWasNeverChanged_ThenKeepsTenSearches(string? storedFile) {
+        // arrange
+        if (storedFile is not null) {
+            WriteRawFile(storedFile);
+        }
+
+        // act
+        AddSearches(Numbered(11));
+        var actual = CreateStore().Read();
+
+        // assert
+        Assert.Equal(10, actual.MaxLatestSearches);
+        Assert.Equal(Numbered(11).Skip(1).Reverse(), actual.LatestSearches);
+    }
+
+    [Fact]
+    public void WhenTheNumberIsRaised_ThenKeepsThatMany() {
+        // arrange
+        CreateStore().Update(preferences => preferences.SetMaxLatestSearches(20));
+
+        // act
+        AddSearches(Numbered(11));
+        var actual = CreateStore().Read();
+
+        // assert
+        Assert.Equal(20, actual.MaxLatestSearches);
+        Assert.Equal(11, actual.LatestSearches.Count);
+    }
+
+    [Fact]
+    public void WhenTheNumberIsLowered_ThenKeepsOnlyTheNewestSearches() {
+        // arrange
+        AddSearches(Numbered(5));
+
+        // act
+        CreateStore().Update(preferences => preferences.SetMaxLatestSearches(2));
+        CreateStore().Update(preferences => preferences.SetMaxLatestSearches(10));
+
+        // assert
+        Assert.Equal(["search5", "search4"], CreateStore().Read().LatestSearches);
+    }
+
+    [Fact]
+    public void WhenTheNumberIsZero_ThenErasesTheSearchesAndStoresNone() {
+        // arrange
+        // ASCII: the serializer escapes accents and "+", so their absence would prove nothing.
+        var file = Path.Combine(_dataDirectory, UiPreferencesStore.FileName);
+        AddSearches("segredo123");
+        Assert.Contains("segredo123", File.ReadAllText(file), StringComparison.Ordinal);
+
+        // act
+        CreateStore().Update(preferences => preferences.SetMaxLatestSearches(0));
+        var erased = File.ReadAllText(file);
+        AddSearches("segredo456");
+
+        // assert
+        Assert.DoesNotContain("segredo123", erased, StringComparison.Ordinal);
+        Assert.DoesNotContain("segredo456", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Empty(CreateStore().Read().LatestSearches);
+    }
+
+    [Fact]
+    public void WhenADamagedFileIsRead_ThenTheWarningDoesNotHaveTheSearches() {
+        // arrange
+        WriteRawFile("""{ "latestSearches": ["segredo123"], oops""");
+        var logger = new CollectingLogger();
+
+        // act
+        CreateStore(logger).Read();
+
+        // assert
+        AssertWarnsWithoutTheSearch(logger);
+    }
+
+    [Fact]
+    public void WhenSavingFails_ThenTheWarningDoesNotHaveTheSearches() {
+        // arrange
+        // A folder where the temporary file goes makes the save fail.
+        Directory.CreateDirectory(Path.Combine(_dataDirectory, UiPreferencesStore.FileName + ".tmp"));
+        var logger = new CollectingLogger();
+
+        // act
+        CreateStore(logger).Update(preferences => preferences.AddLatestSearch("segredo123"));
+
+        // assert
+        AssertWarnsWithoutTheSearch(logger);
+    }
+
+    private static void AssertWarnsWithoutTheSearch(CollectingLogger logger) {
+        var (level, message, exception) = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, level);
+        Assert.DoesNotContain("segredo123", message, StringComparison.Ordinal);
+        Assert.NotNull(exception);
+        Assert.DoesNotContain("segredo123", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    private static string[] Numbered(int count) => [.. Enumerable.Range(1, count).Select(number => $"search{number}")];
+
+    private void AddSearches(params string[] searches) {
+        foreach (var search in searches) {
+            CreateStore().Update(preferences => preferences.AddLatestSearch(search));
+        }
+    }
+
     private void WriteRawFile(string content) {
         Directory.CreateDirectory(_dataDirectory);
         File.WriteAllText(Path.Combine(_dataDirectory, UiPreferencesStore.FileName), content);
     }
 
-    private UiPreferencesStore CreateStore() {
+    private UiPreferencesStore CreateStore(ILogger<UiPreferencesStore>? logger = null) {
         var configuration = new ConfigurationBuilder()
                            .AddInMemoryCollection(new Dictionary<string, string?> { [AppPaths.DataDirectoryKey] = _dataDirectory })
                            .Build();
 
-        return new UiPreferencesStore(new AppPaths(configuration), NullLogger<UiPreferencesStore>.Instance);
+        return new UiPreferencesStore(new AppPaths(configuration), logger ?? NullLogger<UiPreferencesStore>.Instance);
+    }
+
+    private sealed class CollectingLogger : ILogger<UiPreferencesStore> {
+        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+                                Func<TState, Exception?, string> formatter) {
+            Entries.Add((logLevel, formatter(state, exception), exception));
+        }
     }
 }

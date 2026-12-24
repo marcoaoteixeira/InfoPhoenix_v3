@@ -1,6 +1,33 @@
 @page "/settings"
+@inject UiPreferencesStore PreferencesStore
+@inject ISnackbar Snackbar
 
 <PageTitle>@L["Settings_Title"] · InfoPhoenix</PageTitle>
 
 <MudText Typo="Typo.h4" GutterBottom="true">@L["Settings_Title"]</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary">@L["Settings_Description"]</MudText>
+<MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">@L["Settings_Description"]</MudText>
+
+<form @onsubmit="Save" style="max-width: 30rem;">
+    @* By default each typed character is a search of its own: typing 20 would choose 0, which erases the searches. *@
+    <MudSelect T="int" @bind-Value="_maxLatestSearches" Variant="Variant.Outlined" Margin="Margin.Dense" MaxHeight="300"
+               QuickSearchInterval="TimeSpan.FromSeconds(1)"
+               Label="@L["Settings_LatestSearches"]" HelperText="@L["Settings_LatestSearchesHelp", UiPreferences.LatestSearchesLimit]">
+        @foreach (var number in Enumerable.Range(0, UiPreferences.LatestSearchesLimit + 1)) {
+            <MudSelectItem T="int" Value="@number">@number</MudSelectItem>
+        }
+    </MudSelect>
+    <MudButton Class="mt-4" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@L["Common_Save"]</MudButton>
+</form>
+
+@code {
+    private int _maxLatestSearches;
+
+    protected override void OnInitialized() {
+        _maxLatestSearches = PreferencesStore.Read().MaxLatestSearches;
+    }
+
+    private void Save() {
+        PreferencesStore.Update(preferences => preferences.SetMaxLatestSearches(_maxLatestSearches));
+        Snackbar.Add(L["Settings_Saved"], Severity.Success);
+    }
+}
