@@ -51,7 +51,8 @@ Logs: both App and Web.
 ```
 src/        application projects (.csproj)
 tests/      mirrored test projects (<Project>.Tests)
-build/      GitHub Actions (build per PR, release)
+build/      build script, run locally and by the workflows
+.github/    GitHub Actions workflows (`development.yml`: build and test each PR)
 resources/  icons, images, libs, sample documents
 docs/       specs, plans, ADRs and other documents Claude creates
 poc/        POCs and experiments (not part of the main solution)
@@ -81,6 +82,7 @@ InfoPhoenix_v3.slnx   solution (slnx format)
 ```powershell
 dotnet build InfoPhoenix_v3.slnx
 dotnet test --solution InfoPhoenix_v3.slnx
+./build/build.ps1                                    # restore, Release build and all tests, as on GitHub
 dotnet run --project src/Nameless.InfoPhoenix.Web   # use the launch profile (Development): package static assets
                                                     # (MudBlazor, blazor.web.js) are only served in Development or after publish
 dotnet run --project src/Nameless.InfoPhoenix.App   # build the solution first: the App does not reference the Web.
