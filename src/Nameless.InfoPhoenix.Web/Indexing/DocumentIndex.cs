@@ -118,6 +118,12 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
         var searcher = new IndexSearcher(reader) { Similarity = new WordSimilarity() };
 
+        if (search.Emphasized.Count > 0) {
+            // As much as the best document scores without it, so that the emphasized ones always come first.
+            var best = searcher.Search(query, 1).MaxScore;
+            query.Add(new ConstantScoreQuery(AnyOf(search.Emphasized)) { Boost = best }, Occur.SHOULD);
+        }
+
         return searcher.Search(query, limit).ScoreDocs
                        .Select(hit => {
                            var document = searcher.Doc(hit.Doc);
@@ -182,11 +188,11 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         return query;
     }
 
-    // Where the words are in the text of a document, in order.
+    // Where the words and the emphasized terms are in the text of a document, in order.
     private static List<(int Start, int End)> FindMatches(IndexReader reader, int document, SearchQuery search) {
         var matches = new List<(int Start, int End)>();
 
-        foreach (var (term, _) in search.Words.SelectMany(word => word)) {
+        foreach (var term in search.Words.Concat(search.Emphasized).SelectMany(phrase => phrase).Select(word => word.Term).Distinct()) {
             var positions = MultiFields.GetTermPositionsEnum(reader, liveDocs: null, TextField, new BytesRef(term));
 
             if (positions?.Advance(document) != document) {

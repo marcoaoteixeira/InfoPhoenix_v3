@@ -433,6 +433,37 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Fact]
+    public void Search_WhenATermIsEmphasized_ThenItsDocumentsComeFirstAndNoneIsLeftOut() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        var names = AddHouseDocuments(index);
+
+        // act
+        var found = index.Search("alvo +(CASAS da Práia)", 10)!.Select(hit => names[hit.DocumentId]).ToList();
+
+        // assert
+        Assert.Equal(7, found.Count);
+        Assert.Equal(["another form", "name", "text"], found.Take(3).Order());
+    }
+
+    [Theory]
+    [InlineData("+(casa)")]
+    [InlineData("-(casa)")]
+    [InlineData("inexistente +(casa)")]
+    public void Search_WhenNoDocumentHasTheWords_ThenIsEmpty(string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "alvo casa");
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.NotNull(hits);
+        Assert.Empty(hits);
+    }
+
+    [Fact]
     public void Search_WhenAnExcludedTermHasAStopWordInTheMiddle_ThenKeepsItsPlace() {
         // arrange
         using var index = new DocumentIndex(_paths);
@@ -456,6 +487,9 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("alvo -(de)", "alvo")]
     [InlineData("alvo-(praia)", "alvo -(praia)")]
     [InlineData("-(praia)alvo", "alvo -(praia)")]
+    [InlineData("alvo +(praia) +(casa)", "alvo +(praia;casa)")]
+    [InlineData("alvo -(praia +(casa)", "alvo praia +(casa)")]
+    [InlineData("alvo +()", "alvo")]
     public void Search_WhenAPatternIsTypedInAnotherWay_ThenItIsTheSameAs(string typed, string equivalent) {
         // arrange
         using var index = new DocumentIndex(_paths);

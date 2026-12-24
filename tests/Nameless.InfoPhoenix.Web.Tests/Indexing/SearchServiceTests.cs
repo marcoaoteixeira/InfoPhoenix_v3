@@ -196,6 +196,43 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         Assert.Null(second);
     }
 
+    [Theory]
+    [InlineData("alvo", "alvo")]
+    [InlineData("alvo beta gama delta", "alvo_beta_gama_delta")]
+    public async Task SearchAsync_WhenTermsAreEmphasized_ThenTheirDocumentsComeFirst(string words, string fileName) {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, $"{fileName}.txt", string.Join(' ', Enumerable.Repeat(words, 50)));
+        await AddDocumentAsync(collectionId, "um.txt", $"{words} praia" + string.Concat(Enumerable.Repeat(" banana", 4_000)));
+        await AddDocumentAsync(collectionId, "dois.txt", $"{words} barco" + string.Concat(Enumerable.Repeat(" banana", 500)));
+
+        // act
+        var results = await Service.SearchAsync($"{words} +(praia;barco)");
+
+        // assert
+        Assert.Equal(["dois.txt", "um.txt", $"{fileName}.txt"], results!.Items.Select(result => result.FileName));
+        Assert.Equal(100, results.Items[0].Relevance);
+        var relevances = results.Items.Select(result => result.Relevance).ToList();
+        Assert.Equal(relevances.OrderDescending(), relevances);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenNoDocumentHasTheEmphasizedTerm_ThenTheResultsAreTheSame() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, "um.txt", "alvo banana caqui");
+        await AddDocumentAsync(collectionId, "dois.txt", "alvo alvo banana");
+        await AddDocumentAsync(collectionId, "tres.txt", "alvo alvo alvo");
+
+        // act
+        var without = await Service.SearchAsync("alvo");
+        var with = await Service.SearchAsync("alvo +(inexistente)");
+
+        // assert
+        Assert.Equal(without!.Items.Select(result => (result.DocumentId, result.Relevance)),
+                     with!.Items.Select(result => (result.DocumentId, result.Relevance)));
+    }
+
     private static DocumentFile Row(Guid collectionId, string fileName) => new() {
         Id = Guid.NewGuid(),
         CollectionId = collectionId,
