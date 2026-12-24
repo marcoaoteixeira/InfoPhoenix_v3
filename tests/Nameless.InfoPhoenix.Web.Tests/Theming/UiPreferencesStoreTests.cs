@@ -130,6 +130,40 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.Equal(["+(a;b)", "locação"], CreateStore().Read().LatestSearches);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{ "themeKey": "antwarp-blue" }""")]
+    public void WhenTheNumberWasNeverChanged_ThenKeepsTenSearches(string? storedFile) {
+        // arrange
+        if (storedFile is not null) {
+            WriteRawFile(storedFile);
+        }
+
+        // act
+        AddSearches(Numbered(11));
+        var actual = CreateStore().Read();
+
+        // assert
+        Assert.Equal(10, actual.MaxLatestSearches);
+        Assert.Equal(Numbered(11).Skip(1).Reverse(), actual.LatestSearches);
+    }
+
+    [Fact]
+    public void WhenTheNumberIsRaised_ThenKeepsThatMany() {
+        // arrange
+        CreateStore().Update(preferences => preferences.SetMaxLatestSearches(20));
+
+        // act
+        AddSearches(Numbered(11));
+        var actual = CreateStore().Read();
+
+        // assert
+        Assert.Equal(20, actual.MaxLatestSearches);
+        Assert.Equal(11, actual.LatestSearches.Count);
+    }
+
+    private static string[] Numbered(int count) => [.. Enumerable.Range(1, count).Select(number => $"search{number}")];
+
     private void AddSearches(params string[] searches) {
         foreach (var search in searches) {
             CreateStore().Update(preferences => preferences.AddLatestSearch(search));

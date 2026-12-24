@@ -41,13 +41,15 @@ public sealed class UiPreferences {
     public void AddLatestSearch(string text) {
         var trimmed = text.Trim();
 
-        LatestSearches = [trimmed, .. LatestSearches.Where(search => !string.Equals(search, trimmed, StringComparison.OrdinalIgnoreCase))];
+        var others = LatestSearches.Where(search => !string.Equals(search, trimmed, StringComparison.OrdinalIgnoreCase));
+
+        LatestSearches = [.. others.Prepend(trimmed).Take(MaxLatestSearches)];
     }
 
     /// <summary>
     ///     Sets <see cref="MaxLatestSearches" /> and keeps only the newest searches.
     /// </summary>
     public void SetMaxLatestSearches(int max) {
-        _ = max;
+        MaxLatestSearches = max;
     }
 }
