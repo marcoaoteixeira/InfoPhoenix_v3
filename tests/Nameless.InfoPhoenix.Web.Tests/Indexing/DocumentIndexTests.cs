@@ -528,6 +528,7 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("casa\r\nde praia", "+(casa de praia)", new[] { "casa\nde praia" })]
     [InlineData("casa de praia", "casa +(casa de praia)", new[] { "casa de praia" })]
     [InlineData("casa de praia nova", "+(casa de praia;praia nova)", new[] { "casa de praia nova" })]
+    [InlineData("casa de praia nova", "praia +(casa de praia nova)", new[] { "casa de praia nova" })]
     [InlineData("casa", "casa +(casa)", new[] { "casa" })]
     [InlineData("a praia", "+(de praia)", new[] { "praia" })]
     [InlineData("alvo praia", "alvo -(praia)", new[] { "alvo" })]
