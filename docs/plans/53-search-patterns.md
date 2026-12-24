@@ -86,6 +86,8 @@ Percentages, with 1,500 documents of up to 3,000 words, half of them emphasized 
   cuts the button (verified, at 1,000 and 420 pixels).
 - Message: new `public static bool SearchService.HasWords(string text)`, which is `SearchQuery.Parse(…).Words.Count > 0`. Before the
   search, when it is false, the page clears the results, shows `Search_WordRequired` in the existing `role="status"` and stops.
+  It empties the message, awaits `Task.Yield()` and then sets it, so a repeated message changes the status again; no other
+  search starts in between.
 
 | Key | Text |
 |---|---|
