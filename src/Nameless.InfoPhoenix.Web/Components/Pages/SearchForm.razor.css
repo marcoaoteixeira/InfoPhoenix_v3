@@ -1,0 +1,79 @@
+.box {
+    display: flex;
+    align-items: start;
+    gap: 16px;
+}
+
+.box ::deep .submit {
+    flex-shrink: 0;
+}
+
+form:not(.compact) .box {
+    flex-wrap: wrap;
+    row-gap: 0; /* the button has its own margin */
+}
+
+/* The box takes almost all the free space. Alone on its line, in a narrow window, the button has the whole width. */
+form:not(.compact) .box ::deep .mud-input-control {
+    flex: 999 1 320px;
+}
+
+form:not(.compact) .box ::deep .submit {
+    flex-grow: 1;
+    min-height: 56px;
+    padding-inline: 28px;
+}
+
+.about {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 8px;
+}
+
+.about ::deep .sentence {
+    min-width: 0;
+    padding-top: 5px;
+    overflow-wrap: anywhere;
+}
+
+.about ::deep .mud-button-root {
+    flex: none;
+}
+
+.fields {
+    display: grid;
+    gap: 8px 16px;
+    margin-top: 8px;
+}
+
+form:not(.compact) .fields {
+    padding: 12px 20px 16px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background-color: var(--mud-palette-surface);
+}
+
+.compact {
+    padding: 8px 24px 4px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    background-color: var(--mud-palette-surface);
+}
+
+.compact .about {
+    margin-top: 2px;
+}
+
+/* One line, so that the results keep their place. With the fields open it is whole. */
+.compact .about ::deep .short {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (width >= 900px) {
+    .compact .fields {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
