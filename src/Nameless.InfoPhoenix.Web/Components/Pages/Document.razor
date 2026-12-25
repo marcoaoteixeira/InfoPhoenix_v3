@@ -1,69 +1,65 @@
 @page "/documents/{Id:guid}"
+@layout BaseLayout
 @using Nameless.InfoPhoenix.Web.Documents
 @using Nameless.InfoPhoenix.Web.Indexing
 @inject SearchService Search
-@inject UiPreferencesStore PreferencesStore
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 @inject ILogger<Document> Logger
 
-<PageTitle>@(_fileName ?? L["Document_Title"])</PageTitle>
+<PageTitle>@FileName</PageTitle>
 
-@if (_document is null) {
-    <div role="status">
-        <MudText Typo="Typo.body1">@_message</MudText>
-    </div>
-} else {
-    <div class="document">
-        <div class="content" tabindex="-1" role="region" aria-label="@_fileName" @ref="_content">
-            <div class="canvas">
-                <div class="header">
-                    <MudText Typo="Typo.h4" Style="overflow-wrap: anywhere;">@_fileName</MudText>
-                    <MudButton EndIcon="@Icons.Material.Filled.ContentCopy" title="@L["Document_CopyPath"]" OnClick="CopyPathAsync" Class="mb-2"
-                               Style="font-weight: 400; text-align: start; overflow-wrap: anywhere;">@_document.File.FilePath</MudButton>
-
-                    @if (_fileStatus != OriginalFileStatus.Unchanged) {
-                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" Style="color: var(--mud-palette-text-primary);">
-                            @(_fileStatus == OriginalFileStatus.Missing ? L["Document_FileMissing"] : L["Document_FileChanged"])
-                        </MudAlert>
-                    }
-
-                    <MudButton StartIcon="@Icons.Material.Filled.OpenInNew" Variant="Variant.Outlined" Color="Color.Primary"
-                               Disabled="_fileStatus == OriginalFileStatus.Missing" OnClick="OpenFileAsync">@L["Document_OpenFile"]</MudButton>
-                </div>
-
-                <div class="toolbar py-2" role="group" aria-label="@L["Document_Matches"]">
-                    <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowUp" Disabled="_matchCount == 0"
-                               OnClick="() => Move(-1)">@L["Document_Previous"]</MudButton>
-                    <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowDown" Disabled="_matchCount == 0"
-                               OnClick="() => Move(1)">@L["Document_Next"]</MudButton>
-                </div>
-
-                @* The text on one line: with pre-wrap, a space between the tags would show in the text. The spans keep the page
-                   fast, because Blazor gets much slower with thousands of siblings in one element. *@
-                <div class="desk">
-                    <div class="page" style="--zoom: @_zoom" @ref="_page">
-                        <div class="sheet mud-typography-body1" tabindex="0" role="document" aria-label="@L["Document_Text"]">@{ var match = 0; }@foreach (var group in _document.Text.Chunk(200)) {<span>@foreach (var part in group) {if (part.IsMatch) {<mark aria-current="@(match++ == _current ? "true" : null)">@part.Text</mark>} else {@part.Text}}</span>}</div>
+<div class="document">
+    <header class="header">
+        <div class="identity">
+            <a href="" class="brand"><img src="@Assets["img/logo.png"]" alt="InfoPhoenix" width="32" height="32" /></a>
+            <div class="titles">
+                <MudText Typo="Typo.h6" HtmlTag="h1" Class="cut" title="@FileName">@FileName</MudText>
+                @if (_document is not null) {
+                    <div class="details">
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="cut" title="@Details">@Details</MudText>
+                        <div class="path">
+                            <span class="mono cut" title="@_document.File.FilePath">@_document.File.FilePath</span>
+                            <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" aria-label="@L["Document_CopyPath"]"
+                                           title="@L["Document_CopyPath"]" OnClick="CopyPathAsync" />
+                        </div>
                     </div>
-                </div>
+                }
             </div>
         </div>
-        <ZoomBar Zoom="_zoom" OnZoom="SetZoomAsync" />
-    </div>
-}
+        <div class="actions">
+            @* From the first render, before the document: a font that loads after the text would lay out the whole text again. *@
+            @if (!string.IsNullOrWhiteSpace(SearchText)) {
+                <div class="search">
+                    <MudText Color="Color.Secondary" Class="flex-shrink-0">@L["Document_Search"]</MudText>
+                    <span class="mono cut" title="@SearchText">@SearchText</span>
+                </div>
+            }
+            @if (_document is not null) {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="flex-shrink-0"
+                           Disabled="_fileStatus == OriginalFileStatus.Missing" OnClick="OpenFileAsync">@L["Document_OpenFile"]</MudButton>
+            }
+        </div>
+    </header>
+
+    @if (_document is null) {
+        <div role="status" class="pa-6">
+            <MudText>@_message</MudText>
+        </div>
+    } else {
+        @if (_fileStatus != OriginalFileStatus.Unchanged) {
+            <MudAlert Severity="Severity.Warning" Dense="true" Square="true" Class="flex-shrink-0" Style="color: var(--mud-palette-text-primary);">
+                @(_fileStatus == OriginalFileStatus.Missing ? L["Document_FileMissing"] : L["Document_FileChanged"])
+            </MudAlert>
+        }
+        <DocumentViewer Document="_document" />
+    }
+</div>
 
 @code {
     private IndexedDocument? _document;
     private OriginalFileStatus _fileStatus;
-    private string? _fileName;
     private string? _message;
-    private int _matchCount;
-    private int _current;
-    private int _zoom;
-    private bool _ready;
-    private bool _scroll;
-    private ElementReference _content;
-    private ElementReference _page;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -71,68 +67,29 @@
     [SupplyParameterFromQuery(Name = "q")]
     private string? SearchText { get; set; }
 
+    private string FileName => _document is null ? L["Document_Title"] : Path.GetFileName(_document.File.FilePath);
+
+    // A row has no date while its document is being indexed for the first time.
+    private string Details => L["Document_Details", _document!.CollectionName,
+                                (_document.File.LastIndexedAt ?? DateTimeOffset.UtcNow).ToLocalTime().ToString("dd/MM/yyyy")];
+
     protected override async Task OnInitializedAsync() {
         try {
             var document = await Search.ReadAsync(Id, SearchText ?? string.Empty);
 
-            if (document is not null) {
-                await UpdateFileStatusAsync(document.File);
+            if (document is null) {
+                _message = L["Document_NotFound"];
+
+                return;
             }
 
+            await UpdateFileStatusAsync(document.File);
             _document = document;
         }
         catch (Exception ex) {
             Logger.LogDocumentFailure(ex, Id);
             _message = L["Document_Failed"];
-
-            return;
         }
-
-        if (_document is null) {
-            _message = L["Document_NotFound"];
-
-            return;
-        }
-
-        _fileName = Path.GetFileName(_document.File.FilePath);
-        _zoom = PreferencesStore.Read().Zoom; // the initial value only: a new one does not render the text again
-        _matchCount = _document.Text.Count(part => part.IsMatch);
-        _scroll = _matchCount > 0; // the page opens at the first match
-    }
-
-    // The script works on elements that are on the page only after it is rendered.
-    protected override async Task OnAfterRenderAsync(bool firstRender) {
-        if (_document is null) {
-            return;
-        }
-
-        if (!_ready) {
-            _ready = true;
-            await SetZoomAsync(_zoom); // the height of the sheet
-            await CallScriptAsync("focusContent", _content); // Page Down and the arrows scroll the text
-        }
-
-        if (_scroll) {
-            _scroll = false;
-            await CallScriptAsync("showMatch", _content);
-        }
-    }
-
-    private Task SetZoomAsync(int zoom) => CallScriptAsync("setZoom", _content, _page, zoom);
-
-    private async Task CallScriptAsync(string function, params object?[] args) {
-        try {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Pages/Document.razor.js");
-            await module.InvokeVoidAsync(function, args);
-        }
-        catch (JSException ex) {
-            Logger.LogDocumentScriptFailure(ex, Id);
-        }
-    }
-
-    private void Move(int step) {
-        _current = (_current + step + _matchCount) % _matchCount;
-        _scroll = true;
     }
 
     // In the background: a network folder may take long to answer.

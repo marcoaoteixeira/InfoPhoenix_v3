@@ -1,0 +1,72 @@
+.viewer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    border: 2px solid transparent;
+    outline: none;
+}
+
+/* The sheet is often larger than the window, so the focus ring goes around the area that the keys then scroll. */
+.content:focus-visible {
+    border-color: var(--mud-palette-primary);
+}
+
+/* As wide as the sheet, so that there is space on both sides of it. */
+.desk {
+    width: max-content;
+    min-width: 100%;
+    padding: 24px;
+}
+
+.page {
+    width: calc(210mm * var(--zoom) / 100);
+    margin: 0 auto;
+}
+
+/* Always laid out at 100%, so the lines break at the same places at any zoom. */
+.sheet {
+    width: 210mm;
+    padding: 25mm;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 4px;
+    font-size: 1rem; /* the text of the document, not the size of the interface */
+    transform: scale(calc(var(--zoom) / 100));
+    transform-origin: 0 0;
+    background-color: var(--mud-palette-surface);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+mark[aria-current] {
+    scroll-margin-inline: 48px;
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 12px 4px 20px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+    background-color: var(--mud-palette-surface);
+}
+
+.matches {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.matches ::deep .position {
+    min-width: 136px;
+    font-variant-numeric: tabular-nums;
+}

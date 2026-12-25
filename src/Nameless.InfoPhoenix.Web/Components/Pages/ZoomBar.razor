@@ -1,15 +1,15 @@
 @inject UiPreferencesStore PreferencesStore
 
-@* The zoom lives here and not in the page, so a step does not render the text again on the server. *@
-<div class="bar" role="group" aria-label="@L["Zoom_Title"]">
+@* The zoom lives here and not in the viewer, so a step does not render the text again on the server. *@
+<div class="zoom" role="group" aria-label="@L["Zoom_Title"]">
     <MudIconButton Icon="@Icons.Material.Filled.ZoomOut" aria-label="@L["Zoom_Out"]" title="@L["Zoom_Out"]"
                    Disabled="_zoom == UiPreferences.MinZoom" OnClick="() => ChangeAsync(_zoom - UiPreferences.ZoomStep)" />
     <MudSlider T="int" Value="_zoom" ValueChanged="ChangeAsync" Min="UiPreferences.MinZoom" Max="UiPreferences.MaxZoom"
-               Step="UiPreferences.ZoomStep" TickMarks="true" Style="width: 220px;"
+               Step="UiPreferences.ZoomStep" TickMarks="true" Style="width: 140px;"
                aria-label="@L["Zoom_Title"]" aria-valuetext="@($"{_zoom}%")" />
     <MudIconButton Icon="@Icons.Material.Filled.ZoomIn" aria-label="@L["Zoom_In"]" title="@L["Zoom_In"]"
                    Disabled="_zoom == UiPreferences.MaxZoom" OnClick="() => ChangeAsync(_zoom + UiPreferences.ZoomStep)" />
-    <MudText Typo="Typo.body2" Style="min-width: 3rem; text-align: end;">@($"{_zoom}%")</MudText>
+    <MudButton title="@L["Zoom_Reset"]" Style="min-width: 64px;" OnClick="() => ChangeAsync(UiPreferences.DefaultZoom)">@($"{_zoom}%")</MudButton>
 </div>
 
 @code {
