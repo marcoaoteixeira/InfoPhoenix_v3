@@ -62,7 +62,7 @@ public sealed class RealWebProcessTests : IDisposable {
     }
 
     [Fact]
-    public async Task GetUrlAsync_WithTheRealWeb_ThenItLogsToTheFolderAndPrefixTheAppReads() {
+    public async Task GetUrlAsync_WithTheRealWeb_ThenItLogsToTheFolderAndPrefixTheTrayReads() {
         // arrange
         await _webProcess.GetUrlAsync();
 
