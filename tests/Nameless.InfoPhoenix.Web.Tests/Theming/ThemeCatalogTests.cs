@@ -7,6 +7,9 @@ public class ThemeCatalogTests {
     // WCAG 2.1 AA minimum contrast ratio for normal text.
     private const double MinimumContrast = 4.5;
 
+    // WCAG 2.1 AA minimum contrast ratio for borders and outlines (1.4.11).
+    private const double MinimumNonTextContrast = 3;
+
     public static TheoryData<string> ThemeKeys => [.. ThemeCatalog.All.Select(theme => theme.Key)];
 
     [Fact]
@@ -78,6 +81,48 @@ public class ThemeCatalogTests {
         AssertReadable(palette);
     }
 
+    [Theory]
+    [MemberData(nameof(ThemeKeys))]
+    public void WhenUsingATheme_ThenRolesThatAreTheSameInEveryThemeAreSet(string key) {
+        // arrange
+        var theme = ThemeCatalog.GetOrDefault(key).Theme;
+
+        // act & assert
+        AssertSharedRoles(theme.PaletteLight, "#ffe2ad", "#1f2a2e", "#b3261e", "#ffffff");
+        AssertSharedRoles(theme.PaletteDark, "#6d4713", "#fff3df", "#ff9c93", "#1b1b1b");
+    }
+
+    [Theory]
+    [MemberData(nameof(ThemeKeys))]
+    public void WhenUsingATheme_ThenTypographyFollowsTheDesign(string key) {
+        // arrange & act
+        var typography = ThemeCatalog.GetOrDefault(key).Theme.Typography;
+
+        // assert
+        Assert.Equal("DM Sans", typography.Default.FontFamily![0]);
+        Assert.Equal(".9375rem", typography.Default.FontSize);
+        AssertFont(typography.H4, "1.75rem", "600");
+        AssertFont(typography.H6, "1.0625rem", "600");
+        AssertFont(typography.Subtitle1, "1rem", "400");
+        AssertFont(typography.Body1, ".9375rem", "400");
+        AssertFont(typography.Button, ".9375rem", "600");
+        Assert.Equal("none", typography.Button.TextTransform);
+    }
+
+    private static void AssertFont(BaseTypography typography, string size, string weight) {
+        Assert.Equal(size, typography.FontSize);
+        Assert.Equal(weight, typography.FontWeight);
+    }
+
+    private static void AssertSharedRoles(Palette palette, string highlight, string highlightText, string error, string errorText) {
+        Assert.Equal(new MudColor(highlight), palette.Tertiary);
+        Assert.Equal(new MudColor(highlightText), palette.TertiaryContrastText);
+        Assert.Equal(new MudColor(error), palette.Error);
+        Assert.Equal(new MudColor(errorText), palette.ErrorContrastText);
+        Assert.Equal(palette.Surface, palette.DrawerBackground);
+        Assert.Equal(palette.TextSecondary, palette.Secondary);
+    }
+
     private static void AssertReadable(Palette palette) {
         AssertContrast(palette.TextPrimary, palette.Background, "TextPrimary on Background");
         AssertContrast(palette.TextPrimary, palette.Surface, "TextPrimary on Surface");
@@ -88,12 +133,30 @@ public class ThemeCatalogTests {
         AssertContrast(palette.SecondaryContrastText, palette.Secondary, "SecondaryContrastText on Secondary");
         AssertContrast(palette.TertiaryContrastText, palette.Tertiary, "TertiaryContrastText on Tertiary");
         AssertContrast(palette.Primary, palette.Background, "Primary on Background");
+        AssertContrast(palette.TextSecondary, palette.Surface, "TextSecondary on Surface");
+        AssertContrast(palette.Primary, palette.Surface, "Primary on Surface");
+
+        // PrimaryLighten is the soft accent, the background of the selected item.
+        var softAccent = new MudColor(palette.PrimaryLighten);
+        AssertContrast(palette.Primary, softAccent, "Primary on PrimaryLighten");
+        AssertContrast(palette.TextPrimary, softAccent, "TextPrimary on PrimaryLighten");
+        AssertContrast(palette.TextSecondary, softAccent, "TextSecondary on PrimaryLighten");
+        AssertContrast(palette.PrimaryContrastText, new MudColor(palette.PrimaryDarken), "PrimaryContrastText on PrimaryDarken");
+
+        AssertContrast(palette.Error, palette.Surface, "Error on Surface");
+        AssertContrast(palette.Error, palette.Background, "Error on Background");
+        AssertContrast(palette.ErrorContrastText, palette.Error, "ErrorContrastText on Error");
+
+        AssertContrast(palette.LinesInputs, palette.Surface, "LinesInputs on Surface", MinimumNonTextContrast);
+        AssertContrast(palette.LinesInputs, palette.Background, "LinesInputs on Background", MinimumNonTextContrast);
+        // Tertiary is the highlight: the outline of the current match is drawn on it.
+        AssertContrast(palette.Primary, palette.Tertiary, "Primary on Tertiary", MinimumNonTextContrast);
     }
 
-    private static void AssertContrast(MudColor foreground, MudColor background, string pair) {
+    private static void AssertContrast(MudColor foreground, MudColor background, string pair, double minimum = MinimumContrast) {
         var ratio = ContrastRatio(foreground, background);
 
-        Assert.True(ratio >= MinimumContrast, $"{pair}: contrast {ratio:F2} is below {MinimumContrast}.");
+        Assert.True(ratio >= minimum, $"{pair}: contrast {ratio:F2} is below {minimum}.");
     }
 
     private static double ContrastRatio(MudColor a, MudColor b) {
