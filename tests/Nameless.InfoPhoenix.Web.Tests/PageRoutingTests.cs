@@ -33,6 +33,11 @@ public class PageRoutingTests(InfoPhoenixWebFactory factory) : IClassFixture<Inf
 
     [Theory]
     [InlineData("/fonts/dm-sans/dm-sans-latin-wght-normal.woff2")]
+    [InlineData("/fonts/dm-mono/dm-mono-latin-400-normal.woff2")]
+    [InlineData("/fonts/dm-mono/dm-mono-latin-500-normal.woff2")]
+    [InlineData("/fonts/dm-mono/dm-mono-latin-ext-400-normal.woff2")]
+    [InlineData("/fonts/dm-mono/dm-mono-latin-ext-500-normal.woff2")]
+    [InlineData("/fonts/dm-mono/OFL.txt")]
     [InlineData("/img/logo.png")]
     [InlineData("/favicon.ico")]
     public async Task WhenRequestingStaticAsset_ThenReturnsOk(string path) {
