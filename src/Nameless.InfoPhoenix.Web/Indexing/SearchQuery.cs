@@ -5,10 +5,18 @@ using Phrase = System.Collections.Generic.IReadOnlyList<(string Term, int Positi
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
 /// <summary>
+///     A term as typed, without its quotes and <c>-</c>, and its place in the text, with them. <see cref="Words" /> are
+///     the ones to search for: none when the term does not count.
+/// </summary>
+internal sealed record SearchTerm(string Text, bool IsExpression, bool IsExcluded, int Start, int End) {
+    public Phrase Words { get; init; } = [];
+}
+
+/// <summary>
 ///     A search as typed, read into terms to search for and to exclude. A term is a word, or an expression in quotes;
 ///     <c>-</c> excludes it and, outside quotes, <c>%</c> stands for any characters.
 /// </summary>
-internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnlyList<Phrase> Excluded) {
+internal sealed partial record SearchQuery(IReadOnlyList<SearchTerm> Terms, IReadOnlyList<SearchTerm> Excluded) {
     // A letter that the analyzer keeps inside a word and does not change, in the place of % while the text is analyzed.
     private const char WildcardLetter = '\u01C0';
 
@@ -17,20 +25,27 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
     ///     are left out, and repeated ones count once.
     /// </summary>
     public static SearchQuery Parse(Analyzer analyzer, string text) {
-        var terms = new List<Phrase>();
-        var excluded = new List<Phrase>();
+        var terms = ReadTerms(text)
+                    .Select(term => term with {
+                        Words = term.IsExpression ? Read(analyzer, term.Text, DocumentIndex.TextField) : ReadWord(analyzer, term.Text)
+                    })
+                    .Where(term => term.Words.Count > 0)
+                    .DistinctBy(term => (term.IsExcluded, string.Join(' ', term.Words))) // the same words in the same places
+                    .ToLookup(term => term.IsExcluded);
 
-        foreach (Match match in Term().Matches(text)) {
-            var term = match.Groups["word"] is { Success: true } word
-                ? ReadWord(analyzer, word.Value)
-                : Read(analyzer, match.Groups["expression"].Value, DocumentIndex.TextField);
+        return new SearchQuery([.. terms[false]], [.. terms[true]]);
+    }
 
-            if (term.Count > 0) {
-                (match.Groups["minus"].Success ? excluded : terms).Add(term);
-            }
-        }
+    /// <summary>
+    ///     Every term as typed, also the ones that do not count.
+    /// </summary>
+    public static IReadOnlyList<SearchTerm> ReadTerms(string text) {
+        return [.. Term().Matches(text).Select(match => {
+            var word = match.Groups["word"];
 
-        return new SearchQuery(Distinct(terms), Distinct(excluded));
+            return new SearchTerm(word.Success ? LoneWildcard().Replace(word.Value, string.Empty) : match.Groups["expression"].Value,
+                !word.Success, match.Groups["minus"].Success, match.Index, match.Index + match.Length);
+        })];
     }
 
     /// <summary>
@@ -39,8 +54,6 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
     public static bool HasWildcard(Phrase term) => term.Any(word => word.Term.Contains('*'));
 
     private static Phrase ReadWord(Analyzer analyzer, string word) {
-        word = LoneWildcard().Replace(word, string.Empty);
-
         if (!word.Contains('%')) {
             return Read(analyzer, word, DocumentIndex.TextField);
         }
@@ -51,11 +64,6 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
 
     private static Phrase Read(Analyzer analyzer, string text, string field) {
         return [.. PortugueseText.GetTerms(analyzer, text, field).Select(word => (word.Term, word.Position))];
-    }
-
-    // The same words in the same places are the same term.
-    private static List<Phrase> Distinct(List<Phrase> terms) {
-        return [.. terms.DistinctBy(term => string.Join(' ', term))];
     }
 
     // An expression in quotes, or a word up to a space. Parentheses and ";" separate words too: the search once had +(a;b).

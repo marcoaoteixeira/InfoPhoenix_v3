@@ -129,7 +129,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         var search = SearchQuery.Parse(writer.Analyzer, text);
         var query = new BooleanQuery(); // without terms it finds nothing
 
-        foreach (var term in search.Terms) {
+        foreach (var term in search.Terms.Select(term => term.Words)) {
             query.Add(CreateQuery(TextField, term), Occur.SHOULD);
             query.Add(new ConstantScoreQuery(CreateQuery(FileNameField, term)) { Boost = FileNameScore }, Occur.SHOULD);
 
@@ -137,7 +137,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             query.Add(new ConstantScoreQuery(Anywhere(term)) { Boost = MaxTermScore * (search.Terms.Count - 1) }, Occur.SHOULD);
         }
 
-        foreach (var term in search.Excluded) {
+        foreach (var term in search.Excluded.Select(term => term.Words)) {
             query.Add(Anywhere(term), Occur.MUST_NOT);
         }
 
@@ -230,7 +230,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         var found = new List<(int Start, int End)>();
         IReadOnlyList<(string Term, int Position, int Start, int End)>? wholeWords = null;
 
-        foreach (var term in search.Terms) {
+        foreach (var term in search.Terms.Select(term => term.Words)) {
             List<Dictionary<int, (int Start, int End)>> places;
 
             if (SearchQuery.HasWildcard(term)) {
