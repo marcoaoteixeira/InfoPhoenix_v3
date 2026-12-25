@@ -1,5 +1,7 @@
 # #69 – Check the build locally before a push – plan
 
+> History: #81 removed `build/build.ps1` and `build/check.ps1`. The pull request check (`ci.yml`) replaces them.
+
 Ticket: [#69](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/69) ·
 Stack: PowerShell script around the .NET 11 build · Split: **BACKEND-ONLY** · UX spec: not needed · ADR: none.
 
