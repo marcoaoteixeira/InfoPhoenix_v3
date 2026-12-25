@@ -1,0 +1,20 @@
+@page "/"
+@using Microsoft.AspNetCore.Components.Routing
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* "Pesquisa" in the menu has the address of this page, and then Blazor keeps the component: a new key starts the search again. *@
+<Home @key="_visit" />
+
+@code {
+    private object _visit = new();
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) {
+        _visit = new object();
+        StateHasChanged();
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}
