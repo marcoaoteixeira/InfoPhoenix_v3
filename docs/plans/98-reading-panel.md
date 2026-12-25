@@ -21,7 +21,7 @@ collection filter (#99) and the page before the first search (#100), which stays
 | Crossing 900 px | Narrower: the panel is hidden, not removed, so match and scroll are still there on the way back. Wider with nothing selected: the first result opens. | Remove it: the reader loses the place. |
 | Last click wins | `_selected` is set before `await ReadAsync`, and the answer is ignored when it is another one by then. A new search clears `_selected`. The previous document stays until the new one is ready (no empty panel in between). | Cancellation tokens. |
 | File status | `OpenFileButton` checks the file when it is shown and again on a click, and gives the status with `@bind-Status`. `DocumentViewer` shows the notice. Page and panel only hold the field. The text no longer waits for a slow network folder. | A second copy in the panel. |
-| Zoom | The script finds the character in the middle of the view (`caretPositionFromPoint`) and brings it back to the same height. One code for sheet and panel, in place of the formula with the scale. | Nothing: one step in a long text moved the reader many pages (verified). |
+| Zoom | The script finds the character in the middle of the view (`caretPositionFromPoint`, then a range over that character, because a caret on a blank line has no rectangle) and brings it back to the same height. One code for sheet and panel, in place of the formula with the scale. | Nothing: one step in a long text moved the reader many pages (verified). |
 | Large document | The browser lays out the whole text at each zoom step, 0.7 s for 4.6 MB. Accepted, see the numbers. | Blocks with `content-visibility`: 7 ms, but the text must be cut at line breaks in C#, and the scroll height becomes an estimate. |
 | Snippet | `SnippetPart` already has the words apart, and `<mark>` replaces `<strong>`: nothing is rendered as HTML. Two lines with `-webkit-line-clamp`. `LengthBeforeMatch` goes from 60 to 30, so the first word found is within two lines of 300 px. `Length` stays: below 900 px two lines take all of it. | Another snippet for the panel. |
 | Relevance | On the line of the collection, `.75rem`. Already `null` in a search with only exclusions. | On the line of the name: "Relevância: 100%" cuts long names. |
@@ -102,6 +102,7 @@ private void Show(string? message, IReadOnlyList<SearchResult> results); // sets
 ```
 
 - `SearchAsync` calls `OpenFirstAsync` last, after `_searching = false`: another search can start while a document is loading.
+- `IndexedDocument.IndexedAt` has the date of the panel and of the document page, and now when the row has none yet.
 - The group headings become `h2`, as the document name in the panel. The key of a group is only its name, because `.list` has the results.
 
 **`ReadingPanel.razor`** (new, with `.css`): name (`Typo.h6`, `HtmlTag="h2"`, cut with "…", whole in `title`), `Document_Details`, `OpenFileButton`,
@@ -115,14 +116,16 @@ private void Show(string? message, IReadOnlyList<SearchResult> results); // sets
 
 ```js
 const caret = document.caretPositionFromPoint(x, y); // the middle of the view, as today
-const before = caret?.getClientRect();
+const character = document.createRange(); // the character after the caret, when it is in a text
+const before = character.getBoundingClientRect();
 // --zoom and setHeight, as today
-const after = caret?.getClientRect();
+const after = character.getBoundingClientRect();
 
-if (before && after) content.scrollBy(after.x - before.x, after.y - before.y);
+content.scrollBy(after.x - before.x, after.y - before.y);
 ```
 
 ```css
+.in-panel .content { overflow-anchor: none; } /* or the scroll moves when the window crosses 900 px */
 .in-panel :is(.desk, .page, .sheet) { width: auto; }
 .in-panel .page { height: auto !important; } /* the script sets it for the sheet */
 .in-panel .sheet { padding: 0; border: 0; font-size: calc(1rem * var(--zoom) / 100); transform: none; background-color: transparent; }
