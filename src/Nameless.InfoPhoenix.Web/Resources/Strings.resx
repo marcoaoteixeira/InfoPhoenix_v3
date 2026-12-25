@@ -18,9 +18,11 @@
   <data name="Nav_Collections" xml:space="preserve"><value>Coleções</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Configurações</value></data>
   <data name="Search_Title" xml:space="preserve"><value>Pesquisa</value></data>
-  <data name="Search_Description" xml:space="preserve"><value>Pesquise em todas as coleções de documentos.</value></data>
+  <data name="Search_Description" xml:space="preserve"><value>Encontra, em todas as coleções, os documentos com qualquer um dos termos. Os que têm mais termos vêm primeiro.</value></data>
+  <data name="Search_Heading" xml:space="preserve"><value>Pesquisar documentos</value></data>
+  <data name="Search_Recent" xml:space="preserve"><value>Pesquisas recentes</value></data>
   <data name="Search_Field" xml:space="preserve"><value>Texto da pesquisa</value></data>
-  <data name="Search_Help" xml:space="preserve"><value>Encontra os documentos com qualquer um dos termos; os que têm mais termos vêm primeiro. Use aspas para uma expressão ("casa de praia"), % no lugar de qualquer parte de uma palavra (contrat%, %ilha) e - antes de um termo para deixá-lo de fora (-garagem).</value></data>
+  <data name="Search_Help" xml:space="preserve"><value>Use aspas para uma expressão ("casa de praia"), % no lugar de qualquer parte de uma palavra (contrat%, %ilha) e - antes de um termo para deixá-lo de fora (-garagem).</value></data>
   <data name="Search_WordRequired" xml:space="preserve"><value>Digite ao menos uma palavra para pesquisar ou deixar de fora. Palavras como "de" e "com" não contam.</value></data>
   <data name="Search_Submit" xml:space="preserve"><value>Pesquisar</value></data>
   <data name="Search_CountOne" xml:space="preserve"><value>1 documento</value></data>
