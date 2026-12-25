@@ -25,13 +25,21 @@ export function setZoom(content, page, zoom) {
 
     const view = content.getBoundingClientRect();
     const caret = document.caretPositionFromPoint(view.left + content.clientWidth / 2, view.top + content.clientHeight / 2);
-    const before = caret?.getClientRect();
+    // The character after the caret, and not the caret, which has no rectangle on a blank line.
+    const character = document.createRange();
+
+    if (caret?.offsetNode.nodeType === Node.TEXT_NODE && caret.offset < caret.offsetNode.length) {
+        character.setStart(caret.offsetNode, caret.offset);
+        character.setEnd(caret.offsetNode, caret.offset + 1);
+    }
+
+    const before = character.getBoundingClientRect(); // all zeros without a character, and then nothing scrolls
 
     page.style.setProperty("--zoom", zoom);
     setHeight(page);
     document.fonts.ready.then(() => setHeight(page)); // a font that arrives late changes the height of the text
 
-    const after = caret?.getClientRect();
+    const after = character.getBoundingClientRect();
 
-    if (before && after) content.scrollBy(after.x - before.x, after.y - before.y);
+    content.scrollBy(after.x - before.x, after.y - before.y);
 }
