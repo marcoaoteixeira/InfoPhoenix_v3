@@ -1,11 +1,10 @@
 using System.Diagnostics;
 using System.Reflection;
-using Nameless.InfoPhoenix.App.Logging;
-using Nameless.InfoPhoenix.App.Tray;
-using Nameless.InfoPhoenix.App.Web;
+using Nameless.InfoPhoenix.Tray.Logging;
+using Nameless.InfoPhoenix.Tray.Web;
 using Serilog.Core;
 
-namespace Nameless.InfoPhoenix.App;
+namespace Nameless.InfoPhoenix.Tray;
 
 public sealed class TrayApplicationContextTests : IDisposable {
     private readonly string _logsDirectory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));

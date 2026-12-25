@@ -1,4 +1,4 @@
-namespace Nameless.InfoPhoenix.App;
+namespace Nameless.InfoPhoenix.Tray;
 
 public class ProgramTests {
     [Theory]

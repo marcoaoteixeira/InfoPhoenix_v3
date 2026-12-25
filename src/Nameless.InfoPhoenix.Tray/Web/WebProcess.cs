@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 
-namespace Nameless.InfoPhoenix.App.Web;
+namespace Nameless.InfoPhoenix.Tray.Web;
 
 /// <summary>
 ///     Owns the Web child process: starts it on demand, reads the URL it is listening on and stops it.

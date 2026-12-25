@@ -2,7 +2,7 @@ using System.Globalization;
 using Serilog;
 using Serilog.Core;
 
-namespace Nameless.InfoPhoenix.App.Logging;
+namespace Nameless.InfoPhoenix.Tray.Logging;
 
 /// <summary>
 ///     The daily log files of the App and the Web. Both write to the same folder, each with its own prefix.

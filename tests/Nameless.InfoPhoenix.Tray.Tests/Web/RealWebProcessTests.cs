@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using System.Reflection;
-using Nameless.InfoPhoenix.App.Logging;
+using Nameless.InfoPhoenix.Tray.Logging;
 
-namespace Nameless.InfoPhoenix.App.Web;
+namespace Nameless.InfoPhoenix.Tray.Web;
 
 /// <summary>
 ///     Runs the real Web executable, built from this solution, to guard the contract between the two.

@@ -1,17 +1,17 @@
 using System.Diagnostics;
 using System.Drawing;
-using Nameless.InfoPhoenix.App.Logging;
-using Nameless.InfoPhoenix.App.Resources;
-using Nameless.InfoPhoenix.App.Web;
+using Nameless.InfoPhoenix.Tray.Logging;
+using Nameless.InfoPhoenix.Tray.Resources;
+using Nameless.InfoPhoenix.Tray.Web;
 using Serilog;
 
-namespace Nameless.InfoPhoenix.App.Tray;
+namespace Nameless.InfoPhoenix.Tray;
 
 /// <summary>
 ///     Windowless application context that owns the system tray icon and the Web process.
 /// </summary>
 internal sealed class TrayApplicationContext : ApplicationContext {
-    private const string IconResourceName = "Nameless.InfoPhoenix.App.application.ico";
+    private const string IconResourceName = "Nameless.InfoPhoenix.Tray.application.ico";
 
     private readonly ILogger _logger;
     private readonly string _logsDirectory;

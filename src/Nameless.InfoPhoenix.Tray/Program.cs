@@ -1,12 +1,11 @@
-using Nameless.InfoPhoenix.App.Logging;
-using Nameless.InfoPhoenix.App.Resources;
-using Nameless.InfoPhoenix.App.Tray;
+using Nameless.InfoPhoenix.Tray.Logging;
+using Nameless.InfoPhoenix.Tray.Resources;
 
-namespace Nameless.InfoPhoenix.App;
+namespace Nameless.InfoPhoenix.Tray;
 
 internal static class Program {
     // One per Windows session.
-    private const string SingleInstanceMutexName = @"Local\Nameless.InfoPhoenix.App";
+    private const string SingleInstanceMutexName = @"Local\Nameless.InfoPhoenix.Tray";
 
     /// <summary>
     ///     The main entry point for the application.

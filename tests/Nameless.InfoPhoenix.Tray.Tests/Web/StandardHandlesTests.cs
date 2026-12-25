@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Nameless.InfoPhoenix.App.Web;
+namespace Nameless.InfoPhoenix.Tray.Web;
 
 /// <summary>
 ///     Not in parallel with other tests: the standard handles belong to the whole process.

@@ -1,4 +1,4 @@
-namespace Nameless.InfoPhoenix.App.Logging;
+namespace Nameless.InfoPhoenix.Tray.Logging;
 
 public sealed class LogFilesTests : IDisposable {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "InfoPhoenix.Tests", Guid.NewGuid().ToString("N"));

@@ -1,6 +1,6 @@
 using System.Resources;
 
-namespace Nameless.InfoPhoenix.App.Resources;
+namespace Nameless.InfoPhoenix.Tray.Resources;
 
 /// <summary>
 ///     User-visible texts from <c>Strings.resx</c> (pt-BR).
