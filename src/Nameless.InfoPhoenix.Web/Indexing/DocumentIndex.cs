@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Enumeration;
 using Lucene.Net.Analysis;
 using Lucene.Net.Analysis.TokenAttributes;
@@ -16,7 +17,7 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 /// <summary>
 ///     A document found by <see cref="DocumentIndex.Search" />.
 /// </summary>
-public sealed record SearchHit(Guid DocumentId, string FileName, float Score, IReadOnlyList<SnippetPart> Snippet);
+public sealed record SearchHit(Guid DocumentId, string FileName, float? Score, IReadOnlyList<SnippetPart> Snippet);
 
 /// <summary>
 ///     The search index of the application. It is opened at first use, and changes are written to disk on
@@ -31,6 +32,9 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     // The same as the two above, with whole words instead of stems.
     internal const string WholeFileNameField = "wholeFileName";
     internal const string WholeTextField = "wholeText";
+
+    // Only to sort by file name, as a person does: "Ágata" between "abacate" and "azul".
+    private const string FileNameOrderField = "fileNameOrder";
 
     // The most a term can score in the text (BM25: k1 + 1), however often it is there.
     private const float FileNameScore = 2.2f;
@@ -57,8 +61,8 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             new StoredField(FileNameField, fileName),
             new Field(TextField, text, TextWithPositions),
             new TextField(WholeTextField, text, Field.Store.NO),
-            // The whole name, for the terms with %.
-            new TextField(WholeFileNameField, fileName, Field.Store.NO)
+            new SortedDocValuesField(FileNameOrderField,
+                                     new BytesRef(CultureInfo.InvariantCulture.CompareInfo.GetSortKey(fileName).KeyData))
         };
 
         // Searchable as a whole and word by word: the analyzer keeps "relatorio_2024" and "ata.txt" as one word.
@@ -66,6 +70,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
         foreach (var name in names) {
             document.Add(new TextField(FileNameField, name, Field.Store.NO));
+            document.Add(new TextField(WholeFileNameField, name, Field.Store.NO));
         }
 
         _writer.Value.UpdateDocument(new Term(DocumentIdField, documentId.ToString()), document);
@@ -108,7 +113,8 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
     /// <summary>
     ///     The documents that have any of the terms of a search, in their text or file name, and none of the excluded
-    ///     ones, including changes not yet committed. Those with more of the terms come first, then by relevance.
+    ///     ones, including changes not yet committed. Those with more of the terms come first, then by relevance. With
+    ///     only excluded terms, all the others are given by file name, without a score.
     ///     <see langword="null" /> when the index is empty.
     /// </summary>
     public IReadOnlyList<SearchHit>? Search(string text, int limit) {
@@ -135,18 +141,29 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             query.Add(Anywhere(term), Occur.MUST_NOT);
         }
 
+        var onlyExclusions = search.Terms.Count == 0 && search.Excluded.Count > 0;
+
+        if (onlyExclusions) {
+            query.Add(new MatchAllDocsQuery(), Occur.MUST);
+        }
+
         var searcher = new IndexSearcher(reader) { Similarity = new WordSimilarity() };
+        var hits = onlyExclusions
+            ? searcher.Search(query, limit, new Sort(new SortField(FileNameOrderField, SortFieldType.STRING)))
+            : searcher.Search(query, limit);
 
-        return searcher.Search(query, limit).ScoreDocs
-                       .Select(hit => {
-                           var document = searcher.Doc(hit.Doc);
-                           var content = document.Get(TextField);
-                           var matches = FindMatches(reader, hit.Doc, search, writer.Analyzer, content);
+        return hits.ScoreDocs
+                   .Select(hit => {
+                       var document = searcher.Doc(hit.Doc);
+                       var content = document.Get(TextField);
+                       var matches = FindMatches(reader, hit.Doc, search, writer.Analyzer, content);
 
-                           return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField), hit.Score,
-                                                Snippet.Create(content, matches));
-                       })
-                       .ToList();
+                       float? score = onlyExclusions ? null : hit.Score;
+
+                       return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField), score,
+                                            Snippet.Create(content, matches));
+                   })
+                   .ToList();
     }
 
     /// <summary>

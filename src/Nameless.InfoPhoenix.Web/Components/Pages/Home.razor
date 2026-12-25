@@ -85,7 +85,9 @@
                             <MudText Typo="Typo.subtitle1" HtmlTag="@headingTag" Style="overflow-wrap: anywhere;">
                                 <a href="@($"documents/{result.DocumentId}?q={Uri.EscapeDataString(_searchedText)}")" target="_blank">@result.FileName</a>
                             </MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Style="white-space: nowrap;">@L["Search_Relevance", result.Relevance]</MudText>
+                            @if (result.Relevance is { } relevance) {
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Style="white-space: nowrap;">@L["Search_Relevance", relevance]</MudText>
+                            }
                         </div>
                         <MudText Typo="Typo.caption" Color="Color.Secondary" Style="overflow-wrap: anywhere;">
                             @result.CollectionName · @L["Search_IndexedOn", result.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy")]

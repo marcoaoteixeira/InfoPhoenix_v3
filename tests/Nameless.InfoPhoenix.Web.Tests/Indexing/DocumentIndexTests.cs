@@ -204,6 +204,11 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("Coleção.txt", "colecao")]
     [InlineData("Meu_Contratinho.pdf", "%contrat%")]
     [InlineData("Coleção.txt", "colec%")]
+    [InlineData("relatorio_2024.pdf", "relat%")]
+    [InlineData("relatorio_2024.pdf", "2024%")]
+    [InlineData("relatorio_2024.pdf", "%2024")]
+    [InlineData("relatorio_2024.pdf", "relatorio_2%")]
+    [InlineData("relatorio_2024.pdf", "\"relatorio 2024\"")]
     public void Search_WhenOnlyTheFileNameMatches_ThenGivesTheBeginningOfTheText(string fileName, string search) {
         // arrange
         using var index = new DocumentIndex(_paths);
@@ -547,6 +552,28 @@ public sealed class DocumentIndexTests : IDisposable {
         Assert.NotEmpty(hits!);
         Assert.Equal(index.Search(equivalent, 10)!.Select(hit => (hit.DocumentId, hit.Score)),
                      hits!.Select(hit => (hit.DocumentId, hit.Score)));
+    }
+
+    [Theory]
+    [InlineData("-casa")]
+    [InlineData("-contrat%")]
+    public void Search_WhenTheSearchOnlyExcludes_ThenGivesTheOtherDocumentsByFileName(string search) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "Zebra.txt", "banana");
+        Add(index, "azul.txt", "casa contrato");
+        Add(index, "Ágata.txt", "banana");
+        Add(index, "abacate.txt", "banana");
+
+        // act
+        var hits = index.Search(search, 10)!;
+        var limited = index.Search(search, 2)!;
+
+        // assert
+        Assert.Equal(["abacate.txt", "Ágata.txt", "Zebra.txt"], hits.Select(hit => hit.FileName));
+        Assert.All(hits, hit => Assert.Null(hit.Score));
+        Assert.All(hits, hit => Assert.Equal([new SnippetPart("banana", IsMatch: false)], hit.Snippet));
+        Assert.Equal(["abacate.txt", "Ágata.txt"], limited.Select(hit => hit.FileName));
     }
 
     [Fact]

@@ -60,9 +60,11 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     }
 
     [Theory]
-    [InlineData(200, false)]
-    [InlineData(201, true)]
-    public async Task SearchAsync_WhenManyDocumentsMatch_ThenGivesUpTo200AndTellsIfThereAreMore(int count, bool hasMore) {
+    [InlineData("contrato", 200, false)]
+    [InlineData("contrato", 201, true)]
+    [InlineData("-jornal", 201, true)]
+    public async Task SearchAsync_WhenManyDocumentsMatch_ThenGivesUpTo200AndTellsIfThereAreMore(string search, int count,
+                                                                                                bool hasMore) {
         // arrange
         var collectionId = await AddCollectionAsync("A", position: 0);
         var rows = Enumerable.Range(0, count)
@@ -75,11 +77,24 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         }
 
         // act
-        var results = await Service.SearchAsync("contrato");
+        var results = await Service.SearchAsync(search);
 
         // assert
         Assert.Equal(200, results!.Items.Count);
         Assert.Equal(hasMore, results.HasMore);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenTheSearchOnlyExcludes_ThenGivesNoRelevance() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, "um.txt", "banana");
+
+        // act
+        var results = await Service.SearchAsync("-contrato");
+
+        // assert
+        Assert.Null(Assert.Single(results!.Items).Relevance);
     }
 
     [Fact]
