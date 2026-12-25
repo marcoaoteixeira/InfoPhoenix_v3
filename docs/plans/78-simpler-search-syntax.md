@@ -29,10 +29,14 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
     // Without a letter or digit next to it, % would find every word.
     [GeneratedRegex(@"(?<![\w%])%+(?![\w%])")]
     private static partial Regex LoneWildcard();
+
+    // The dot between % and a letter.
+    [GeneratedRegex(@"(?<=%)\.(?=\p{L})")]
+    private static partial Regex WildcardExtensionDot();
 }
 ```
 
-1. Each match of `Term` is a term. In a word, `LoneWildcard` is removed first.
+1. Each match of `Term` is a term. In a word, `LoneWildcard` is removed first, and `WildcardExtensionDot` then becomes a space.
 2. **Without `%`, and in quotes:** `GetTerms` with the `text` field, as today, gives the stems and their positions.
 3. **With `%`:** `%` becomes the letter `ǀ` (U+01C0), `GetTerms` runs with the `wholeText` field, and `ǀ` becomes `*`. The analyzer keeps that
    letter inside the word and does not change it, so case, accents and punctuation need no code of their own (verified).
@@ -56,6 +60,7 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
 | `%`, `-`, `-%`, `- %`, `""`, `de`, `-de`, `"de"` | nothing |
 | `100 %`, `relatorio.%`, `%.pdf`, `12/03/%` | `100`, `relatorio`, `pdf`, `12/03`: a `%` that touches no letter or digit is ignored |
 | `50%` | words that start with "50" |
+| `relat%.pdf` | one term: a word that starts with "relat" followed by "pdf" |
 | `con*ato%`, `a\b%` | `*`, `?` and `\` separate words, as everywhere in the search. Nothing to escape. |
 
 **Distinct terms:** two terms are the same when the analysis gives the same words, so `contrato contratos Contrato "contrato"` is one.
@@ -248,6 +253,7 @@ AC numbers follow the order in the ticket.
 - `guarda-chuva` no longer finds a document with "guarda" and "chuva" apart. It is one term.
 - `%` finds whole words only as they are written, without stop words: `%om` does not find "com".
 - `txt%` finds every `.txt` file, because the extension is part of the name.
+- `relat%.pdf` does not find "relatorio 2024.pdf": the extension must come right after the word.
 - In a term with `%`, the words without it are found only as written too: in `contratos-2024%`, "contratos" does not find "contrato".
 - A term with `%` and a stop word in the middle also finds its words with nothing between them: `casa-de-pra%` finds "casa praia", without
   marking it.
