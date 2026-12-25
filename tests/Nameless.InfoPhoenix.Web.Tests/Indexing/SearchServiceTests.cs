@@ -60,9 +60,11 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     }
 
     [Theory]
-    [InlineData(200, false)]
-    [InlineData(201, true)]
-    public async Task SearchAsync_WhenManyDocumentsMatch_ThenGivesUpTo200AndTellsIfThereAreMore(int count, bool hasMore) {
+    [InlineData("contrato", 200, false)]
+    [InlineData("contrato", 201, true)]
+    [InlineData("-jornal", 201, true)]
+    public async Task SearchAsync_WhenManyDocumentsMatch_ThenGivesUpTo200AndTellsIfThereAreMore(string search, int count,
+                                                                                                bool hasMore) {
         // arrange
         var collectionId = await AddCollectionAsync("A", position: 0);
         var rows = Enumerable.Range(0, count)
@@ -75,11 +77,24 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         }
 
         // act
-        var results = await Service.SearchAsync("contrato");
+        var results = await Service.SearchAsync(search);
 
         // assert
         Assert.Equal(200, results!.Items.Count);
         Assert.Equal(hasMore, results.HasMore);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenTheSearchOnlyExcludes_ThenGivesNoRelevance() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, "um.txt", "banana");
+
+        // act
+        var results = await Service.SearchAsync("-contrato");
+
+        // assert
+        Assert.Null(Assert.Single(results!.Items).Relevance);
     }
 
     [Fact]
@@ -197,40 +212,53 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     }
 
     [Theory]
-    [InlineData("alvo", "alvo")]
-    [InlineData("alvo beta gama delta", "alvo_beta_gama_delta")]
-    public async Task SearchAsync_WhenTermsAreEmphasized_ThenTheirDocumentsComeFirst(string words, string fileName) {
+    [InlineData("alvo praia barco", "alvo", "alvo praia")]
+    [InlineData("\"casa de praia\" alv% barco", "casa de praia", "casa de praia alvo")]
+    public async Task SearchAsync_WhenADocumentHasMoreTerms_ThenItComesFirst(string search, string one, string two) {
         // arrange
         var collectionId = await AddCollectionAsync("A", position: 0);
-        await AddDocumentAsync(collectionId, $"{fileName}.txt", string.Join(' ', Enumerable.Repeat(words, 50)));
-        await AddDocumentAsync(collectionId, "um.txt", $"{words} praia" + string.Concat(Enumerable.Repeat(" banana", 4_000)));
-        await AddDocumentAsync(collectionId, "dois.txt", $"{words} barco" + string.Concat(Enumerable.Repeat(" banana", 500)));
+        var otherWords = string.Concat(Enumerable.Repeat(" banana", 4_000));
+        await AddDocumentAsync(collectionId, $"{one}.txt", string.Join(' ', Enumerable.Repeat(one, 50)));
+        await AddDocumentAsync(collectionId, "dois.txt", two + otherWords);
+        await AddDocumentAsync(collectionId, "barco.txt", two + otherWords); // the third term is only in the name
 
         // act
-        var results = await Service.SearchAsync($"{words} +(praia;barco)");
+        var results = await Service.SearchAsync(search);
 
         // assert
-        Assert.Equal(["dois.txt", "um.txt", $"{fileName}.txt"], results!.Items.Select(result => result.FileName));
+        Assert.Equal(["barco.txt", "dois.txt", $"{one}.txt"], results!.Items.Select(result => result.FileName));
         Assert.Equal(100, results.Items[0].Relevance);
         var relevances = results.Items.Select(result => result.Relevance).ToList();
         Assert.Equal(relevances.OrderDescending(), relevances);
     }
 
     [Fact]
-    public async Task SearchAsync_WhenNoDocumentHasTheEmphasizedTerm_ThenTheResultsAreTheSame() {
+    public async Task SearchAsync_WhenFewerTermsScoreTheirMost_ThenTheDocumentWithMoreStillComesFirst() {
         // arrange
         var collectionId = await AddCollectionAsync("A", position: 0);
-        await AddDocumentAsync(collectionId, "um.txt", "alvo banana caqui");
-        await AddDocumentAsync(collectionId, "dois.txt", "alvo alvo banana");
-        await AddDocumentAsync(collectionId, "tres.txt", "alvo alvo alvo");
+        var otherWords = string.Concat(Enumerable.Repeat(" banana", 4_000));
+        await AddDocumentAsync(collectionId, "alvo praia.txt", string.Join(' ', Enumerable.Repeat("alvo praia", 50)));
+        await AddDocumentAsync(collectionId, "tres.txt", "alvo praia barco" + otherWords);
 
         // act
-        var without = await Service.SearchAsync("alvo");
-        var with = await Service.SearchAsync("alvo +(inexistente)");
+        var results = await Service.SearchAsync("alvo praia barco");
 
         // assert
-        Assert.Equal(without!.Items.Select(result => (result.DocumentId, result.Relevance)),
-                     with!.Items.Select(result => (result.DocumentId, result.Relevance)));
+        Assert.Equal(["tres.txt", "alvo praia.txt"], results!.Items.Select(result => result.FileName));
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenAWildcardFindsSeveralWords_ThenItCountsAsOneTerm() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddDocumentAsync(collectionId, "tres.txt", "contrato contratante contratado");
+        await AddDocumentAsync(collectionId, "dois.txt", "contrato aluguel banana");
+
+        // act
+        var results = await Service.SearchAsync("contrat% aluguel");
+
+        // assert
+        Assert.Equal(["dois.txt", "tres.txt"], results!.Items.Select(result => result.FileName));
     }
 
     [Fact]
@@ -243,7 +271,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         await AddDocumentAsync(collectionId, "contrato.txt", "banana banana banana banana");
 
         // act
-        var results = await Service.SearchAsync("*(contrat)");
+        var results = await Service.SearchAsync("%contrat%");
 
         // assert
         Assert.Equal(["contrato.txt", "tres.txt", "duas.txt", "uma.txt"], results!.Items.Select(result => result.FileName));
@@ -263,7 +291,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
 
         // act
         var word = await Service.SearchAsync("contrato");
-        var part = await Service.SearchAsync("*(contrat)");
+        var part = await Service.SearchAsync("%contrat%");
 
         // assert
         Assert.Equal(4, word!.Items.Count);
@@ -272,25 +300,23 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     }
 
     [Theory]
-    [InlineData("-(casa)", false)]
-    [InlineData("+(casa) -(praia)", false)]
-    [InlineData("+()", false)]
-    [InlineData("de +(casa)", false)]
-    [InlineData("-(garagem", true)]
-    [InlineData("*()", false)]
-    [InlineData("*(;)", false)]
-    [InlineData("*(*)", false)]
-    [InlineData("*(.)", false)]
-    [InlineData("*(de)", false)]
-    [InlineData("*(contrat)", true)]
-    [InlineData("*(contrat", true)]
-    [InlineData("contrato *()", true)]
-    public void HasWords_ThenTellsIfThereIsAWordOutsideThePatterns(string search, bool expected) {
+    [InlineData("de", false)]
+    [InlineData("-de", false)]
+    [InlineData("\"de\"", false)]
+    [InlineData("-", false)]
+    [InlineData("%", false)]
+    [InlineData("-%", false)]
+    [InlineData("\"\"", false)]
+    [InlineData("casa", true)]
+    [InlineData("-casa", true)]
+    [InlineData("%a", true)]
+    [InlineData("-\"casa\"", true)]
+    public void HasTerms_ThenTellsIfThereIsSomethingToSearchForOrToExclude(string search, bool expected) {
         // act
-        var hasWords = SearchService.HasWords(search);
+        var hasTerms = SearchService.HasTerms(search);
 
         // assert
-        Assert.Equal(expected, hasWords);
+        Assert.Equal(expected, hasTerms);
     }
 
     private static DocumentFile Row(Guid collectionId, string fileName) => new() {

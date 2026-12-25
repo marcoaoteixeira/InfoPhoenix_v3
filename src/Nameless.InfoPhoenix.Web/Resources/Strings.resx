@@ -23,18 +23,18 @@
   <data name="Search_Title" xml:space="preserve"><value>Pesquisa</value></data>
   <data name="Search_Description" xml:space="preserve"><value>Pesquise em todas as coleções de documentos.</value></data>
   <data name="Search_Field" xml:space="preserve"><value>Texto da pesquisa</value></data>
-  <data name="Search_Help" xml:space="preserve"><value>*(contrat; alug) encontra os documentos com qualquer uma dessas partes de palavra, como em "subcontratado" ou "aluguel". Junto com palavras ou com *(), +(aluguel; casa de praia) mostra primeiro os documentos com qualquer um dos termos, e -(garagem) deixa de fora os documentos com o termo.</value></data>
-  <data name="Search_WordRequired" xml:space="preserve"><value>Digite também uma palavra para pesquisar, fora de +() e -(), ou uma parte de palavra em *(). Palavras como "de" e "com" não contam.</value></data>
+  <data name="Search_Help" xml:space="preserve"><value>Encontra os documentos com qualquer um dos termos; os que têm mais termos vêm primeiro. Use aspas para uma expressão ("casa de praia"), % no lugar de qualquer parte de uma palavra (contrat%, %ilha) e - antes de um termo para deixá-lo de fora (-garagem).</value></data>
+  <data name="Search_WordRequired" xml:space="preserve"><value>Digite ao menos uma palavra para pesquisar ou deixar de fora. Palavras como "de" e "com" não contam.</value></data>
   <data name="Search_Submit" xml:space="preserve"><value>Pesquisar</value></data>
   <data name="Search_CountOne" xml:space="preserve"><value>1 documento encontrado.</value></data>
   <data name="Search_Count" xml:space="preserve"><value>{0} documentos encontrados.</value></data>
-  <data name="Search_CountMax" xml:space="preserve"><value>Há mais de {0} documentos. Mostrando só os {0} mais relevantes.</value></data>
+  <data name="Search_CountMax" xml:space="preserve"><value>Há mais de {0} documentos. Mostrando só os {0} primeiros.</value></data>
   <data name="Search_IndexedOn" xml:space="preserve"><value>Indexado em {0}</value></data>
   <data name="Search_Relevance" xml:space="preserve"><value>Relevância: {0}%</value></data>
   <data name="Search_View" xml:space="preserve"><value>Exibição dos resultados</value></data>
   <data name="Search_ViewList" xml:space="preserve"><value>Lista</value></data>
   <data name="Search_ViewGroups" xml:space="preserve"><value>Por coleção</value></data>
-  <data name="Search_NothingFound" xml:space="preserve"><value>Nenhum documento encontrado. Tente outras palavras ou menos palavras.</value></data>
+  <data name="Search_NothingFound" xml:space="preserve"><value>Nenhum documento encontrado. Tente outras palavras.</value></data>
   <data name="Search_NothingIndexed" xml:space="preserve"><value>Nenhum documento foi indexado ainda. Indexe uma coleção na página Coleções.</value></data>
   <data name="Search_Failed" xml:space="preserve"><value>Não foi possível pesquisar. Feche e abra o InfoPhoenix e tente novamente.</value></data>
   <data name="Document_Title" xml:space="preserve"><value>Documento</value></data>

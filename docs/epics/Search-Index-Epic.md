@@ -5,8 +5,8 @@
 | Tracker | [#48](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/48) |
 | Project/Repo | GitHub `marcoaoteixeira/InfoPhoenix_v3` |
 | Owner | marcoaoteixeira |
-| Status | Refined into tickets #49–#56 |
-| Updated | 2026-12-23 |
+| Status | Refined into tickets #49–#56. The syntax was replaced by #78. |
+| Updated | 2026-12-25 |
 
 > This draft contains only what is confirmed by the product owner, sources, or existing tickets.
 > Anything not confirmed is listed under **Open questions** rather than assumed. Work proceeds part by part.
@@ -27,7 +27,7 @@ D1–D12 come from the owner's request, the others from the questions named.
 | D1 | **The search page is the landing page.** |
 | D2 | **The search is not dynamic:** the user types and clicks "Pesquisar". |
 | D3 | **The search box offers the last X search terms that had results (more than 0).** X is configurable. |
-| D4 | **Patterns:** `+(a;b)` emphasis, `-(a;b)` exclusion, `*(a;b)` contains; `;` separates terms. Words outside parentheses are exact terms. |
+| ~~D4~~ | ~~Patterns: `+(a;b)` emphasis, `-(a;b)` exclusion, `*(a;b)` contains; `;` separates terms. Words outside parentheses are exact terms.~~ **Superseded by D35–D38.** |
 | D5 | **Results are cards** with document name, collection, last indexed date and, if possible, relevance as a percentage. |
 | ~~D6~~ | ~~Virtual paging, if possible.~~ **Superseded by D21.** |
 | D7 | **Results are shown as a list or grouped by collection.** The user chooses, and the choice is remembered. |
@@ -36,11 +36,11 @@ D1–D12 come from the owner's request, the others from the questions named.
 | D10 | **The full path is easy to find,** and a click on it copies it to the clipboard. |
 | D11 | **The document is shown in full** ("inteiro teor"). To investigate: a plugin, or converting to HTML or Markdown while indexing. |
 | D12 | **The terms found are highlighted in yellow,** like a marker pen. |
-| D13 | **A word outside parentheses must be there, in any form,** as today: `contratos` also finds "contrato". This is what "exact term" in D4 means. (Q1.1) |
-| D14 | **Several words outside parentheses are all required,** anywhere in the document, as today. (Q1.2) |
-| D15 | **`*(a;b)` finds parts of words:** `*(contrat)` finds "contrato", "contratante" and "subcontratado". With several terms, one is enough. (Q1.3) |
-| D16 | **`+(a;b)` is optional:** documents with the terms come first, and no document is removed. (Q1.4) |
-| D17 | **A search with only exclusions asks for at least one term to search for.** (Q1.5) |
+| D13 | **A word outside parentheses must be there, in any form,** as today: `contratos` also finds "contrato". This is what "exact term" in D4 means. (Q1.1) Since D35, it need not be there. |
+| ~~D14~~ | ~~Several words outside parentheses are all required, anywhere in the document, as today. (Q1.2)~~ **Superseded by D35.** |
+| ~~D15~~ | ~~`*(a;b)` finds parts of words: `*(contrat)` finds "contrato", "contratante" and "subcontratado". With several terms, one is enough. (Q1.3)~~ **Superseded by D37.** |
+| ~~D16~~ | ~~`+(a;b)` is optional: documents with the terms come first, and no document is removed. (Q1.4)~~ **Superseded by D35.** |
+| ~~D17~~ | ~~A search with only exclusions asks for at least one term to search for. (Q1.5)~~ **Superseded by D39.** |
 | D18 | **A pattern typed wrong is read as common words,** never an error. (Q1.5) |
 | D19 | **10 recent searches by default,** changed in Settings; 0 turns them off. (Q1.6) |
 | D20 | **No button to clear the recent searches.** (Q1.6) |
@@ -52,12 +52,18 @@ D1–D12 come from the owner's request, the others from the questions named.
 | D26 | **A ticket investigates showing the original layout** (viewer or conversion). (Q3.1) |
 | D27 | **Button "Abrir arquivo original"** opens the file in its own program. (Q3.2) |
 | D28 | **File changed, moved or deleted after indexing:** the indexed text is shown with a notice. (Q3.3) |
-| D29 | **Highlighted: common words, `+()` and `*()` terms,** in any form. (Q3.4) |
+| ~~D29~~ | ~~Highlighted: common words, `+()` and `*()` terms, in any form. (Q3.4)~~ **Superseded by D40.** |
 | D30 | **The page opens at the first match,** with previous and next buttons. (Q3.5) |
 | D31 | **The search may be in the address of the new tab,** and so in the browser history. (Q3.6) |
-| D32 | **For `*(contrat)`, the whole word is highlighted:** "contratante". (Q3.4b) |
+| ~~D32~~ | ~~For `*(contrat)`, the whole word is highlighted: "contratante". (Q3.4b)~~ **Superseded by D40.** |
 | D33 | **A short help text below the search box** explains the patterns. (PO question) |
-| D34 | **A term with spaces in `+()` or `-()` is a phrase;** in `*()`, each word counts as its own term. (PO question) |
+| ~~D34~~ | ~~A term with spaces in `+()` or `-()` is a phrase; in `*()`, each word counts as its own term. (PO question)~~ **Superseded by D36.** |
+| D35 | **One term is enough to find a document,** and documents with more of the distinct terms come first. Emphasis is gone. (#78) |
+| D36 | **Text in double quotes is one expression,** which counts as one term. (#78) |
+| D37 | **`%` stands for any characters, or none,** anywhere in a term. (#78) |
+| D38 | **`-` right before a term or an expression excludes it.** (#78) |
+| D39 | **A search with only exclusions shows all the other documents,** by file name, without a percentage. (#78) |
+| D40 | **Highlighted: terms, expressions and the whole word found by `%`,** never excluded terms. (#78) |
 
 ## 3. Background (what exists today)
 
@@ -79,17 +85,17 @@ D1–D12 come from the owner's request, the others from the questions named.
 
 ## 4. Part 1 – Search box and patterns
 
-**Confirmed:** D1–D4, D13–D20.
+**Confirmed:** D1–D3, D13, D18–D20, D35–D39. The table below has the answers of the first version of the syntax.
 
 ### Model
 
 ```
-contrato aluguel +(reajuste) -(garagem;vaga) *(comerc;industri)
-    |                |            |               |
-    |                |            |               at least one, also as part of a word (D15)
-    |                |            none of them (D4)
-    |                optional, comes first (D16)
-    both required, in any form (D13, D14)
+contrato "casa de praia" comerc% -garagem
+    |            |          |        |
+    |            |          |        never in a document found (D38)
+    |            |          the start of a word (D37)
+    |            the words together, one term (D36)
+    one of the terms is enough, in any form (D13, D35); more of them come first
 ```
 
 ### Answered – Part 1
@@ -135,7 +141,7 @@ Contratos                                       <- group, expanded; best result 
 
 ## 6. Part 3 – Document page
 
-**Confirmed:** D8–D12, D25–D31.
+**Confirmed:** D8–D12, D25–D28, D30, D31, D40.
 
 ### Model
 
@@ -147,7 +153,7 @@ Card -- click --> new tab: document id + search (D8, D31)
   [Abrir arquivo original]  [< previous] [next >]   (D27, D30)
   ! The file changed after it was indexed.      <- only when it did (D28)
 
-  All the text, from the index (D25), with the terms in yellow (D12, D29)
+  All the text, from the index (D25), with the terms in yellow (D12, D40)
 ```
 
 ### Answered – Part 3

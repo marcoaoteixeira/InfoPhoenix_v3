@@ -3,10 +3,11 @@ using Nameless.InfoPhoenix.Web.Documents;
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
 /// <summary>
-///     A document found, with the name of its collection. <see cref="Relevance" /> is a percentage of the best result.
+///     A document found, with the name of its collection. <see cref="Relevance" /> is a percentage of the best result,
+///     or <see langword="null" /> when the search only excludes.
 /// </summary>
 public sealed record SearchResult(Guid DocumentId, string FileName, string CollectionName, DateTimeOffset IndexedAt,
-                                  int Relevance, IReadOnlyList<SnippetPart> Snippet);
+                                  int? Relevance, IReadOnlyList<SnippetPart> Snippet);
 
 /// <summary>
 ///     The results of a search; <see cref="HasMore" /> when only the most relevant ones are given.
@@ -25,13 +26,13 @@ public sealed class SearchService(DocumentIndex index, DocumentStore documents) 
     public const int MaxResults = 200;
 
     /// <summary>
-    ///     Whether a search has something to search for: a word outside <c>+()</c> and <c>-()</c>, or a part of a word in
-    ///     <c>*()</c>.
+    ///     Whether a search has something to search for, or to exclude.
     /// </summary>
-    public static bool HasWords(string text) {
+    public static bool HasTerms(string text) {
         using var analyzer = PortugueseText.CreateAnalyzer();
+        var search = SearchQuery.Parse(analyzer, text);
 
-        return SearchQuery.Parse(analyzer, text) is { Words.Count: > 0 } or { Parts.Count: > 0 };
+        return search.Terms.Count > 0 || search.Excluded.Count > 0;
     }
 
     /// <summary>
@@ -53,10 +54,13 @@ public sealed class SearchService(DocumentIndex index, DocumentStore documents) 
                          .Select(hit => {
                              var (collectionName, lastIndexedAt) = rows[hit.DocumentId];
 
+                             int? relevance = hit.Score is { } score && found[0].Score is { } best
+                                 ? Math.Max(1, (int)Math.Round(100 * score / best))
+                                 : null;
+
                              // A row has no date while its document is being indexed for the first time.
                              return new SearchResult(hit.DocumentId, hit.FileName, collectionName,
-                                                     lastIndexedAt ?? DateTimeOffset.UtcNow,
-                                                     Math.Max(1, (int)Math.Round(100 * hit.Score / found[0].Score)), hit.Snippet);
+                                                     lastIndexedAt ?? DateTimeOffset.UtcNow, relevance, hit.Snippet);
                          })
                          .ToList();
 

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.IO.Enumeration;
 using Lucene.Net.Analysis;
 using Lucene.Net.Analysis.TokenAttributes;
 using Lucene.Net.Documents;
@@ -15,7 +17,7 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 /// <summary>
 ///     A document found by <see cref="DocumentIndex.Search" />.
 /// </summary>
-public sealed record SearchHit(Guid DocumentId, string FileName, float Score, IReadOnlyList<SnippetPart> Snippet);
+public sealed record SearchHit(Guid DocumentId, string FileName, float? Score, IReadOnlyList<SnippetPart> Snippet);
 
 /// <summary>
 ///     The search index of the application. It is opened at first use, and changes are written to disk on
@@ -31,8 +33,14 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     internal const string WholeFileNameField = "wholeFileName";
     internal const string WholeTextField = "wholeText";
 
-    // The most a word can score in the text (BM25: k1 + 1), however often it is there.
+    // Only to sort by file name, as a person does: "Ágata" between "abacate" and "azul".
+    private const string FileNameOrderField = "fileNameOrder";
+
+    // The most a term can score in the text (BM25: k1 + 1), however often it is there.
     private const float FileNameScore = 2.2f;
+
+    // A little more than a term can score, in the text and the file name together.
+    private const float MaxTermScore = 5;
 
     // The character positions of each word, to find the matches for a snippet without analyzing the text again.
     private static readonly FieldType TextWithPositions = new(Lucene.Net.Documents.TextField.TYPE_STORED) {
@@ -53,8 +61,8 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
             new StoredField(FileNameField, fileName),
             new Field(TextField, text, TextWithPositions),
             new TextField(WholeTextField, text, Field.Store.NO),
-            // The whole name is enough for *(): a part of the other forms is inside one of its words.
-            new TextField(WholeFileNameField, fileName, Field.Store.NO)
+            new SortedDocValuesField(FileNameOrderField,
+                                     new BytesRef(CultureInfo.InvariantCulture.CompareInfo.GetSortKey(fileName).KeyData))
         };
 
         // Searchable as a whole and word by word: the analyzer keeps "relatorio_2024" and "ata.txt" as one word.
@@ -62,6 +70,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
         foreach (var name in names) {
             document.Add(new TextField(FileNameField, name, Field.Store.NO));
+            document.Add(new TextField(WholeFileNameField, name, Field.Store.NO));
         }
 
         _writer.Value.UpdateDocument(new Term(DocumentIdField, documentId.ToString()), document);
@@ -103,8 +112,9 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     }
 
     /// <summary>
-    ///     The documents that have all the words of a text, in their text or file name, by relevance, including changes
-    ///     not yet committed. The parts of words in <c>*()</c> count together as one more word.
+    ///     The documents that have any of the terms of a search, in their text or file name, and none of the excluded
+    ///     ones, including changes not yet committed. Those with more of the terms come first, then by relevance. With
+    ///     only excluded terms, all the others are given by file name, without a score.
     ///     <see langword="null" /> when the index is empty.
     /// </summary>
     public IReadOnlyList<SearchHit>? Search(string text, int limit) {
@@ -117,46 +127,43 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
 
         // Built from the terms, not by the parser of Lucene: no text can be invalid.
         var search = SearchQuery.Parse(writer.Analyzer, text);
-        var words = new BooleanQuery(); // without words it finds nothing
+        var query = new BooleanQuery(); // without terms it finds nothing
 
-        foreach (var word in search.Words) {
-            words.Add(new BooleanQuery {
-                { CreateQuery(TextField, word), Occur.SHOULD },
-                { new ConstantScoreQuery(CreateQuery(FileNameField, word)) { Boost = FileNameScore }, Occur.SHOULD }
-            }, Occur.MUST);
+        foreach (var term in search.Terms) {
+            query.Add(CreateQuery(TextField, term), Occur.SHOULD);
+            query.Add(new ConstantScoreQuery(CreateQuery(FileNameField, term)) { Boost = FileNameScore }, Occur.SHOULD);
+
+            // For each term found, more than all the other terms can score: a document with more of them comes first.
+            query.Add(new ConstantScoreQuery(Anywhere(term)) { Boost = MaxTermScore * (search.Terms.Count - 1) }, Occur.SHOULD);
         }
 
-        if (search.Parts.Count > 0) {
-            words.Add(new BooleanQuery {
-                { Containing(WholeTextField, search.Parts), Occur.SHOULD },
-                { new ConstantScoreQuery(Containing(WholeFileNameField, search.Parts)) { Boost = FileNameScore }, Occur.SHOULD }
-            }, Occur.MUST);
+        foreach (var term in search.Excluded) {
+            query.Add(Anywhere(term), Occur.MUST_NOT);
         }
 
-        var query = new BooleanQuery { { words, Occur.MUST } };
+        var onlyExclusions = search.Terms.Count == 0 && search.Excluded.Count > 0;
 
-        if (search.Excluded.Count > 0) {
-            query.Add(AnyOf(search.Excluded), Occur.MUST_NOT);
+        if (onlyExclusions) {
+            query.Add(new MatchAllDocsQuery(), Occur.MUST);
         }
 
         var searcher = new IndexSearcher(reader) { Similarity = new WordSimilarity() };
+        var hits = onlyExclusions
+            ? searcher.Search(query, limit, new Sort(new SortField(FileNameOrderField, SortFieldType.STRING)))
+            : searcher.Search(query, limit);
 
-        if (search.Emphasized.Count > 0) {
-            // As much as the best document scores without it, so that the emphasized ones always come first.
-            var best = searcher.Search(query, 1).MaxScore;
-            query.Add(new ConstantScoreQuery(AnyOf(search.Emphasized)) { Boost = best }, Occur.SHOULD);
-        }
+        return hits.ScoreDocs
+                   .Select(hit => {
+                       var document = searcher.Doc(hit.Doc);
+                       var content = document.Get(TextField);
+                       var matches = FindMatches(reader, hit.Doc, search, writer.Analyzer, content);
 
-        return searcher.Search(query, limit).ScoreDocs
-                       .Select(hit => {
-                           var document = searcher.Doc(hit.Doc);
-                           var content = document.Get(TextField);
-                           var matches = FindMatches(reader, hit.Doc, search, writer.Analyzer, content);
+                       float? score = onlyExclusions ? null : hit.Score;
 
-                           return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField), hit.Score,
-                                                Snippet.Create(content, matches));
-                       })
-                       .ToList();
+                       return new SearchHit(Guid.Parse(document.Get(DocumentIdField)), document.Get(FileNameField), score,
+                                            Snippet.Create(content, matches));
+                   })
+                   .ToList();
     }
 
     /// <summary>
@@ -192,52 +199,54 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         _writer.Value.Directory.Dispose();
     }
 
-    private static PhraseQuery CreateQuery(string field, Phrase phrase) {
+    // The words of a term together, in the text or the file name.
+    private static Query CreateQuery(string field, Phrase term) {
+        if (SearchQuery.HasWildcard(term)) {
+            var wholeField = field == TextField ? WholeTextField : WholeFileNameField;
+
+            // As spans, all the words found score together like one word, and have no limit in number.
+            return new SpanNearQuery([.. term.Select(word => new SpanMultiTermQueryWrapper<WildcardQuery>(
+                new WildcardQuery(new Term(wholeField, word.Term))))], term[^1].Position - term.Count + 1, inOrder: true);
+        }
+
         var query = new PhraseQuery();
 
-        foreach (var (term, position) in phrase) {
-            query.Add(new Term(field, term), position);
+        foreach (var (word, position) in term) {
+            query.Add(new Term(field, word), position);
         }
 
         return query;
     }
 
-    // The words with one of the parts. As spans, they score together like one word, and have no limit in number.
-    private static SpanOrQuery Containing(string field, IEnumerable<string> parts) {
-        return new SpanOrQuery([.. parts.Select(part => new SpanMultiTermQueryWrapper<WildcardQuery>(
-            new WildcardQuery(new Term(field, $"*{part}*"))))]);
-    }
+    // The documents with a term, in the text or the file name.
+    private static BooleanQuery Anywhere(Phrase term) => new() {
+        { CreateQuery(TextField, term), Occur.SHOULD },
+        { CreateQuery(FileNameField, term), Occur.SHOULD }
+    };
 
-    // The documents with at least one of the phrases, in the text or the file name.
-    private static BooleanQuery AnyOf(IEnumerable<Phrase> phrases) {
-        var query = new BooleanQuery();
-
-        foreach (var phrase in phrases) {
-            query.Add(CreateQuery(TextField, phrase), Occur.SHOULD);
-            query.Add(CreateQuery(FileNameField, phrase), Occur.SHOULD);
-        }
-
-        return query;
-    }
-
-    // Where the words, the emphasized terms and the words with a part are in the text of a document, in order and without
-    // overlaps. A term of several words is one match.
+    // Where the terms are in the text of a document, in order and without overlaps. A term of several words is one match.
     private static List<(int Start, int End)> FindMatches(IndexReader reader, int document, SearchQuery search,
                                                           Analyzer analyzer, string text) {
         var found = new List<(int Start, int End)>();
+        IReadOnlyList<(string Term, int Position, int Start, int End)>? wholeWords = null;
 
-        foreach (var phrase in search.Words.Concat(search.Emphasized)) {
-            var places = phrase.Select(word => FindPlaces(reader, document, word.Term)).ToList();
+        foreach (var term in search.Terms) {
+            List<Dictionary<int, (int Start, int End)>> places;
+
+            if (SearchQuery.HasWildcard(term)) {
+                // The text is analyzed again: positions of whole words in the index would take more space, and one
+                // lookup for each word found in each result.
+                wholeWords ??= PortugueseText.GetTerms(analyzer, text, WholeTextField);
+                places = term.Select(word => FindPlaces(wholeWords, word.Term)).ToList();
+            } else {
+                places = term.Select(word => FindPlaces(reader, document, word.Term)).ToList();
+            }
 
             foreach (var (position, first) in places[0]) {
-                if (phrase.Zip(places).All(word => word.Second.ContainsKey(position + word.First.Position))) {
-                    found.Add((first.Start, places[^1][position + phrase[^1].Position].End));
+                if (term.Zip(places).All(word => word.Second.ContainsKey(position + word.First.Position))) {
+                    found.Add((first.Start, places[^1][position + term[^1].Position].End));
                 }
             }
-        }
-
-        if (search.Parts.Count > 0) {
-            found.AddRange(FindParts(analyzer, text, search.Parts));
         }
 
         found.Sort();
@@ -254,27 +263,11 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
         return matches;
     }
 
-    // Where the words with one of the parts are. The text is analyzed again: positions of whole words in the index would
-    // take more space, and one lookup for each word found in each result.
-    private static List<(int Start, int End)> FindParts(Analyzer analyzer, string text, IReadOnlyList<string> parts) {
-        using var stream = analyzer.GetTokenStream(WholeTextField, text);
-        var term = stream.AddAttribute<ICharTermAttribute>();
-        var offset = stream.AddAttribute<IOffsetAttribute>();
-        var places = new List<(int Start, int End)>();
-
-        stream.Reset();
-
-        while (stream.IncrementToken()) {
-            var word = term.ToString()!;
-
-            if (parts.Any(part => word.Contains(part, StringComparison.Ordinal))) {
-                places.Add((offset.StartOffset, offset.EndOffset));
-            }
-        }
-
-        stream.End();
-
-        return places;
+    // Where the whole words that match a pattern are, by their position among the words.
+    private static Dictionary<int, (int Start, int End)> FindPlaces(
+        IEnumerable<(string Term, int Position, int Start, int End)> words, string pattern) {
+        return words.Where(word => FileSystemName.MatchesSimpleExpression(pattern, word.Term, ignoreCase: false))
+                    .ToDictionary(word => word.Position, word => (word.Start, word.End));
     }
 
     // Where a term is in the text of a document, by its position among the words.
@@ -297,7 +290,7 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     private sealed class WordSimilarity : BM25Similarity {
         protected override float Idf(long docFreq, long numDocs) => 1;
 
-        // For the spans of *(): by default, the weights of all the words found would add up, and each place would
+        // For the spans of %: by default, the weights of all the words found would add up, and each place would
         // count half.
         public override Explanation IdfExplain(CollectionStatistics collectionStats, TermStatistics[] termStats) => new(1, "");
 

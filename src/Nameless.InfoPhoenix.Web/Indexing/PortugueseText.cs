@@ -17,22 +17,23 @@ internal static class PortugueseText {
     public static Analyzer CreateAnalyzer() => new PortugueseAnalyzer();
 
     /// <summary>
-    ///     The terms of a text in order, as the analyzer writes them in the index, with their positions from the first one.
-    ///     Stop words are left out, but count in the positions.
+    ///     The terms of a text in order, as the analyzer writes them in the index for a field, with their positions from
+    ///     the first one and where each is in the text. Stop words are left out, but count in the positions.
     /// </summary>
-    public static IReadOnlyList<(string Term, int Position)> GetTerms(Analyzer analyzer, string text,
-                                                                     string field = DocumentIndex.TextField) {
+    public static IReadOnlyList<(string Term, int Position, int Start, int End)> GetTerms(Analyzer analyzer, string text,
+                                                                                          string field) {
         using var stream = analyzer.GetTokenStream(field, text);
         var term = stream.AddAttribute<ICharTermAttribute>();
         var increment = stream.AddAttribute<IPositionIncrementAttribute>();
-        var terms = new List<(string Term, int Position)>();
+        var offset = stream.AddAttribute<IOffsetAttribute>();
+        var terms = new List<(string Term, int Position, int Start, int End)>();
         var position = 0;
 
         stream.Reset();
 
         while (stream.IncrementToken()) {
             position = terms.Count == 0 ? 0 : position + increment.PositionIncrement;
-            terms.Add((term.ToString()!, position));
+            terms.Add((term.ToString()!, position, offset.StartOffset, offset.EndOffset));
         }
 
         stream.End();
@@ -50,7 +51,7 @@ internal static class PortugueseText {
             stream = new ASCIIFoldingFilter(stream);
             stream = new StopFilter(LuceneVersion.LUCENE_48, stream, BrazilianAnalyzer.DefaultStopSet);
 
-            // Parts of words are searched in whole words, not in stems.
+            // A term with % is searched in whole words, not in stems.
             if (fieldName is DocumentIndex.WholeTextField or DocumentIndex.WholeFileNameField) {
                 return new TokenStreamComponents(tokenizer, stream);
             }
