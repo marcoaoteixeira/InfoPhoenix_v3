@@ -233,6 +233,21 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     }
 
     [Fact]
+    public async Task SearchAsync_WhenFewerTermsScoreTheirMost_ThenTheDocumentWithMoreStillComesFirst() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        var otherWords = string.Concat(Enumerable.Repeat(" banana", 4_000));
+        await AddDocumentAsync(collectionId, "alvo praia.txt", string.Join(' ', Enumerable.Repeat("alvo praia", 50)));
+        await AddDocumentAsync(collectionId, "tres.txt", "alvo praia barco" + otherWords);
+
+        // act
+        var results = await Service.SearchAsync("alvo praia barco");
+
+        // assert
+        Assert.Equal(["tres.txt", "alvo praia.txt"], results!.Items.Select(result => result.FileName));
+    }
+
+    [Fact]
     public async Task SearchAsync_WhenAWildcardFindsSeveralWords_ThenItCountsAsOneTerm() {
         // arrange
         var collectionId = await AddCollectionAsync("A", position: 0);

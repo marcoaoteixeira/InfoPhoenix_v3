@@ -213,6 +213,7 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("relatorio_2024.pdf", "relat%.pdf")]
     [InlineData("relatorio_2024.pdf", "2024%.pdf")]
     [InlineData("relatorio 2024.pdf", "2024%.pdf")]
+    [InlineData("casa_de_praia.pdf", "casa-de-pra%")]
     public void Search_WhenOnlyTheFileNameMatches_ThenGivesTheBeginningOfTheText(string fileName, string search) {
         // arrange
         using var index = new DocumentIndex(_paths);
@@ -671,6 +672,7 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("valor 1.234,56", "1.234%", true)]
     [InlineData("valor 1234", "1.234%", false)]
     [InlineData("com ele", "%om", false)]
+    [InlineData("uma planilha", "\"plan%\"", false)]
     public void Search_WhenATermHasAWildcard_ThenFindsTheWordsThatMatchIt(string text, string search, bool found) {
         // arrange
         using var index = new DocumentIndex(_paths);
