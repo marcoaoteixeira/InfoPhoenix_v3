@@ -10,7 +10,7 @@ internal sealed partial class SearchField {
         term => term is { IsExpression: true, IsExcluded: false },
         // One expression needs no quotes. With quotes, there can be more.
         terms => terms.Count == 1 ? terms[0].Text : string.Join(' ', terms.Select(term => $"\"{term.Text}\"")),
-        value => value.Split('"', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(text => $"\"{text}\""));
+        value => value.Split('"', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(HasText).Select(text => $"\"{text}\""));
 
     public static readonly SearchField Part = new(
         term => term is { IsExpression: false, IsExcluded: false } && PartTerm().IsMatch(term.Text),
@@ -20,7 +20,7 @@ internal sealed partial class SearchField {
     public static readonly SearchField Excluded = new(
         term => term.IsExcluded,
         terms => string.Join(' ', terms.Select(Write)),
-        value => SearchQuery.ReadTerms(value).Where(HasText).Select(term => $"-{Write(term)}"));
+        value => SearchQuery.ReadTerms(value).Where(term => HasText(term.Text)).Select(term => $"-{Write(term)}"));
 
     private readonly Func<SearchTerm, bool> _has;
     private readonly Func<IReadOnlyList<SearchTerm>, string> _show;
@@ -52,14 +52,16 @@ internal sealed partial class SearchField {
             var replacement = i < inPlace ? terms[i] : string.Empty;
 
             if (i >= inPlace) {
-                // With one of the spaces around it. Without spaces, one stays so that the words around it are not joined.
-                if (end < search.Length && char.IsWhiteSpace(search[end])) {
+                // With one of the spaces around it. A space stays, or is put, between what was before and after it.
+                if (end < search.Length && char.IsWhiteSpace(search[end]) && (start == 0 || char.IsWhiteSpace(search[start - 1]))) {
                     end++;
                 } else if (end == search.Length && start > 0 && char.IsWhiteSpace(search[start - 1])) {
                     start--;
-                } else if (start > 0 && end < search.Length && !char.IsWhiteSpace(search[start - 1])) {
+                } else if (start > 0 && end < search.Length && !char.IsWhiteSpace(search[start - 1]) && !char.IsWhiteSpace(search[end])) {
                     replacement = " ";
                 }
+            } else if (old[i].IsExpression && !replacement.EndsWith('"') && end < search.Length && !char.IsWhiteSpace(search[end])) {
+                replacement += " "; // without the closing quote it would join the next word
             }
 
             search = search[..start] + replacement + search[end..];
@@ -78,10 +80,10 @@ internal sealed partial class SearchField {
         return char.IsWhiteSpace(search[^1]) ? search + added : $"{search} {added}";
     }
 
-    private List<SearchTerm> Terms(string search) => [.. SearchQuery.ReadTerms(search).Where(term => HasText(term) && _has(term))];
+    private List<SearchTerm> Terms(string search) => [.. SearchQuery.ReadTerms(search).Where(term => HasText(term.Text) && _has(term))];
 
     // Such as "" or a "-" alone: nothing for a field to show.
-    private static bool HasText(SearchTerm term) => term.Text.Any(character => character != '-' && !char.IsWhiteSpace(character));
+    private static bool HasText(string text) => text.Any(character => character != '-' && !char.IsWhiteSpace(character));
 
     private static string Write(SearchTerm term) => term.IsExpression ? $"\"{term.Text}\"" : term.Text;
 

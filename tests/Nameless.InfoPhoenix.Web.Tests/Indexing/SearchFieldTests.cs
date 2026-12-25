@@ -24,7 +24,14 @@ public class SearchFieldTests {
     [InlineData("Expression", "casa\"x\"praia", "", "casa praia")]
     [InlineData("Excluded", "a", "garagem -\"casa de praia\" x%", "a -garagem -\"casa de praia\" -x%")]
     [InlineData("Excluded", "-a b", "", "b")]
+    // A term that is removed or replaced does not join the words around it, nor take the space before a "-".
+    [InlineData("Expression", "casa\"de praia\" x", "", "casa x")]
+    [InlineData("Expression", "casa\"de praia\" -x", "", "casa -x")]
+    [InlineData("Excluded", "-\"casa\"praia", "\"casa", "-casa praia")]
+    [InlineData("Excluded", "-\"casa\"praia", "casa", "-casa praia")]
     // A "-" alone is not a term.
+    [InlineData("Expression", "contrato", "-", "contrato")]
+    [InlineData("Expression", "contrato", "\"-\" --", "contrato")]
     [InlineData("Excluded", "a", "-", "a")]
     [InlineData("Excluded", "a", "x - --", "a -x")]
     // With an open quote in the box, the quotes of a term after it would close it.
