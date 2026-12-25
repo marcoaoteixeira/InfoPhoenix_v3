@@ -18,7 +18,7 @@ collection filter (#99) and the page before the first search (#100), which stays
 | When it changes | `_searched` turns on with the first answer, also "no results" or a failure, and stays on. Title, description and help text go away; the box is the same element, so it keeps text and focus. | Only when there are results: the box would jump between two places. |
 | Item | A native radio button over the whole item. It is one Tab stop, ↑ and ↓ select and open, it marks the item, and a screen reader says "marcado, 2 de 6". No script, no key handling. | Links or buttons: up to 200 Tab stops between the box and the text. A listbox: needs a script for the keys. |
 | Below 900 px | `IBrowserViewportService` of MudBlazor tells the server when the window crosses 900 px. `_hasPanel` then decides everything: radio or link (`target="_blank"`), and whether a document is read. The 900 is in one place. | Both elements in each item, shown by CSS: the server would still read a document that nobody sees. |
-| Crossing 900 px | Narrower: the panel is hidden, not removed, so match and scroll are still there on the way back. Wider with nothing selected: the first result opens. | Remove it: the reader loses the place. |
+| Crossing 900 px | Narrower: the panel is hidden with `visibility`, not removed and still laid out, so match and place in the text are still there on the way back (scroll anchoring of the browser). Wider with nothing selected: the first result opens. | Remove it: the reader loses the place. |
 | Last click wins | `_selected` is set before `await ReadAsync`, and the answer is ignored when it is another one by then. A new search clears `_selected`. The previous document stays until the new one is ready (no empty panel in between). | Cancellation tokens. |
 | File status | `OpenFileButton` checks the file when it is shown and again on a click, and gives the status with `@bind-Status`. `DocumentViewer` shows the notice. Page and panel only hold the field. The text no longer waits for a slow network folder. | A second copy in the panel. |
 | Zoom | The script finds the character in the middle of the view (`caretPositionFromPoint`, then a range over that character, because a caret on a blank line has no rectangle) and brings it back to the same height. One code for sheet and panel, in place of the formula with the scale. | Nothing: one step in a long text moved the reader many pages (verified). |
@@ -125,14 +125,13 @@ content.scrollBy(after.x - before.x, after.y - before.y);
 ```
 
 ```css
-.in-panel .content { overflow-anchor: none; } /* or the scroll moves when the window crosses 900 px */
 .in-panel :is(.desk, .page, .sheet) { width: auto; }
 .in-panel .page { height: auto !important; } /* the script sets it for the sheet */
 .in-panel .sheet { padding: 0; border: 0; font-size: calc(1rem * var(--zoom) / 100); transform: none; background-color: transparent; }
 ```
 
 **`Home.razor.css`**: `.searched { display: flex; flex-direction: column; height: 100dvh; min-height: 420px; }`; `.body` and `.with-panel .panel` are flex with
-`min-height: 0` and `min-width: 0`; `.panel` is hidden without `.with-panel`. `.results` is 360 px, 300 px below 1180 px, and the whole width
+`min-height: 0` and `min-width: 0`; `.panel` without `.with-panel` is `visibility: hidden` and `position: absolute` over `.body` (`position: relative`), and not `display: none`, which would lose the place in the text. `.results` is 360 px, 300 px below 1180 px, and the whole width
 without panel. `.list` has `overflow-y: auto`. The radio and the `a::after` cover the `li` (`inset: 0`), the radio with `opacity: 0`.
 `li:has(:checked)` gets `--app-accent-soft`, `li:has(:focus-visible)` an outline inside the item. Surface color behind box and list.
 
