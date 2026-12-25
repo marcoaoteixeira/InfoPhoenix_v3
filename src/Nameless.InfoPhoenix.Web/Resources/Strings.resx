@@ -117,9 +117,21 @@
   <data name="Collections_Error_PathTaken" xml:space="preserve"><value>Já existe uma coleção para esta pasta.</value></data>
   <data name="Collections_Error_NotFound" xml:space="preserve"><value>A coleção não foi encontrada. Ela pode ter sido removida.</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>Configurações</value></data>
-  <data name="Settings_Description" xml:space="preserve"><value>Configurações do aplicativo.</value></data>
-  <data name="Settings_LatestSearches" xml:space="preserve"><value>Número de pesquisas recentes</value></data>
-  <data name="Settings_LatestSearchesHelp" xml:space="preserve"><value>De 0 a {0}. São as últimas pesquisas que encontraram documentos, oferecidas no campo de pesquisa. Ao diminuir o número, as mais antigas são apagadas. Com 0, nenhuma é guardada.</value></data>
+  <data name="Settings_Search" xml:space="preserve"><value>Pesquisa</value></data>
+  <data name="Settings_LatestSearches" xml:space="preserve"><value>Pesquisas recentes guardadas</value></data>
+  <data name="Settings_LatestSearchesHelp" xml:space="preserve"><value>De 0 a {0}. Só entram as pesquisas que encontraram documentos. Com 0, nenhuma é guardada.</value></data>
+  <data name="Settings_LatestSearchesInvalid" xml:space="preserve"><value>Digite um número inteiro de 0 a {0}.</value></data>
+  <data name="Settings_LatestSearchesKeep" xml:space="preserve"><value>Ao salvar, ficam só as {0} mais recentes. O resto é apagado.</value></data>
+  <data name="Settings_LatestSearchesKeepOne" xml:space="preserve"><value>Ao salvar, fica só a mais recente. O resto é apagado.</value></data>
+  <data name="Settings_LatestSearchesEraseAll" xml:space="preserve"><value>Ao salvar, todas as pesquisas recentes são apagadas.</value></data>
+  <data name="Settings_Appearance" xml:space="preserve"><value>Aparência</value></data>
+  <data name="Settings_Mode" xml:space="preserve"><value>Modo</value></data>
+  <data name="Settings_ModeHelp" xml:space="preserve"><value>Vale assim que você escolhe.</value></data>
+  <data name="Settings_ModeLight" xml:space="preserve"><value>Claro</value></data>
+  <data name="Settings_ModeDark" xml:space="preserve"><value>Escuro</value></data>
+  <data name="Settings_Theme" xml:space="preserve"><value>Tema</value></data>
+  <data name="Settings_ThemeHelp" xml:space="preserve"><value>Muda as cores de todas as páginas.</value></data>
+  <data name="Settings_Version" xml:space="preserve"><value>InfoPhoenix, versão {0}</value></data>
   <data name="Settings_Saved" xml:space="preserve"><value>Configurações salvas.</value></data>
   <data name="Error_Title" xml:space="preserve"><value>Algo deu errado</value></data>
   <data name="Error_Description" xml:space="preserve"><value>Ocorreu um erro ao processar a sua solicitação.</value></data>

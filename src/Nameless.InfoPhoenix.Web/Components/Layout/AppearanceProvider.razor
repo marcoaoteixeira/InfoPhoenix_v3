@@ -1,0 +1,70 @@
+@inject UiPreferencesStore PreferencesStore
+
+@* Around the router, so that every layout and page has the same theme and mode, and can change them. *@
+<MudThemeProvider @ref="_themeProvider" Theme="Theme.Theme" @bind-IsDarkMode="IsDarkMode"
+                  ObserveSystemDarkModeChange="_followsWindows" />
+<CascadingValue Value="this">
+    @ChildContent
+</CascadingValue>
+
+@code {
+    private MudThemeProvider _themeProvider = null!;
+    private bool _followsWindows;
+
+    /// <summary>
+    ///     The application, which gets this component as a cascading value.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required RenderFragment ChildContent { get; set; }
+
+    /// <summary>
+    ///     The theme in use.
+    /// </summary>
+    public AppTheme Theme { get; private set; } = ThemeCatalog.Default;
+
+    /// <summary>
+    ///     Whether the dark mode is in use.
+    /// </summary>
+    public bool IsDarkMode { get; private set; }
+
+    /// <summary>
+    ///     Applies and saves the theme.
+    /// </summary>
+    public void SetTheme(AppTheme theme) {
+        Theme = theme;
+
+        PreferencesStore.Update(preferences => preferences.ThemeKey = theme.Key);
+        StateHasChanged();
+    }
+
+    /// <summary>
+    ///     Applies and saves the mode chosen by the user, which from now on does not follow Windows.
+    /// </summary>
+    public void SetDarkMode(bool isDarkMode) {
+        IsDarkMode = isDarkMode;
+        _followsWindows = false;
+
+        PreferencesStore.Update(preferences => preferences.IsDarkMode = isDarkMode);
+        StateHasChanged();
+    }
+
+    protected override void OnInitialized() {
+        // Synchronous on purpose: the stored theme is applied before the first render (no flash).
+        var preferences = PreferencesStore.Read();
+
+        Theme = ThemeCatalog.GetOrDefault(preferences.ThemeKey);
+        IsDarkMode = preferences.IsDarkMode ?? false;
+        _followsWindows = preferences.IsDarkMode is null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        // The OS dark mode is only available through JS interop, i.e. after the first interactive render.
+        if (!firstRender || !_followsWindows || !RendererInfo.IsInteractive) {
+            return;
+        }
+
+        IsDarkMode = await _themeProvider.GetSystemDarkModeAsync();
+
+        StateHasChanged();
+    }
+}

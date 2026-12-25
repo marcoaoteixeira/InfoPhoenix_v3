@@ -4,30 +4,114 @@
 
 <PageTitle>@L["Settings_Title"] · InfoPhoenix</PageTitle>
 
-<MudText Typo="Typo.h4" GutterBottom="true">@L["Settings_Title"]</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">@L["Settings_Description"]</MudText>
+<div class="settings">
+    <MudText Typo="Typo.h4" HtmlTag="h1">@L["Settings_Title"]</MudText>
 
-<form @onsubmit="Save" style="max-width: 30rem;">
-    @* By default each typed character is a search of its own: typing 20 would choose 0, which erases the searches. *@
-    <MudSelect T="int" @bind-Value="_maxLatestSearches" Variant="Variant.Outlined" Margin="Margin.Dense" MaxHeight="300"
-               QuickSearchInterval="TimeSpan.FromSeconds(1)"
-               Label="@L["Settings_LatestSearches"]" HelperText="@L["Settings_LatestSearchesHelp", UiPreferences.LatestSearchesLimit]">
-        @foreach (var number in Enumerable.Range(0, UiPreferences.LatestSearchesLimit + 1)) {
-            <MudSelectItem T="int" Value="@number">@number</MudSelectItem>
-        }
-    </MudSelect>
-    <MudButton Class="mt-4" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@L["Common_Save"]</MudButton>
-</form>
+    <section>
+        <MudText Typo="Typo.h6" HtmlTag="h2" GutterBottom="true">@L["Settings_Search"]</MudText>
+        <MudPaper Outlined="true" Class="rounded-lg">
+            <form class="setting" @onsubmit="Save">
+                <div class="setting-name">
+                    <label for="latest-searches"><b>@L["Settings_LatestSearches"]</b></label>
+                    <div id="latest-searches-help">
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["Settings_LatestSearchesHelp", UiPreferences.LatestSearchesLimit]</MudText>
+                        @* Always on the page: screen readers only announce what changes inside a region that they know. *@
+                        <div role="status">
+                            @if (Notice is { } notice) {
+                                <div class="notice">
+                                    <MudText Typo="Typo.body2">@notice</MudText>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex align-center gap-3">
+                    @* Not MudNumericField: it changes 99 to 50 without a word. *@
+                    <MudTextField T="string" InputId="latest-searches" @bind-Value="_text" Immediate="true"
+                                  InputType="InputType.Number" min="0" max="@UiPreferences.LatestSearchesLimit"
+                                  aria-describedby="latest-searches-help" Error="Number is null"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" Style="width: 96px;" />
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                               Disabled="!CanSave">@L["Common_Save"]</MudButton>
+                </div>
+            </form>
+        </MudPaper>
+    </section>
+
+    <section>
+        <MudText Typo="Typo.h6" HtmlTag="h2" GutterBottom="true">@L["Settings_Appearance"]</MudText>
+        <MudPaper Outlined="true" Class="rounded-lg">
+            <div class="setting">
+                <div class="setting-name">
+                    <b id="mode-name">@L["Settings_Mode"]</b>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["Settings_ModeHelp"]</MudText>
+                </div>
+                <div class="options" role="group" aria-labelledby="mode-name">
+                    <MudButton aria-pressed="@Pressed(!Appearance.IsDarkMode)"
+                               OnClick="() => Appearance.SetDarkMode(false)">@L["Settings_ModeLight"]</MudButton>
+                    <MudButton aria-pressed="@Pressed(Appearance.IsDarkMode)"
+                               OnClick="() => Appearance.SetDarkMode(true)">@L["Settings_ModeDark"]</MudButton>
+                </div>
+            </div>
+            <MudDivider />
+            <div class="setting">
+                <div class="setting-name">
+                    <b id="theme-name">@L["Settings_Theme"]</b>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["Settings_ThemeHelp"]</MudText>
+                </div>
+                <div class="options" role="group" aria-labelledby="theme-name">
+                    @foreach (var theme in ThemeCatalog.All) {
+                        <MudButton aria-pressed="@Pressed(theme == Appearance.Theme)" OnClick="() => Appearance.SetTheme(theme)">
+                            <span class="sample" style="background-color: @theme.Swatch" aria-hidden="true"></span>
+                            @L[$"Theme_{theme.Key}"]
+                        </MudButton>
+                    }
+                </div>
+            </div>
+        </MudPaper>
+    </section>
+
+    <MudText Typo="Typo.body2" Color="Color.Secondary">@L["Settings_Version", AppInfo.Version]</MudText>
+</div>
 
 @code {
-    private int _maxLatestSearches;
+    private UiPreferences _saved = null!;
+    private string? _text;
+
+    [CascadingParameter]
+    private AppearanceProvider Appearance { get; set; } = null!;
+
+    // Null when the text is not a number that can be saved.
+    private int? Number => int.TryParse(_text, out var number) && number is >= 0 and <= UiPreferences.LatestSearchesLimit ? number : null;
+
+    private bool CanSave => Number is { } number && number != _saved.MaxLatestSearches;
+
+    // Compared with the saved searches, not with the saved number: only what would be erased deserves a warning.
+    private LocalizedString? Notice => Number switch {
+        null => L["Settings_LatestSearchesInvalid", UiPreferences.LatestSearchesLimit],
+        { } number when number >= _saved.LatestSearches.Count => null,
+        0 => L["Settings_LatestSearchesEraseAll"],
+        1 => L["Settings_LatestSearchesKeepOne"],
+        { } number => L["Settings_LatestSearchesKeep", number]
+    };
+
+    private static string Pressed(bool pressed) {
+        return pressed ? "true" : "false";
+    }
 
     protected override void OnInitialized() {
-        _maxLatestSearches = PreferencesStore.Read().MaxLatestSearches;
+        _saved = PreferencesStore.Read();
+        _text = $"{_saved.MaxLatestSearches}";
     }
 
     private void Save() {
-        PreferencesStore.Update(preferences => preferences.SetMaxLatestSearches(_maxLatestSearches));
+        // Enter can arrive before the button is disabled.
+        if (!CanSave || Number is not { } number) {
+            return;
+        }
+
+        PreferencesStore.Update(preferences => preferences.SetMaxLatestSearches(number));
+        _saved = PreferencesStore.Read();
         Snackbar.Add(L["Settings_Saved"], Severity.Success);
     }
 }

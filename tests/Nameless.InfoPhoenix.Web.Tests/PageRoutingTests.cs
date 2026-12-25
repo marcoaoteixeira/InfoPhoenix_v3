@@ -91,6 +91,6 @@ public class PageRoutingTests(InfoPhoenixWebFactory factory) : IClassFixture<Inf
         var html = await client.GetStringAsync("/settings", TestContext.Current.CancellationToken);
 
         // assert
-        Assert.DoesNotContain("Configurações do aplicativo", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Pesquisas recentes guardadas", html, StringComparison.Ordinal);
     }
 }
