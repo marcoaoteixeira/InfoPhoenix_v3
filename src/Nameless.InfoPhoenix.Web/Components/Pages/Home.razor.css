@@ -209,6 +209,7 @@ li :is(a, button) {
 }
 
 .recent button {
+    position: static; /* MudBlazor makes it relative, and then it would not cover the item */
     font-size: .875rem;
     text-align: start;
     overflow-wrap: anywhere;
