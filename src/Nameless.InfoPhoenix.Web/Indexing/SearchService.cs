@@ -17,7 +17,13 @@ public sealed record SearchResults(IReadOnlyList<SearchResult> Items, bool HasMo
 /// <summary>
 ///     An indexed document: its file, the name of its collection and its whole text, with the words searched apart.
 /// </summary>
-public sealed record IndexedDocument(DocumentFile File, string CollectionName, IReadOnlyList<SnippetPart> Text);
+public sealed record IndexedDocument(DocumentFile File, string CollectionName, IReadOnlyList<SnippetPart> Text) {
+    /// <summary>
+    ///     When the document was indexed. A row has no date while its document is being indexed for the first time, and
+    ///     then this is the current time.
+    /// </summary>
+    public DateTimeOffset IndexedAt => File.LastIndexedAt ?? DateTimeOffset.UtcNow;
+}
 
 /// <summary>
 ///     Searches the documents of all collections.

@@ -168,6 +168,23 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     }
 
     [Fact]
+    public async Task ReadAsync_WhenTheRowHasNoDate_ThenTheDocumentIsDatedNow() {
+        // arrange
+        var collectionId = await AddCollectionAsync("A", position: 0);
+        var row = Row(collectionId, "um.txt");
+        await _factory.Services.GetRequiredService<DocumentStore>().AddAsync([row], Ct);
+        Index.Save(row.Id, collectionId, "um.txt", "um contrato");
+        var before = DateTimeOffset.UtcNow;
+
+        // act
+        var document = await Service.ReadAsync(row.Id, "contrato");
+
+        // assert
+        Assert.NotNull(document);
+        Assert.InRange(document.IndexedAt, before, DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
     public async Task ReadAsync_WhenTheRowOrTheEntryIsMissing_ThenIsNull() {
         // arrange
         var collectionId = await AddCollectionAsync("A", position: 0);

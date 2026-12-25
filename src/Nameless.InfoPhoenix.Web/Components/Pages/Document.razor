@@ -63,9 +63,7 @@
 
     private string FileName => _document is null ? L["Document_Title"] : Path.GetFileName(_document.File.FilePath);
 
-    // A row has no date while its document is being indexed for the first time.
-    private string Details => L["Document_Details", _document!.CollectionName,
-                                (_document.File.LastIndexedAt ?? DateTimeOffset.UtcNow).ToLocalTime().ToString("dd/MM/yyyy")];
+    private string Details => L["Document_Details", _document!.CollectionName, _document.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy")];
 
     protected override async Task OnInitializedAsync() {
         try {

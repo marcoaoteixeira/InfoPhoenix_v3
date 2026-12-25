@@ -1,67 +1,102 @@
 @page "/"
 @using Nameless.InfoPhoenix.Web.Indexing
+@using MudBlazor.Services
 @inject SearchService Search
 @inject UiPreferencesStore PreferencesStore
+@inject IBrowserViewportService Viewport
 @inject ILogger<Home> Logger
+@implements IAsyncDisposable
 
 <PageTitle>@L["Search_Title"] · InfoPhoenix</PageTitle>
 
-<MudText Typo="Typo.h4" GutterBottom="true">@L["Search_Title"]</MudText>
-<MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">@L["Search_Description"]</MudText>
-
-<form role="search" class="d-flex align-start gap-4 mb-4" @onsubmit="SearchAsync">
-    <MudTextField T="string" Label="@L["Search_Field"]" @bind-Value="_text" Variant="Variant.Outlined" Margin="Margin.Dense"
-                  InputType="InputType.Search" MaxLength="200" AutoFocus="true" HelperText="@L["Search_Help"]"
-                  list="latest-searches" autocomplete="off" />
-    <MudButton Class="mt-2 flex-shrink-0" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-               StartIcon="@Icons.Material.Filled.Search" Disabled="_searching">@L["Search_Submit"]</MudButton>
-</form>
-<datalist id="latest-searches">
-    @foreach (var search in _latestSearches) {
-        <option value="@search"></option>
+@* After the first answer the page fills the window. The form stays the same element, and so keeps its text and the focus. *@
+<div class="@(_searched ? "search searched" : "search")">
+    @if (!_searched) {
+        <MudText Typo="Typo.h4" GutterBottom="true">@L["Search_Title"]</MudText>
+        <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">@L["Search_Description"]</MudText>
     }
-</datalist>
 
-<div class="d-flex flex-wrap align-center justify-space-between gap-4 mb-2">
-    <div role="status" style="min-height: 1.5rem;">
-        <MudText Typo="Typo.body2">@_message</MudText>
-    </div>
+    <form role="search" class="@(_searched ? "d-flex align-start gap-4" : "d-flex align-start gap-4 mb-4")" @onsubmit="SearchAsync">
+        <MudTextField T="string" Label="@L["Search_Field"]" @bind-Value="_text" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      InputType="InputType.Search" MaxLength="200" AutoFocus="true" HelperText="@(_searched ? null : L["Search_Help"].Value)"
+                      list="latest-searches" autocomplete="off" />
+        <MudButton Class="mt-2 flex-shrink-0" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Search" Disabled="_searching">@L["Search_Submit"]</MudButton>
+    </form>
+    <datalist id="latest-searches">
+        @foreach (var search in _latestSearches) {
+            <option value="@search"></option>
+        }
+    </datalist>
 
-    @if (_results.Count > 0) {
-        <div class="d-flex gap-1" role="group" aria-label="@L["Search_View"]">
-            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.ViewList" Color="Color.Primary"
-                       Variant="@(_grouped ? Variant.Text : Variant.Filled)" aria-pressed="@(_grouped ? "false" : "true")"
-                       OnClick="() => SetGrouped(false)">@L["Search_ViewList"]</MudButton>
-            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Folder" Color="Color.Primary"
-                       Variant="@(_grouped ? Variant.Filled : Variant.Text)" aria-pressed="@(_grouped ? "true" : "false")"
-                       OnClick="() => SetGrouped(true)">@L["Search_ViewGroups"]</MudButton>
+    <div class="@(_hasPanel && _results.Count > 0 ? "body with-panel" : "body")">
+        <div class="results">
+            <div class="top">
+                <div role="status">
+                    <MudText Typo="Typo.subtitle2">@_message</MudText>
+                </div>
+
+                @if (_results.Count > 0) {
+                    <div class="d-flex gap-1" role="group" aria-label="@L["Search_View"]">
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.ViewList" Color="Color.Primary"
+                                   Variant="@(_grouped ? Variant.Text : Variant.Filled)" aria-pressed="@(_grouped ? "false" : "true")"
+                                   OnClick="() => SetGrouped(false)">@L["Search_ViewList"]</MudButton>
+                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Folder" Color="Color.Primary"
+                                   Variant="@(_grouped ? Variant.Filled : Variant.Text)" aria-pressed="@(_grouped ? "true" : "false")"
+                                   OnClick="() => SetGrouped(true)">@L["Search_ViewGroups"]</MudButton>
+                    </div>
+                }
+            </div>
+
+            @if (_results.Count > 0) {
+                @* The key has the results, so that a new list starts at its top and with its groups open. *@
+                <div class="list" role="group" aria-label="@L["Search_Results"]" @key="_results">
+                    @if (_grouped) {
+                        @* The results come by relevance and GroupBy keeps their order, so the group of the best result comes first. *@
+                        foreach (var group in _results.GroupBy(result => result.CollectionName)) {
+                            <details open @key="group.Key">
+                                <summary>
+                                    <MudText Typo="Typo.subtitle2" HtmlTag="h2" Inline="true">@group.Key (@group.Count())</MudText>
+                                </summary>
+                                @Items(group)
+                            </details>
+                        }
+                    } else {
+                        @Items(_results)
+                    }
+                </div>
+            }
         </div>
-    }
+
+        @if (_selected is not null) {
+            <section class="panel" aria-label="@L["Search_Reading"]">
+                <div role="status">
+                    @if (_panelMessage is not null) {
+                        <MudText Class="pa-6">@_panelMessage</MudText>
+                    }
+                </div>
+                @if (_document is not null) {
+                    <ReadingPanel Document="_document" Address="@Address(_document.File.Id)" @key="_document" />
+                }
+            </section>
+        }
+    </div>
 </div>
 
-@if (_results.Count > 0) {
-    if (_grouped) {
-        @* The results come by relevance and GroupBy keeps their order, so the group of the best result comes first.
-           The key has the results, so that the groups of a new search start expanded. *@
-        foreach (var group in _results.GroupBy(result => result.CollectionName)) {
-            <details open class="mb-4" @key="(_results, group.Key)">
-                <summary class="mb-2">
-                    <MudText Typo="Typo.h6" HtmlTag="h5" Inline="true" Style="overflow-wrap: anywhere;">@group.Key (@group.Count())</MudText>
-                </summary>
-                @Cards(group, "h6")
-            </details>
-        }
-    } else {
-        @Cards(_results, "h5")
-    }
-}
-
 @code {
+    private const int PanelMinWidth = 900; // narrower, a result opens in a new tab
+
+    private readonly Guid _viewportId = Guid.NewGuid();
     private string? _text;
     private string _searchedText = string.Empty; // of the results on the page, which the box may no longer hold
     private string? _message;
     private bool _searching;
+    private bool _searched;
+    private bool _hasPanel;
     private bool _grouped;
+    private SearchResult? _selected;
+    private IndexedDocument? _document; // of the panel, which may still be the one selected before
+    private string? _panelMessage;
     private IReadOnlyList<SearchResult> _results = [];
     private IReadOnlyList<string> _latestSearches = [];
 
@@ -76,35 +111,91 @@
         PreferencesStore.Update(preferences => preferences.GroupResults = grouped);
     }
 
-    private RenderFragment Cards(IEnumerable<SearchResult> results, string headingTag) =>
-        @<ul style="list-style: none;">
+    private string Address(Guid documentId) => $"documents/{documentId}?q={Uri.EscapeDataString(_searchedText)}";
+
+    // With a panel an item is a radio button: one Tab stop for the list, and the arrows select and open.
+    private RenderFragment Items(IEnumerable<SearchResult> results) =>
+        @<ul>
             @foreach (var result in results) {
                 <li>
-                    <MudPaper Class="pa-3 mb-2" Outlined="true">
-                        <div class="d-flex justify-space-between gap-4">
-                            <MudText Typo="Typo.subtitle1" HtmlTag="@headingTag" Style="overflow-wrap: anywhere;">
-                                <a href="@($"documents/{result.DocumentId}?q={Uri.EscapeDataString(_searchedText)}")" target="_blank">@result.FileName</a>
-                            </MudText>
-                            @if (result.Relevance is { } relevance) {
-                                <MudText Typo="Typo.caption" Color="Color.Secondary" Style="white-space: nowrap;">@L["Search_Relevance", relevance]</MudText>
-                            }
-                        </div>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Style="overflow-wrap: anywhere;">
-                            @result.CollectionName
-                        </MudText>
-                        <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">
-                            @foreach (var part in result.Snippet) {
-                                if (part.IsMatch) {
-                                    <strong>@part.Text</strong>
-                                } else {
-                                    @part.Text
-                                }
-                            }
-                        </MudText>
-                    </MudPaper>
+                    <div class="name">
+                        @if (_hasPanel) {
+                            <input type="radio" name="result" aria-label="@($"{result.FileName}, {result.CollectionName}")"
+                                   checked="@(result == _selected)" @onchange="() => OpenAsync(result)" />
+                            <span>@result.FileName</span>
+                        } else {
+                            <a href="@Address(result.DocumentId)" target="_blank">@result.FileName</a>
+                        }
+                    </div>
+                    <div class="collection">
+                        <span>@result.CollectionName</span>
+                        @if (result.Relevance is { } relevance) {
+                            <span class="relevance">@L["Search_Relevance", relevance]</span>
+                        }
+                    </div>
+                    <div class="snippet">@foreach (var part in result.Snippet) {if (part.IsMatch) {<mark>@part.Text</mark>} else {@part.Text}}</div>
                 </li>
             }
         </ul>;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        if (firstRender) {
+            await Viewport.SubscribeAsync(_viewportId, OnWindowChangedAsync, new ResizeOptions {
+                BreakpointDefinitions = new() { [Breakpoint.Xs] = 0, [Breakpoint.Sm] = PanelMinWidth }
+            });
+        }
+    }
+
+    // The width, and not the breakpoint: the first event comes with the breakpoints of MudBlazor.
+    private Task OnWindowChangedAsync(BrowserViewportEventArgs window) => InvokeAsync(async () => {
+        _hasPanel = window.BrowserWindowSize.Width >= PanelMinWidth;
+
+        if (_selected is null) {
+            await OpenFirstAsync();
+        }
+
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync() => await Viewport.UnsubscribeAsync(_viewportId);
+
+    private Task OpenFirstAsync() => _hasPanel && _results.Count > 0 ? OpenAsync(_results[0]) : Task.CompletedTask;
+
+    private async Task OpenAsync(SearchResult result) {
+        _selected = result;
+        _panelMessage = null;
+        StateHasChanged(); // the list and the mark, before the document is read
+
+        IndexedDocument? document = null;
+        string? message = null;
+
+        try {
+            document = await Search.ReadAsync(result.DocumentId, _searchedText);
+
+            if (document is null) {
+                message = L["Document_NotFound"];
+            }
+        }
+        catch (Exception ex) {
+            Logger.LogDocumentFailure(ex, result.DocumentId);
+            message = L["Document_Failed"];
+        }
+
+        // Another item, or another search, may have been chosen while this one was read.
+        if (_selected == result) {
+            _document = document;
+            _panelMessage = message;
+        }
+    }
+
+    // Every answer of a search.
+    private void Show(string? message, IReadOnlyList<SearchResult> results) {
+        _message = message;
+        _results = results;
+        _searched = true;
+        _selected = null;
+        _document = null;
+    }
 
     private async Task SearchAsync() {
         if (_searching || string.IsNullOrWhiteSpace(_text)) {
@@ -113,8 +204,7 @@
 
         if (!SearchService.HasTerms(_text)) {
             _searching = true; // no other search until the message is back
-            _results = [];
-            _message = null; // a repeated message is announced again
+            Show(null, []); // a repeated message is announced again
             await Task.Yield(); // the empty status is rendered before the message returns
             _message = L["Search_WordRequired"];
             _searching = false;
@@ -130,15 +220,14 @@
 
         try {
             var results = await Search.SearchAsync(text);
-            _results = results?.Items ?? [];
             _searchedText = text;
-            _message = results switch {
+            Show(results switch {
                 null => L["Search_NothingIndexed"],
                 { Items.Count: 0 } => L["Search_NothingFound"],
                 { Items.Count: 1 } => L["Search_CountOne"],
                 { HasMore: true } => L["Search_CountMax", SearchService.MaxResults],
                 _ => L["Search_Count", results.Items.Count]
-            };
+            }, results?.Items ?? []);
 
             if (_results.Count > 0) {
                 PreferencesStore.Update(preferences => {
@@ -149,11 +238,12 @@
         }
         catch (Exception ex) {
             Logger.LogSearchFailure(ex);
-            _results = [];
-            _message = L["Search_Failed"];
+            Show(L["Search_Failed"], []);
         }
         finally {
             _searching = false;
         }
+
+        await OpenFirstAsync(); // last: another search can start while a document is read
     }
 }

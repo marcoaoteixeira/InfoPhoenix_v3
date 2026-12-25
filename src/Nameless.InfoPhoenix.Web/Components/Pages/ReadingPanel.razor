@@ -1,0 +1,36 @@
+@using Nameless.InfoPhoenix.Web.Documents
+@using Nameless.InfoPhoenix.Web.Indexing
+
+<div class="header">
+    <div class="titles">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="cut" title="@FileName">@FileName</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="cut" title="@Details">@Details</MudText>
+    </div>
+    <div class="actions">
+        <OpenFileButton File="Document.File" @bind-Status="_fileStatus" />
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" EndIcon="@Icons.Material.Filled.OpenInNew" Href="@Address" Target="_blank"
+                   title="@L["Search_ExpandTitle"]">@L["Search_Expand"]</MudButton>
+    </div>
+</div>
+<DocumentViewer Document="Document" FileStatus="_fileStatus" InPanel="true" />
+
+@code {
+    private OriginalFileStatus _fileStatus;
+
+    /// <summary>
+    ///     The document to read. For another one, use it as the <c>@@key</c>: its file is checked and its text starts at
+    ///     the first match.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required IndexedDocument Document { get; set; }
+
+    /// <summary>
+    ///     Of the page of the document, with the same search.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required string Address { get; set; }
+
+    private string FileName => Path.GetFileName(Document.File.FilePath);
+
+    private string Details => L["Document_Details", Document.CollectionName, Document.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy")];
+}
