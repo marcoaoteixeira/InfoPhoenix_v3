@@ -109,7 +109,7 @@
             return;
         }
 
-        if (!SearchService.HasWords(_text)) {
+        if (!SearchService.HasTerms(_text)) {
             _searching = true; // no other search until the message is back
             _results = [];
             _message = null; // a repeated message is announced again

@@ -175,19 +175,22 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Fact]
-    public void Search_WhenThereAreTwoWords_ThenFindsOnlyTheDocumentsWithBoth() {
+    public void Search_WhenThereAreTwoTerms_ThenOneIsEnough() {
         // arrange
         using var index = new DocumentIndex(_paths);
-        var inText = Add(index, "a.txt", "contrato de aluguel");
-        var inName = Add(index, "aluguel.txt", "contrato");
-        Add(index, "b.txt", "contrato");
-        Add(index, "c.txt", "aluguel");
+        Guid[] expected = [
+            Add(index, "a.txt", "contrato de aluguel"),
+            Add(index, "b.txt", "contrato"),
+            Add(index, "c.txt", "aluguel"),
+            Add(index, "aluguel.txt", "banana")
+        ];
+        Add(index, "d.txt", "banana");
 
         // act
         var hits = index.Search("contrato aluguel", 10);
 
         // assert
-        Assert.Equal(new[] { inText, inName }.Order(), hits!.Select(hit => hit.DocumentId).Order());
+        Assert.Equal(expected.Order(), hits!.Select(hit => hit.DocumentId).Order());
     }
 
     [Theory]
@@ -199,8 +202,8 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("Contrato_Aluguel_2024.txt", "Contrato_Aluguel_2024.txt")]
     [InlineData("ata.txt", "ata")]
     [InlineData("Coleção.txt", "colecao")]
-    [InlineData("Meu_Contratinho.pdf", "*(contrat)")]
-    [InlineData("Coleção.txt", "*(colec)")]
+    [InlineData("Meu_Contratinho.pdf", "%contrat%")]
+    [InlineData("Coleção.txt", "colec%")]
     public void Search_WhenOnlyTheFileNameMatches_ThenGivesTheBeginningOfTheText(string fileName, string search) {
         // arrange
         using var index = new DocumentIndex(_paths);
@@ -257,6 +260,12 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("OR")]
     [InlineData("de")]
     [InlineData("?!")]
+    [InlineData("%")]
+    [InlineData("%%%")]
+    [InlineData("-")]
+    [InlineData("-%")]
+    [InlineData("-\"")]
+    [InlineData("\"\"")]
     public void Search_WhenTheTextHasNoWordOfTheDocument_ThenIsEmpty(string search) {
         // arrange
         using var index = new DocumentIndex(_paths);
@@ -272,6 +281,8 @@ public sealed class DocumentIndexTests : IDisposable {
 
     [Theory]
     [InlineData("contrato*")]
+    [InlineData("contrato%")]
+    [InlineData("contrato -")]
     [InlineData("\"contrato")]
     [InlineData("(contrato")]
     public void Search_WhenTheWordHasSpecialCharacters_ThenFindsTheDocument(string search) {
@@ -418,10 +429,10 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Theory]
-    [InlineData("alvo -(casa de praia)")]
-    [InlineData("alvo -(CASAS da Práia)")]
-    [InlineData("alvo -(barco;casa de praia)")]
-    public void Search_WhenATermIsExcluded_ThenLeavesOutTheDocumentsWithItsWordsTogether(string search) {
+    [InlineData("alvo -\"casa de praia\"")]
+    [InlineData("alvo -\"CASAS da Práia\"")]
+    [InlineData("alvo -barco -\"casa de praia\"")]
+    public void Search_WhenAnExpressionIsExcluded_ThenLeavesOutTheDocumentsWithItsWordsTogether(string search) {
         // arrange
         using var index = new DocumentIndex(_paths);
         var names = AddHouseDocuments(index);
@@ -435,74 +446,92 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Fact]
-    public void Search_WhenATermIsEmphasized_ThenItsDocumentsComeFirstAndNoneIsLeftOut() {
+    public void Search_WhenAnExpressionIsSearched_ThenItsWordsApartAreNotEnough() {
         // arrange
         using var index = new DocumentIndex(_paths);
         var names = AddHouseDocuments(index);
 
         // act
-        var found = index.Search("alvo +(CASAS da Práia)", 10)!.Select(hit => names[hit.DocumentId]).ToList();
+        var hits = index.Search("\"casa de praia\"", 10);
 
         // assert
-        Assert.Equal(7, found.Count);
-        Assert.Equal(["another form", "name", "text"], found.Take(3).Order());
-    }
-
-    [Theory]
-    [InlineData("+(casa)")]
-    [InlineData("-(casa)")]
-    [InlineData("inexistente +(casa)")]
-    public void Search_WhenNoDocumentHasTheWords_ThenIsEmpty(string search) {
-        // arrange
-        using var index = new DocumentIndex(_paths);
-        Add(index, "a.txt", "alvo casa");
-
-        // act
-        var hits = index.Search(search, 10);
-
-        // assert
-        Assert.NotNull(hits);
-        Assert.Empty(hits);
+        Assert.Equal(["another form", "name", "text"], hits!.Select(hit => names[hit.DocumentId]).Order());
     }
 
     [Fact]
-    public void Search_WhenAnExcludedTermHasAStopWordInTheMiddle_ThenKeepsItsPlace() {
+    public void Search_WhenSeveralTermsAreExcluded_ThenOneIsEnoughToLeaveADocumentOut() {
         // arrange
         using var index = new DocumentIndex(_paths);
-        Add(index, "a.txt", "alvo dia a dia");
-        var kept = Add(index, "b.txt", "alvo um dia");
+        var kept = Add(index, "a.txt", "alvo praia");
+        Add(index, "b.txt", "alvo barco");
+        Add(index, "c.txt", "alvo casa de campo");
+        Add(index, "d.txt", "alvo garagem");
+        Add(index, "contrato.txt", "alvo");
 
         // act
-        var hits = index.Search("alvo -(dia a dia)", 10);
+        var hits = index.Search("alvo -barco -\"casa de campo\" -gara% -contrat%", 10);
 
         // assert
         Assert.Equal(kept, Assert.Single(hits!).DocumentId);
     }
 
     [Theory]
-    [InlineData("alvo -(praia) -(casa)", "alvo -(praia;casa)")]
-    [InlineData("alvo -(;praia; ;casa;)", "alvo -(praia;casa)")]
-    [InlineData("alvo -(praia", "alvo praia")]
-    [InlineData("alvo - (praia)", "alvo praia")]
-    [InlineData("alvo -(praia (casa))", "alvo praia casa")]
-    [InlineData("alvo -(;)", "alvo")]
-    [InlineData("alvo -(de)", "alvo")]
-    [InlineData("alvo-(praia)", "alvo -(praia)")]
-    [InlineData("-(praia)alvo", "alvo -(praia)")]
-    [InlineData("alvo +(praia) +(casa)", "alvo +(praia;casa)")]
-    [InlineData("alvo -(praia +(casa)", "alvo praia +(casa)")]
-    [InlineData("alvo +()", "alvo")]
-    [InlineData("*(praia;casa)", "*(praia casa)")]
-    [InlineData("*(praia) *(casa)", "*(praia;casa)")]
-    [InlineData("alvo *()", "alvo")]
-    [InlineData("alvo *(;)", "alvo")]
-    [InlineData("alvo *(*)", "alvo")]
-    [InlineData("alvo *(.)", "alvo")]
-    [InlineData("alvo *(de)", "alvo")]
-    [InlineData("*(praia", "praia")]
-    [InlineData("*(pra*)", "*(pra)")]
-    [InlineData("*(p?aia)", "*(p;aia)")]
-    public void Search_WhenAPatternIsTypedInAnotherWay_ThenItIsTheSameAs(string typed, string equivalent) {
+    [InlineData("guarda-chuva", "um guarda-chuva", true)]
+    [InlineData("guarda-chuva", "chuva no guarda", false)]
+    [InlineData("alvo -guarda-chuva", "alvo guarda-chuva", false)]
+    [InlineData("alvo -guarda-chuva", "alvo chuva", true)]
+    public void Search_WhenATermHasAHyphen_ThenItsWordsAreOneTerm(string search, string text, bool found) {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", text);
+
+        // act
+        var hits = index.Search(search, 10);
+
+        // assert
+        Assert.Equal(found, hits!.Count == 1);
+    }
+
+    [Fact]
+    public void Search_WhenAnExcludedExpressionHasAStopWordInTheMiddle_ThenKeepsItsPlace() {
+        // arrange
+        using var index = new DocumentIndex(_paths);
+        Add(index, "a.txt", "alvo dia a dia");
+        var kept = Add(index, "b.txt", "alvo um dia");
+
+        // act
+        var hits = index.Search("alvo -\"dia a dia\"", 10);
+
+        // assert
+        Assert.Equal(kept, Assert.Single(hits!).DocumentId);
+    }
+
+    [Theory]
+    [InlineData("alvo de praia", "alvo praia")]
+    [InlineData("alvo contrato \"contratos\" Contrato", "alvo contrato")]
+    [InlineData("--praia alvo", "alvo -praia")]
+    [InlineData("alvo - praia", "alvo praia")]
+    [InlineData("alvo-\"praia\"", "alvo praia")]
+    [InlineData("\"casa\"-praia", "casa praia")]
+    [InlineData("(barco)-casa", "barco casa")]
+    [InlineData("alvo, (praia)", "alvo praia")]
+    [InlineData("\"casa de praia", "casa praia")]
+    [InlineData("-\"casa de praia", "casa praia")]
+    [InlineData("+(praia;casa)", "praia casa")]
+    [InlineData("-(praia;casa)", "praia casa")]
+    [InlineData("*(praia;casa)", "praia casa")]
+    [InlineData("\"-praia\"", "praia")]
+    [InlineData("\"praia%\"", "praia")]
+    [InlineData("alvo %", "alvo")]
+    [InlineData("alvo -%", "alvo")]
+    [InlineData("alvo - %", "alvo")]
+    [InlineData("alvo -de", "alvo")]
+    [InlineData("alvo \"\"", "alvo")]
+    [InlineData("alvo.%", "alvo")]
+    [InlineData("alvo pra%,", "alvo pra%")]
+    [InlineData("alvo*pra%", "alvo-pra%")]
+    [InlineData("alvo\\pra%", "alvo-pra%")]
+    public void Search_WhenTheSearchIsTypedInAnotherWay_ThenItIsTheSameAs(string typed, string equivalent) {
         // arrange
         using var index = new DocumentIndex(_paths);
         Add(index, "a.txt", "alvo");
@@ -529,7 +558,7 @@ public sealed class DocumentIndexTests : IDisposable {
 
         // act
         var once = index.Search("praia", 10)!;
-        var repeated = index.Search("praia Praia praias", 10)!;
+        var repeated = index.Search("praia Praia praias \"praia\"", 10)!;
 
         // assert
         Assert.Equal(once.Select(hit => (hit.DocumentId, hit.Score)), repeated.Select(hit => (hit.DocumentId, hit.Score)));
@@ -537,18 +566,21 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Theory]
-    [InlineData("casa e casa de praia", "alvo +(casa de praia)", new[] { "casa de praia" })]
-    [InlineData("casa\r\nde praia", "+(casa de praia)", new[] { "casa\nde praia" })]
-    [InlineData("casa de praia", "casa +(casa de praia)", new[] { "casa de praia" })]
-    [InlineData("casa de praia nova", "+(casa de praia;praia nova)", new[] { "casa de praia nova" })]
-    [InlineData("casa de praia nova", "praia +(casa de praia nova)", new[] { "casa de praia nova" })]
-    [InlineData("casa", "casa +(casa)", new[] { "casa" })]
-    [InlineData("a praia", "+(de praia)", new[] { "praia" })]
-    [InlineData("alvo praia", "alvo -(praia)", new[] { "alvo" })]
-    [InlineData("um contratante", "*(ratan)", new[] { "contratante" })]
-    [InlineData("As Coleções", "*(COLEÇ)", new[] { "Coleções" })]
-    [InlineData("contrato e contratante", "contrato *(contrat)", new[] { "contrato", "contratante" })]
-    public void Read_WhenTheSearchHasPatterns_ThenMarksTheWordsAndTheEmphasizedTerms(string text, string search, string[] marked) {
+    [InlineData("casa e casa de praia", "alvo \"casa de praia\"", new[] { "casa de praia" })]
+    [InlineData("casa\r\nde praia", "\"casa de praia\"", new[] { "casa\nde praia" })]
+    [InlineData("casa de praia", "casa \"casa de praia\"", new[] { "casa de praia" })]
+    [InlineData("casa de praia nova", "\"casa de praia\" \"praia nova\"", new[] { "casa de praia nova" })]
+    [InlineData("casa de praia nova", "praia \"casa de praia nova\"", new[] { "casa de praia nova" })]
+    [InlineData("casa", "casa \"casa\"", new[] { "casa" })]
+    [InlineData("a praia", "\"de praia\"", new[] { "praia" })]
+    [InlineData("alvo praia", "alvo -praia", new[] { "alvo" })]
+    [InlineData("um contratante", "%ratan%", new[] { "contratante" })]
+    [InlineData("um subcontratado", "%trat%", new[] { "subcontratado" })]
+    [InlineData("As Coleções", "COLEÇ%", new[] { "Coleções" })]
+    [InlineData("contrato e contratante", "contrato contrat%", new[] { "contrato", "contratante" })]
+    [InlineData("o pré-contrato", "pre-contrat%", new[] { "pré-contrato" })]
+    [InlineData("Casas novas", "casas-nov%", new[] { "Casas novas" })]
+    public void Read_ThenMarksTheTermsAndNotTheExcludedOnes(string text, string search, string[] marked) {
         // arrange
         using var index = new DocumentIndex(_paths);
         var documentId = Add(index, "a.txt", text);
@@ -562,22 +594,22 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Fact]
-    public void Search_WhenAnEmphasizedTermCrossesALineBreak_ThenTheSnippetMarksItAsOnePart() {
+    public void Search_WhenAnExpressionCrossesALineBreak_ThenTheSnippetMarksItAsOnePart() {
         // arrange
         using var index = new DocumentIndex(_paths);
         Add(index, "a.txt", string.Concat(Enumerable.Repeat("banana ", 20)) + "alvo e casa\r\nde praia");
 
         // act
-        var hits = index.Search("alvo +(casa de praia)", 10);
+        var hits = index.Search("alvo \"casa de praia\"", 10);
 
         // assert
         Assert.Equal(["alvo", "casa\nde praia"], Assert.Single(hits!).Snippet.Where(part => part.IsMatch).Select(part => part.Text));
     }
 
     [Theory]
-    [InlineData("alvo -(praia casa)", true)]
-    [InlineData("alvo -(casa praia)", false)]
-    public void Search_WhenAnExcludedTermIsInTheFileName_ThenDoesNotJoinTwoFormsOfTheName(string search, bool found) {
+    [InlineData("alvo -\"praia casa\"", true)]
+    [InlineData("alvo -\"casa praia\"", false)]
+    public void Search_WhenAnExcludedExpressionIsInTheFileName_ThenDoesNotJoinTwoFormsOfTheName(string search, bool found) {
         // arrange
         using var index = new DocumentIndex(_paths);
         Add(index, "casa praia.txt", "alvo");
@@ -590,20 +622,25 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Theory]
-    [InlineData("um contrato", "*(contrat)", true)]
-    [InlineData("o contratante", "*(contrat)", true)]
-    [InlineData("o subcontratado", "*(contrat)", true)]
-    [InlineData("o contratante", "*(ratante)", true)]
-    [InlineData("um contrato", "*(ratante)", false)]
-    [InlineData("As Coleções", "*(colec)", true)]
-    [InlineData("As Coleções", "*(coes)", true)]
-    [InlineData("o contratante", "*(ratante;colec)", true)]
-    [InlineData("As Coleções", "*(ratante;colec)", true)]
-    [InlineData("o contratante", "*(ratante colec)", true)]
-    [InlineData("As Coleções", "*(ratante colec)", true)]
-    [InlineData("valor 1.234,56", "*(1.234)", true)]
-    [InlineData("valor 1234", "*(1.234)", false)]
-    public void Search_WhenAPartOfAWordIsSearched_ThenFindsTheWordsThatContainIt(string text, string search, bool found) {
+    [InlineData("um contrato", "contra%", true)]
+    [InlineData("o contratante", "contra%", true)]
+    [InlineData("o subcontratado", "contra%", false)]
+    [InlineData("o subcontratado", "%trat%", true)]
+    [InlineData("a planilha", "%ilha", true)]
+    [InlineData("a manilha", "%ilha", true)]
+    [InlineData("o ilhado", "%ilha", false)]
+    [InlineData("um contrato", "con%ato", true)]
+    [InlineData("um contratante", "con%ato", false)]
+    [InlineData("a contração", "CONTRAÇ%", true)]
+    [InlineData("As Coleções", "%ções", true)]
+    [InlineData("As Coleções", "colec%", true)]
+    [InlineData("o contratante", "%ratante% %colec%", true)]
+    [InlineData("As Coleções", "%ratante% %colec%", true)]
+    [InlineData("um contrato", "%ratante%", false)]
+    [InlineData("valor 1.234,56", "1.234%", true)]
+    [InlineData("valor 1234", "1.234%", false)]
+    [InlineData("com ele", "%om", false)]
+    public void Search_WhenATermHasAWildcard_ThenFindsTheWordsThatMatchIt(string text, string search, bool found) {
         // arrange
         using var index = new DocumentIndex(_paths);
         Add(index, "a.txt", text);
@@ -616,34 +653,13 @@ public sealed class DocumentIndexTests : IDisposable {
     }
 
     [Fact]
-    public void Search_WhenAPartIsSearchedWithWordsAndPatterns_ThenAllOfThemCount() {
-        // arrange
-        using var index = new DocumentIndex(_paths);
-        var a = Add(index, "a.txt", "alvo contrato");
-        var b = Add(index, "b.txt", "contrato");
-        Add(index, "c.txt", "alvo");
-        var d = Add(index, "d.txt", "alvo contrato praia");
-
-        // act
-        var withWord = index.Search("alvo *(contrat)", 10)!.Select(hit => hit.DocumentId).ToList();
-        var withExcluded = index.Search("*(contrat) -(praia)", 10)!.Select(hit => hit.DocumentId).ToList();
-        var withEmphasized = index.Search("*(contrat) +(praia)", 10)!.Select(hit => hit.DocumentId).ToList();
-
-        // assert
-        Assert.Equal(new[] { a, d }.Order(), withWord.Order());
-        Assert.Equal(new[] { a, b }.Order(), withExcluded.Order());
-        Assert.Equal(new[] { a, b, d }.Order(), withEmphasized.Order());
-        Assert.Equal(d, withEmphasized[0]);
-    }
-
-    [Fact]
-    public void Search_WhenAPartIsFarIntoTheText_ThenTheSnippetMarksTheWholeWord() {
+    public void Search_WhenAWildcardIsFarIntoTheText_ThenTheSnippetMarksTheWholeWord() {
         // arrange
         using var index = new DocumentIndex(_paths);
         Add(index, "a.txt", string.Concat(Enumerable.Repeat("banana ", 100)) + "subcontratado");
 
         // act
-        var hits = index.Search("*(contrat)", 10);
+        var hits = index.Search("%contrat%", 10);
 
         // assert
         var snippet = Assert.Single(hits!).Snippet;

@@ -5,41 +5,65 @@ using Phrase = System.Collections.Generic.IReadOnlyList<(string Term, int Positi
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
 /// <summary>
-///     A search as typed, read into terms: the words outside parentheses, <c>+(a;b)</c> and <c>-(a;b)</c>, and the parts
-///     of words of <c>*(a;b)</c>.
+///     A search as typed, read into terms to search for and to exclude. A term is a word, or an expression in quotes;
+///     <c>-</c> excludes it and, outside quotes, <c>%</c> stands for any characters.
 /// </summary>
-internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Words, IReadOnlyList<Phrase> Emphasized, IReadOnlyList<Phrase> Excluded,
-                                           IReadOnlyList<string> Parts) {
+internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnlyList<Phrase> Excluded) {
+    // A letter that the analyzer keeps inside a word and does not change, in the place of % while the text is analyzed.
+    private const char WildcardLetter = '\u01C0';
+
     /// <summary>
-    ///     Never fails: what is not a pattern is read as words. Terms without a searchable word, such as "de", are left out.
+    ///     Never fails: what is not part of the syntax is read as words. Terms without a searchable word, such as "de",
+    ///     are left out, and repeated ones count once.
     /// </summary>
     public static SearchQuery Parse(Analyzer analyzer, string text) {
-        var emphasized = new List<Phrase>();
+        var terms = new List<Phrase>();
         var excluded = new List<Phrase>();
-        var parts = new List<string>();
 
-        var words = Pattern().Replace(text, match => {
-            if (match.Groups["sign"].Value == "*") {
-                // Each word is a part, whether ";" or a space separates them.
-                parts.AddRange(PortugueseText.GetTerms(analyzer, match.Groups["terms"].Value, DocumentIndex.WholeTextField)
-                                             .Select(word => word.Term));
+        foreach (Match match in Term().Matches(text)) {
+            var term = match.Groups["word"] is { Success: true } word
+                ? ReadWord(analyzer, word.Value)
+                : Read(analyzer, match.Groups["expression"].Value, DocumentIndex.TextField);
 
-                return " ";
+            if (term.Count > 0) {
+                (match.Groups["minus"].Success ? excluded : terms).Add(term);
             }
+        }
 
-            var phrases = match.Groups["sign"].Value == "+" ? emphasized : excluded;
-            phrases.AddRange(match.Groups["terms"].Value.Split(';')
-                                  .Select(term => PortugueseText.GetTerms(analyzer, term))
-                                  .Where(phrase => phrase.Count > 0));
-
-            return " ";
-        });
-
-        return new SearchQuery(
-            [.. PortugueseText.GetTerms(analyzer, words).DistinctBy(word => word.Term).Select(word => new[] { word with { Position = 0 } })],
-            emphasized, excluded, [.. parts.Distinct()]);
+        return new SearchQuery(Distinct(terms), Distinct(excluded));
     }
 
-    [GeneratedRegex(@"(?<sign>[+*-])\((?<terms>[^()]*)\)")]
-    private static partial Regex Pattern();
+    /// <summary>
+    ///     Whether a term has a <c>%</c>: its words are then whole words, with <c>*</c> in its place.
+    /// </summary>
+    public static bool HasWildcard(Phrase term) => term.Any(word => word.Term.Contains('*'));
+
+    private static Phrase ReadWord(Analyzer analyzer, string word) {
+        word = LoneWildcard().Replace(word, string.Empty);
+
+        if (!word.Contains('%')) {
+            return Read(analyzer, word, DocumentIndex.TextField);
+        }
+
+        return [.. Read(analyzer, word.Replace('%', WildcardLetter), DocumentIndex.WholeTextField)
+                   .Select(part => (part.Term.Replace(WildcardLetter, '*'), part.Position))];
+    }
+
+    private static Phrase Read(Analyzer analyzer, string text, string field) {
+        return [.. PortugueseText.GetTerms(analyzer, text, field).Select(word => (word.Term, word.Position))];
+    }
+
+    // The same words in the same places are the same term.
+    private static List<Phrase> Distinct(List<Phrase> terms) {
+        return [.. terms.DistinctBy(term => string.Join(' ', term))];
+    }
+
+    // An expression in quotes, or a word up to a space. Parentheses and ";" separate words too: the search once had +(a;b).
+    // "-" excludes only at the start of the search or after a space.
+    [GeneratedRegex("""(?<minus>(?<!\S)-)?(?:"(?<expression>[^"]*)"|(?<word>[^\s"();]+))""")]
+    private static partial Regex Term();
+
+    // Without a letter or digit next to it, % would find every word.
+    [GeneratedRegex(@"(?<![\w%])%+(?![\w%])")]
+    private static partial Regex LoneWildcard();
 }

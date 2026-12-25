@@ -25,13 +25,13 @@ public sealed class SearchService(DocumentIndex index, DocumentStore documents) 
     public const int MaxResults = 200;
 
     /// <summary>
-    ///     Whether a search has something to search for: a word outside <c>+()</c> and <c>-()</c>, or a part of a word in
-    ///     <c>*()</c>.
+    ///     Whether a search has something to search for, or to exclude.
     /// </summary>
-    public static bool HasWords(string text) {
+    public static bool HasTerms(string text) {
         using var analyzer = PortugueseText.CreateAnalyzer();
+        var search = SearchQuery.Parse(analyzer, text);
 
-        return SearchQuery.Parse(analyzer, text) is { Words.Count: > 0 } or { Parts.Count: > 0 };
+        return search.Terms.Count > 0 || search.Excluded.Count > 0;
     }
 
     /// <summary>
