@@ -131,15 +131,17 @@ its own `:focus-visible`.
 
 **`CollectionDialog.razor`**
 
-- Folder first, with an outlined button "Procurar…" beside it instead of the icon. `DefaultFocus="DefaultFocus.FirstChild"` on `MudDialog`: with `AutoFocus`
+- Folder first, with an outlined button "Procurar…" beside it instead of the icon. The width of the field is set on
+  a `div` around it: `flex-basis` in the `Style` of `MudTextField` made the field 280 px tall. `DefaultFocus="DefaultFocus.FirstChild"` on `MudDialog`: with `AutoFocus`
   alone the focus was not in the field (verified).
 - `_nameTyped` is true for an existing collection, and after the user leaves something in the name field. An empty name takes the suggestion again.
   While it is false, each change of the folder sets the name to `GetName(folder)` and clears its error. `D:\` suggests nothing. A name already in use is
-  suggested too, and the save shows the message of today.
+  suggested too, and the save shows the message of today. An emptied name stays empty until the folder changes.
+  Its help text, "Sugerido pelo nome da pasta…", is there only for a new collection.
 - The checkbox is there only for a new collection. After a successful `CreateAsync`: `if (_indexNow) Indexing.Start(result.Collection!.Id)`, then close.
 - Button "Criar coleção", or "Salvar". Validation, messages and the warning about the folder stay.
 
-**`DeleteCollectionDialog.razor`** (new): parameter `Name`, the message, "Cancelar" and "Excluir coleção" (`Variant.Filled`, `Color.Error`).
+**`DeleteCollectionDialog.razor`** (new): no parameters, the message, "Cancelar" and "Excluir coleção" (`Variant.Filled`, `Color.Error`).
 `DefaultFocus.FirstChild` gives the focus to "Cancelar". The name is in the title, given to `ShowAsync`; `CloseOnEscapeKey = true`.
 
 **Color of danger**: nothing to change. MudBlazor derives `ErrorDarken` from our `Error`: the hover is `#941f19` in light (8.5:1 with its text) and `#ff7c70` in
