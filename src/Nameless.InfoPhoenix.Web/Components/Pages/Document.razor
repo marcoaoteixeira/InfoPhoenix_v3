@@ -2,7 +2,7 @@
 @using Nameless.InfoPhoenix.Web.Documents
 @using Nameless.InfoPhoenix.Web.Indexing
 @inject SearchService Search
-@inject IScrollManager ScrollManager
+@inject UiPreferencesStore PreferencesStore
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 @inject ILogger<Document> Logger
@@ -14,29 +14,42 @@
         <MudText Typo="Typo.body1">@_message</MudText>
     </div>
 } else {
-    <MudText Typo="Typo.h4" Style="overflow-wrap: anywhere;">@_fileName</MudText>
-    <MudButton EndIcon="@Icons.Material.Filled.ContentCopy" title="@L["Document_CopyPath"]" OnClick="CopyPathAsync" Class="mb-2"
-               Style="text-transform: none; text-align: start; overflow-wrap: anywhere;">@_document.File.FilePath</MudButton>
+    <div class="document">
+        <div class="content" tabindex="-1" role="region" aria-label="@_fileName" @ref="_content">
+            <div class="canvas">
+                <div class="header">
+                    <MudText Typo="Typo.h4" Style="overflow-wrap: anywhere;">@_fileName</MudText>
+                    <MudButton EndIcon="@Icons.Material.Filled.ContentCopy" title="@L["Document_CopyPath"]" OnClick="CopyPathAsync" Class="mb-2"
+                               Style="text-transform: none; text-align: start; overflow-wrap: anywhere;">@_document.File.FilePath</MudButton>
 
-    @if (_fileStatus != OriginalFileStatus.Unchanged) {
-        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" Style="color: var(--mud-palette-text-primary);">
-            @(_fileStatus == OriginalFileStatus.Missing ? L["Document_FileMissing"] : L["Document_FileChanged"])
-        </MudAlert>
-    }
+                    @if (_fileStatus != OriginalFileStatus.Unchanged) {
+                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" Style="color: var(--mud-palette-text-primary);">
+                            @(_fileStatus == OriginalFileStatus.Missing ? L["Document_FileMissing"] : L["Document_FileChanged"])
+                        </MudAlert>
+                    }
 
-    <MudButton StartIcon="@Icons.Material.Filled.OpenInNew" Variant="Variant.Outlined" Color="Color.Primary"
-               Disabled="_fileStatus == OriginalFileStatus.Missing" OnClick="OpenFileAsync">@L["Document_OpenFile"]</MudButton>
+                    <MudButton StartIcon="@Icons.Material.Filled.OpenInNew" Variant="Variant.Outlined" Color="Color.Primary"
+                               Disabled="_fileStatus == OriginalFileStatus.Missing" OnClick="OpenFileAsync">@L["Document_OpenFile"]</MudButton>
+                </div>
 
-    <div class="toolbar py-2" role="group" aria-label="@L["Document_Matches"]">
-        <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowUp" Disabled="_matchCount == 0"
-                   OnClick="() => Move(-1)">@L["Document_Previous"]</MudButton>
-        <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowDown" Disabled="_matchCount == 0"
-                   OnClick="() => Move(1)">@L["Document_Next"]</MudButton>
+                <div class="toolbar py-2" role="group" aria-label="@L["Document_Matches"]">
+                    <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowUp" Disabled="_matchCount == 0"
+                               OnClick="() => Move(-1)">@L["Document_Previous"]</MudButton>
+                    <MudButton StartIcon="@Icons.Material.Filled.KeyboardArrowDown" Disabled="_matchCount == 0"
+                               OnClick="() => Move(1)">@L["Document_Next"]</MudButton>
+                </div>
+
+                @* The text on one line: with pre-wrap, a space between the tags would show in the text. The spans keep the page
+                   fast, because Blazor gets much slower with thousands of siblings in one element. *@
+                <div class="desk">
+                    <div class="page" style="--zoom: @_zoom" @ref="_page">
+                        <div class="sheet mud-typography-body1" tabindex="0" role="document" aria-label="@L["Document_Text"]">@{ var match = 0; }@foreach (var group in _document.Text.Chunk(200)) {<span>@foreach (var part in group) {if (part.IsMatch) {<mark aria-current="@(match++ == _current ? "true" : null)">@part.Text</mark>} else {@part.Text}}</span>}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <ZoomBar Zoom="_zoom" OnZoom="SetZoomAsync" />
     </div>
-
-    @* On one line: with pre-wrap, a space between the tags would show in the text. The spans keep the page fast, because
-       Blazor gets much slower with thousands of siblings in one element. *@
-    <div class="text mud-typography-body1">@{ var match = 0; }@foreach (var group in _document.Text.Chunk(200)) {<span>@foreach (var part in group) {if (part.IsMatch) {<mark aria-current="@(match++ == _current ? "true" : null)">@part.Text</mark>} else {@part.Text}}</span>}</div>
 }
 
 @code {
@@ -46,7 +59,11 @@
     private string? _message;
     private int _matchCount;
     private int _current;
+    private int _zoom;
+    private bool _ready;
     private bool _scroll;
+    private ElementReference _content;
+    private ElementReference _page;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -78,18 +95,39 @@
         }
 
         _fileName = Path.GetFileName(_document.File.FilePath);
+        _zoom = PreferencesStore.Read().Zoom; // the initial value only: a new one does not render the text again
         _matchCount = _document.Text.Count(part => part.IsMatch);
         _scroll = _matchCount > 0; // the page opens at the first match
     }
 
-    // The current match is scrolled to after it is on the page.
+    // The script works on elements that are on the page only after it is rendered.
     protected override async Task OnAfterRenderAsync(bool firstRender) {
-        if (!_scroll) {
+        if (_document is null) {
             return;
         }
 
-        _scroll = false;
-        await ScrollManager.ScrollIntoViewAsync("mark[aria-current]", ScrollBehavior.Auto);
+        if (!_ready) {
+            _ready = true;
+            await SetZoomAsync(_zoom); // the height of the sheet
+            await CallScriptAsync("focusContent", _content); // Page Down and the arrows scroll the text
+        }
+
+        if (_scroll) {
+            _scroll = false;
+            await CallScriptAsync("showMatch", _content);
+        }
+    }
+
+    private Task SetZoomAsync(int zoom) => CallScriptAsync("setZoom", _content, _page, zoom);
+
+    private async Task CallScriptAsync(string function, params object?[] args) {
+        try {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Pages/Document.razor.js");
+            await module.InvokeVoidAsync(function, args);
+        }
+        catch (JSException ex) {
+            Logger.LogDocumentScriptFailure(ex, Id);
+        }
     }
 
     private void Move(int step) {

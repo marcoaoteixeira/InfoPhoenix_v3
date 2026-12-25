@@ -44,12 +44,16 @@
   <data name="Document_Matches" xml:space="preserve"><value>Palavras encontradas</value></data>
   <data name="Document_Previous" xml:space="preserve"><value>Anterior</value></data>
   <data name="Document_Next" xml:space="preserve"><value>Próxima</value></data>
+  <data name="Document_Text" xml:space="preserve"><value>Texto do documento</value></data>
   <data name="Document_NotFound" xml:space="preserve"><value>Este documento não está mais na pesquisa. Indexe a coleção e pesquise de novo.</value></data>
   <data name="Document_Failed" xml:space="preserve"><value>Não foi possível abrir o documento. Feche e abra o InfoPhoenix e tente novamente.</value></data>
   <data name="Document_OpenFile" xml:space="preserve"><value>Abrir arquivo original</value></data>
   <data name="Document_OpenFileFailed" xml:space="preserve"><value>Não foi possível abrir o arquivo original.</value></data>
   <data name="Document_FileChanged" xml:space="preserve"><value>O arquivo foi alterado depois da indexação e o texto abaixo pode estar desatualizado. Indexe a coleção de novo.</value></data>
   <data name="Document_FileMissing" xml:space="preserve"><value>Arquivo não encontrado. Ele pode ter sido movido ou excluído. O texto abaixo é o que foi indexado.</value></data>
+  <data name="Zoom_Title" xml:space="preserve"><value>Zoom</value></data>
+  <data name="Zoom_Out" xml:space="preserve"><value>Diminuir zoom</value></data>
+  <data name="Zoom_In" xml:space="preserve"><value>Aumentar zoom</value></data>
   <data name="Collections_Title" xml:space="preserve"><value>Coleções</value></data>
   <data name="Collections_Description" xml:space="preserve"><value>Pastas de documentos que o InfoPhoenix indexa e pesquisa.</value></data>
   <data name="Collections_Add" xml:space="preserve"><value>Nova coleção</value></data>

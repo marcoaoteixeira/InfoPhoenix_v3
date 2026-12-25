@@ -1,0 +1,16 @@
+.bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-top: 1px solid var(--mud-palette-divider);
+    background-color: var(--mud-palette-background);
+}
+
+/* The marks of MudSlider are dots of 2px, hard to see. */
+.bar ::deep .mud-slider-track-tick {
+    width: 2px;
+    height: 10px;
+    border-radius: 1px;
+    background-color: var(--mud-palette-text-secondary);
+}
