@@ -281,13 +281,11 @@
     }
 
     private async Task DeleteAsync(Collection collection) {
-        var confirmed = await Dialogs.ShowMessageBoxAsync(
-            L["Collections_Delete_Title"],
-            L["Collections_Delete_Message", collection.Name].Value,
-            yesText: L["Collections_Delete"],
-            cancelText: L["Common_Cancel"]);
+        // Not a message box: it cannot color the button.
+        var options = new DialogOptions { CloseOnEscapeKey = true };
+        var dialog = await Dialogs.ShowAsync<DeleteCollectionDialog>(L["Collections_Delete_Title", collection.Name], options);
 
-        if (confirmed is not true) {
+        if (await dialog.Result is not { Canceled: false }) {
             return;
         }
 

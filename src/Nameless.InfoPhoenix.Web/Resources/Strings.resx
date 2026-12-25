@@ -96,19 +96,23 @@
   <data name="Collections_Delete" xml:space="preserve"><value>Excluir</value></data>
   <data name="Collections_Dialog_CreateTitle" xml:space="preserve"><value>Nova coleção</value></data>
   <data name="Collections_Dialog_EditTitle" xml:space="preserve"><value>Editar coleção</value></data>
-  <data name="Collections_Field_Name" xml:space="preserve"><value>Nome</value></data>
-  <data name="Collections_Field_Path" xml:space="preserve"><value>Pasta</value></data>
+  <data name="Collections_Field_Name" xml:space="preserve"><value>Nome da coleção</value></data>
+  <data name="Collections_Field_NameHelp" xml:space="preserve"><value>Sugerido pelo nome da pasta. Você pode trocar.</value></data>
+  <data name="Collections_Field_IndexNow" xml:space="preserve"><value>Indexar assim que a coleção for criada</value></data>
+  <data name="Collections_Create" xml:space="preserve"><value>Criar coleção</value></data>
+  <data name="Collections_Field_Path" xml:space="preserve"><value>Pasta dos documentos</value></data>
   <data name="Collections_Field_PathHelp" xml:space="preserve"><value>Caminho completo da pasta, por exemplo C:\Documentos.</value></data>
   <data name="Common_Save" xml:space="preserve"><value>Salvar</value></data>
   <data name="Common_Cancel" xml:space="preserve"><value>Cancelar</value></data>
-  <data name="Collections_Browse" xml:space="preserve"><value>Procurar pasta</value></data>
+  <data name="Collections_Browse" xml:space="preserve"><value>Procurar…</value></data>
   <data name="Collections_Picker_Title" xml:space="preserve"><value>Selecionar pasta</value></data>
   <data name="Collections_Picker_Drives" xml:space="preserve"><value>Unidades</value></data>
   <data name="Collections_Picker_Up" xml:space="preserve"><value>Pasta acima</value></data>
   <data name="Collections_Picker_Empty" xml:space="preserve"><value>Nenhuma subpasta.</value></data>
   <data name="Collections_Picker_Select" xml:space="preserve"><value>Selecionar</value></data>
-  <data name="Collections_Delete_Title" xml:space="preserve"><value>Excluir coleção</value></data>
-  <data name="Collections_Delete_Message" xml:space="preserve"><value>Excluir a coleção "{0}"? Os documentos dela sairão da pesquisa. Os arquivos da pasta não serão apagados nem alterados.</value></data>
+  <data name="Collections_Delete_Title" xml:space="preserve"><value>Excluir a coleção “{0}”?</value></data>
+  <data name="Collections_Delete_Message" xml:space="preserve"><value>Os documentos dela saem da pesquisa. Os arquivos continuam na pasta.</value></data>
+  <data name="Collections_Delete_Confirm" xml:space="preserve"><value>Excluir coleção</value></data>
   <data name="Collections_Created" xml:space="preserve"><value>Coleção criada.</value></data>
   <data name="Collections_Updated" xml:space="preserve"><value>Coleção atualizada.</value></data>
   <data name="Collections_DragHandle" xml:space="preserve"><value>Arraste, ou use as setas ↑ e ↓, para mudar a ordem</value></data>
