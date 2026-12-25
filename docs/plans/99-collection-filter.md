@@ -79,8 +79,9 @@ private Task OpenFirstAsync() {
 - `Show` also sets `_shown`, `_hasMore` and `_list`, and empties `_hidden`. `SearchAsync` reads the collections inside its `try`.
 - `SetGrouped` and `UiPreferences.GroupResults` do not change, so the choice of #52 stays valid.
 
-**`Home.razor.css`**: `.top` gets `anchor-name`, `gap: 4px` and 8 px at the right, so that "200 documentos" and "Todas as coleções" fit in one line
-of 300 px. `.menu` has `position-anchor`, `position-area: bottom span-left`, `max-height: 100%` and 260 px. Rows of 44 px. An unchecked box has
+**`Home.razor.css`**: `.top` gets `anchor-name`, `gap: 0 4px` (no row gap, or the empty note makes the row taller) and 8 px at the right, so that "200 documentos" and "Todas as coleções" fit in one line
+of 300 px. `.menu` has `position-anchor`, `position-area: bottom span-left`, `max-height: calc(100% - 8px)` (with `100%`,
+the 4 px margins pushed its bottom out of a 300 px high window) and 260 px. Rows of 44 px. An unchecked box has
 `appearance: none` and a border, because the browser paints it white in dark mode.
 
 ## Texts (`Strings.resx`)
@@ -133,7 +134,8 @@ No new unit test: the filter lives in the page, and nothing changes in the searc
 
 ## Accepted behaviour
 
-- Tab past the last box goes to the list and leaves the menu open over it; Esc closes it from there too.
+- Tab past the last box goes to the list and leaves the menu open over it; Esc closes it from there too, and the focus stays in the list (the browser
+  gives it back to the button only from inside the menu).
 - With the list at its very top, showing a collection again can put its items above the selected one, out of view. The panel keeps the document.
 - The menu needs a browser with CSS anchors, as current Edge and Chrome (only Edge was tried). Without them it opens in a corner of the window and still works.
 - Not tried with a screen reader yet.
