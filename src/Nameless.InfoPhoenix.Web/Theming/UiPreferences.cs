@@ -25,6 +25,11 @@ public sealed class UiPreferences {
     public const int ZoomStep = 10;
 
     /// <summary>
+    ///     Zoom of the document sheet until the user changes it, as a percentage.
+    /// </summary>
+    public const int DefaultZoom = 100;
+
+    /// <summary>
     ///     Selected theme key; <see langword="null" /> means the default theme.
     /// </summary>
     public string? ThemeKey { get; set; }
@@ -47,7 +52,7 @@ public sealed class UiPreferences {
     /// <summary>
     ///     Zoom of the document sheet, as a percentage.
     /// </summary>
-    public int Zoom { get; set; } = 100;
+    public int Zoom { get; set; } = DefaultZoom;
 
     /// <summary>
     ///     How many latest searches are kept; 0 keeps none.

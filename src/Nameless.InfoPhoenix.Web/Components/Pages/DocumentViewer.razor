@@ -1,0 +1,80 @@
+@using Nameless.InfoPhoenix.Web.Indexing
+@inject UiPreferencesStore PreferencesStore
+@inject IJSRuntime JS
+@inject ILogger<DocumentViewer> Logger
+
+<div class="viewer">
+    <div class="content" tabindex="0" role="region" aria-label="@L["Document_Text"]" @ref="_content">
+        <div class="desk">
+            <div class="page" style="--zoom: @_zoom" @ref="_page">
+                @* The text on one line: with pre-wrap, a space between the tags would show in the text. The spans keep the page
+                   fast, because Blazor gets much slower with thousands of siblings in one element. *@
+                <div class="sheet mud-typography-body1">@{ var match = 0; }@foreach (var group in Document.Text.Chunk(200)) {<span>@foreach (var part in group) {if (part.IsMatch) {<mark aria-current="@(match++ == _current ? "true" : null)">@part.Text</mark>} else {@part.Text}}</span>}</div>
+            </div>
+        </div>
+    </div>
+    <div class="bar">
+        <div class="matches">
+            @* A status is announced when its text changes, and not on each render. *@
+            <MudText HtmlTag="span" Color="Color.Secondary" role="status" Class="position">@Position</MudText>
+            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" aria-label="@L["Document_Previous"]" title="@L["Document_Previous"]"
+                           Disabled="_matchCount == 0" OnClick="() => Move(-1)" />
+            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" aria-label="@L["Document_Next"]" title="@L["Document_Next"]"
+                           Disabled="_matchCount == 0" OnClick="() => Move(1)" />
+        </div>
+        <ZoomBar Zoom="_zoom" OnZoom="SetZoomAsync" />
+    </div>
+</div>
+
+@code {
+    private int _matchCount;
+    private int _current;
+    private int _zoom;
+    private bool _scroll;
+    private ElementReference _content;
+    private ElementReference _page;
+
+    /// <summary>
+    ///     The document to show. For another one, use it as the <c>@@key</c>: a new component starts at the first match.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required IndexedDocument Document { get; set; }
+
+    private string Position => _matchCount == 0 ? L["Document_NoMatches"] : L["Document_Position", _current + 1, _matchCount];
+
+    protected override void OnInitialized() {
+        _zoom = PreferencesStore.Read().Zoom; // the initial value only: a new one does not render the text again
+        _matchCount = Document.Text.Count(part => part.IsMatch);
+        _scroll = _matchCount > 0; // opens at the first match
+    }
+
+    // The script works on elements that are on the page only after it is rendered.
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        if (firstRender) {
+            await SetZoomAsync(_zoom); // the height of the sheet
+            await CallScriptAsync("focusContent", _content); // Page Down and the arrows scroll the text
+        }
+
+        if (_scroll) {
+            _scroll = false;
+            await CallScriptAsync("showMatch", _content);
+        }
+    }
+
+    private void Move(int step) {
+        _current = (_current + step + _matchCount) % _matchCount;
+        _scroll = true;
+    }
+
+    private Task SetZoomAsync(int zoom) => CallScriptAsync("setZoom", _content, _page, zoom);
+
+    private async Task CallScriptAsync(string function, params object?[] args) {
+        try {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Pages/DocumentViewer.razor.js");
+            await module.InvokeVoidAsync(function, args);
+        }
+        catch (JSException ex) {
+            Logger.LogDocumentScriptFailure(ex, Document.File.Id);
+        }
+    }
+}

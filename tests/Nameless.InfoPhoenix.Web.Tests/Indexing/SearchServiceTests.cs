@@ -177,9 +177,10 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     }
 
     [Fact]
-    public async Task ReadAsync_WhenTheRowAndTheEntryExist_ThenGivesThePathAndTheText() {
+    public async Task ReadAsync_WhenTheRowAndTheEntryExist_ThenGivesThePathTheCollectionAndTheText() {
         // arrange
-        var collectionId = await AddCollectionAsync("A", position: 0);
+        await AddCollectionAsync("A", position: 0);
+        var collectionId = await AddCollectionAsync("B", position: 1);
         var row = Row(collectionId, @"C:\A\um.txt");
         await _factory.Services.GetRequiredService<DocumentStore>().AddAsync([row], Ct);
         Index.Save(row.Id, collectionId, "um.txt", "um contrato");
@@ -190,6 +191,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         // assert
         Assert.NotNull(document);
         Assert.Equal(@"C:\A\um.txt", document.File.FilePath);
+        Assert.Equal("B", document.CollectionName);
         Assert.Equal([new SnippetPart("um ", IsMatch: false), new SnippetPart("contrato", IsMatch: true)], document.Text);
     }
 

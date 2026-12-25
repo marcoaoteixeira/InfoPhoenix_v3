@@ -93,17 +93,6 @@ mark {
     .narrow-window-only { display: none !important; }
 }
 
-/* The document page fills the content area, and scrolls inside it. */
-.mud-main-content:has(.document) {
-    height: 100dvh;
-}
-
-    .mud-main-content:has(.document) > .mud-container {
-        height: 100%;
-        max-width: none;
-        padding: 0 !important;
-    }
-
 h1:focus {
     outline: none;
 }
