@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 		<!-- Must be Exe (not WinExe): blazor.web.js is only registered for OutputType=Exe (see POC).
-		     The App starts this process with CreateNoWindow, so no console is shown. -->
+		     The Tray starts this process with CreateNoWindow, so no console is shown. -->
 		<OutputType>Exe</OutputType>
 		<RootNamespace>Nameless.InfoPhoenix.Web</RootNamespace>
 		<NeutralLanguage>pt-BR</NeutralLanguage>

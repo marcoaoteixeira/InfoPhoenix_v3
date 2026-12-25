@@ -23,7 +23,7 @@ public static class OriginalFile {
     ///     Opens the file in the program Windows uses for it.
     /// </summary>
     /// <remarks>
-    ///     Through Explorer, so that the program is not a child of this process: the tray App ends the children of the
+    ///     Through Explorer, so that the program is not a child of this process: the Tray ends the children of the
     ///     Web when it stops, and the user would lose what was not saved.
     /// </remarks>
     public static void Open(string path) {

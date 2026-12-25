@@ -26,7 +26,7 @@ internal static class Program {
         using var logger = LogFiles.CreateLogger(logsDirectory);
         logger.Information("InfoPhoenix Tray {Version} started.", Application.ProductVersion);
 
-        // An exception on the UI thread is logged instead of shown in the WinForms dialog; the App keeps running.
+        // An exception on the UI thread is logged instead of shown in the WinForms dialog; the Tray keeps running.
         Application.ThreadException += (_, e) => logger.Error(e.Exception, "Unhandled exception on the UI thread.");
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             logger.Fatal(e.ExceptionObject as Exception, "The Tray crashed.");
@@ -38,7 +38,7 @@ internal static class Program {
     }
 
     /// <summary>
-    ///     Path of the Web executable: the configured one (relative to the App folder) or the installed one.
+    ///     Path of the Web executable: the configured one (relative to the Tray folder) or the installed one.
     /// </summary>
     internal static string ResolveWebPath(string? configuredPath) {
         return string.IsNullOrWhiteSpace(configuredPath)

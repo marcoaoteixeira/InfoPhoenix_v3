@@ -71,7 +71,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         return new Icon(stream);
     }
 
-    // Event handler: nothing awaits it, and the App must end whatever happens to the Web.
+    // Event handler: nothing awaits it, and the Tray must end whatever happens to the Web.
     private async void Close() {
         // The menu goes with the icon, so nothing else can be clicked while the Web stops.
         _notifyIcon.Visible = false;
