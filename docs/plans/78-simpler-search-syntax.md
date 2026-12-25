@@ -248,6 +248,8 @@ AC numbers follow the order in the ticket.
 - `guarda-chuva` no longer finds a document with "guarda" and "chuva" apart. It is one term.
 - `%` finds whole words only as they are written, without stop words: `%om` does not find "com".
 - `txt%` finds every `.txt` file, because the extension is part of the name.
+- `2024%.pdf` does not find "relatorio_2024.pdf", nor does `relat%.pdf`, because the index splits a name at a dot after a digit; `2024%` and
+  `relat%` find it. Reading the dot after `%` as a space was tried and undone, because it broke `contrat%.pdf`.
 - In a term with `%`, the words without it are found only as written too: in `contratos-2024%`, "contratos" does not find "contrato".
 - A term with `%` and a stop word in the middle also finds its words with nothing between them: `casa-de-pra%` finds "casa praia", without
   marking it.
