@@ -20,7 +20,7 @@
                 <div class="header">
                     <MudText Typo="Typo.h4" Style="overflow-wrap: anywhere;">@_fileName</MudText>
                     <MudButton EndIcon="@Icons.Material.Filled.ContentCopy" title="@L["Document_CopyPath"]" OnClick="CopyPathAsync" Class="mb-2"
-                               Style="text-transform: none; text-align: start; overflow-wrap: anywhere;">@_document.File.FilePath</MudButton>
+                               Style="font-weight: 400; text-align: start; overflow-wrap: anywhere;">@_document.File.FilePath</MudButton>
 
                     @if (_fileStatus != OriginalFileStatus.Unchanged) {
                         <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" Style="color: var(--mud-palette-text-primary);">

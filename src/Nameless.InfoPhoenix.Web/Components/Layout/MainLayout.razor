@@ -44,7 +44,8 @@
         </MudMenu>
     </MudAppBar>
 
-    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Responsive">
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Responsive"
+               Style="border-inline-end: 1px solid var(--mud-palette-lines-default);">
         <div class="drawer-content">
             <NavMenu />
             <MudText Typo="Typo.caption" Class="app-version">@L["Layout_Version", AppInfo.Version]</MudText>

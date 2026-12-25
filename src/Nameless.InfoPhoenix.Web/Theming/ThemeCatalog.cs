@@ -12,9 +12,24 @@ public static class ThemeCatalog {
     // Shared dark-mode neutrals, derived from Slate Color (#34454c).
     private const string DarkBackground = "#1b2427";
     private const string DarkSurface = "#243034";
-    private const string DarkDrawer = "#202b2f";
     private const string DarkText = "#eceae4";
     private const string DarkTextSecondary = "#b4bcbf";
+
+    // Before the themes: static members are initialized in order.
+    // Sizes are the px of the design in rem (16 px). Typo is only the look: HtmlTag gives the heading level.
+    private static readonly Typography Typography = new() {
+        Default = new DefaultTypography { FontFamily = FontFamily, FontSize = ".9375rem", LineHeight = "1.5", LetterSpacing = "0" },
+        H3 = Font<H3Typography>("2rem", "1.2", "600", "-.01em"),
+        H4 = Font<H4Typography>("1.75rem", "1.25", "600", "-.01em"),
+        H5 = Font<H5Typography>("1.25rem", "1.3", "600"),
+        H6 = Font<H6Typography>("1.0625rem", "1.3", "600"),
+        Subtitle1 = Font<Subtitle1Typography>("1rem"),
+        Subtitle2 = Font<Subtitle2Typography>(".875rem", weight: "600"),
+        Body1 = Font<Body1Typography>(".9375rem"),
+        Body2 = Font<Body2Typography>(".875rem"),
+        Button = Font<ButtonTypography>(".9375rem", "1.75", "600"),
+        Caption = Font<CaptionTypography>(".8125rem")
+    };
 
     /// <summary>
     ///     Combination #243 – Raw Sienna, Ivory Buff, Olive Green, Slate Color. The default theme.
@@ -26,36 +41,30 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#9c5b18", // Raw Sienna (#bb7125) darkened for text contrast
                 PrimaryContrastText = "#ffffff",
-                Secondary = "#6b7140", // Olive Green
-                SecondaryContrastText = "#ffffff",
-                Tertiary = "#34454c", // Slate Color
-                TertiaryContrastText = "#ffffff",
                 AppbarBackground = "#34454c",
                 AppbarText = "#ebd3a2", // Ivory Buff
                 Background = "#fbf7ef",
                 Surface = "#ffffff",
-                DrawerBackground = "#f3e6cb", // Ivory Buff, lightened
-                DrawerText = "#34454c",
-                DrawerIcon = "#9c5b18",
                 TextPrimary = "#2a373c",
-                TextSecondary = "#5a666b"
+                TextSecondary = "#5a666b",
+                PrimaryDarken = "#7d4913",
+                PrimaryLighten = "#f8efe2",
+                LinesDefault = "#dee0e1",
+                LinesInputs = "#879093"
             },
             dark: new PaletteDark {
                 Primary = "#e0a35f", // Raw Sienna, lightened
                 PrimaryContrastText = "#1b2427",
-                Secondary = "#b3b87e", // Olive Green, lightened
-                SecondaryContrastText = "#1b2427",
-                Tertiary = "#ebd3a2", // Ivory Buff
-                TertiaryContrastText = "#1b2427",
                 AppbarBackground = "#34454c",
                 AppbarText = "#ebd3a2",
                 Background = DarkBackground,
                 Surface = DarkSurface,
-                DrawerBackground = DarkDrawer,
-                DrawerText = DarkText,
-                DrawerIcon = "#e0a35f",
                 TextPrimary = DarkText,
-                TextSecondary = DarkTextSecondary
+                TextSecondary = DarkTextSecondary,
+                PrimaryDarken = "#e9bf8f",
+                PrimaryLighten = "#42382b",
+                LinesDefault = "#414c50",
+                LinesInputs = "#7d878a"
             })
     );
 
@@ -69,36 +78,30 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#ae5224", // Burnt Sienna
                 PrimaryContrastText = "#ffffff",
-                Secondary = "#34454c", // Slate Color
-                SecondaryContrastText = "#ffffff",
-                Tertiary = "#3d7a64", // Turquoise Green (#b5decc), darkened for contrast
-                TertiaryContrastText = "#ffffff",
                 AppbarBackground = "#34454c",
                 AppbarText = "#eeb480", // Pinkish Cinnamon
                 Background = "#fdf7f1",
                 Surface = "#ffffff",
-                DrawerBackground = "#e4f2ec", // Turquoise Green, lightened
-                DrawerText = "#34454c",
-                DrawerIcon = "#ae5224",
                 TextPrimary = "#2a373c",
-                TextSecondary = "#5a666b"
+                TextSecondary = "#5a666b",
+                PrimaryDarken = "#8b421d",
+                PrimaryLighten = "#fbefe8",
+                LinesDefault = "#dee0e1",
+                LinesInputs = "#879093"
             },
             dark: new PaletteDark {
                 Primary = "#eeb480", // Pinkish Cinnamon
                 PrimaryContrastText = "#1b2427",
-                Secondary = "#b5decc", // Turquoise Green
-                SecondaryContrastText = "#1b2427",
-                Tertiary = "#d9895c", // Burnt Sienna, lightened
-                TertiaryContrastText = "#1b2427",
                 AppbarBackground = "#34454c",
                 AppbarText = "#eeb480",
                 Background = DarkBackground,
                 Surface = DarkSurface,
-                DrawerBackground = DarkDrawer,
-                DrawerText = DarkText,
-                DrawerIcon = "#eeb480",
                 TextPrimary = DarkText,
-                TextSecondary = DarkTextSecondary
+                TextSecondary = DarkTextSecondary,
+                PrimaryDarken = "#f3cba6",
+                PrimaryLighten = "#46382e",
+                LinesDefault = "#414c50",
+                LinesInputs = "#7d878a"
             })
     );
 
@@ -112,36 +115,30 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#007190", // Antwarp Blue
                 PrimaryContrastText = "#ffffff",
-                Secondary = "#007a72", // Benzol Green (#00978d), darkened for contrast
-                SecondaryContrastText = "#ffffff",
-                Tertiary = "#2f7a4b", // Cobalt Green (#96d1aa), darkened for contrast
-                TertiaryContrastText = "#ffffff",
                 AppbarBackground = "#007190",
                 AppbarText = "#ffefae", // Pale Lemon Yellow
                 Background = "#fffcf0",
                 Surface = "#ffffff",
-                DrawerBackground = "#fff5cf", // Pale Lemon Yellow, lightened
-                DrawerText = "#0d3b47",
-                DrawerIcon = "#007190",
                 TextPrimary = "#0d2f38",
-                TextSecondary = "#4a6168"
+                TextSecondary = "#4a6168",
+                PrimaryDarken = "#005a73",
+                PrimaryLighten = "#e3f1f5",
+                LinesDefault = "#dbdfe1",
+                LinesInputs = "#7d8d92"
             },
             dark: new PaletteDark {
                 Primary = "#96d1aa", // Cobalt Green
                 PrimaryContrastText = "#0f2a33",
-                Secondary = "#ffefae", // Pale Lemon Yellow
-                SecondaryContrastText = "#0f2a33",
-                Tertiary = "#3fc2b8", // Benzol Green, lightened
-                TertiaryContrastText = "#0f2a33",
                 AppbarBackground = "#005a73", // Antwarp Blue, darkened
                 AppbarText = "#ffefae",
                 Background = "#0f2a33",
                 Surface = "#163a45",
-                DrawerBackground = "#12323c",
-                DrawerText = "#e8f1ee",
-                DrawerIcon = "#96d1aa",
                 TextPrimary = "#e8f1ee",
-                TextSecondary = "#a9c2c5"
+                TextSecondary = "#a9c2c5",
+                PrimaryDarken = "#b6dfc4",
+                PrimaryLighten = "#254d50",
+                LinesDefault = "#33555f",
+                LinesInputs = "#718e94"
             })
     );
 
@@ -155,36 +152,30 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#5a6b59", // Eucalyptus, darkened
                 PrimaryContrastText = "#ffffff",
-                Secondary = "#414c43", // Forest Slate
-                SecondaryContrastText = "#ffffff",
-                Tertiary = "#828f81", // Eucalyptus, darkened slightly
-                TertiaryContrastText = "#1a201b", // Forest Slate, darkened
                 AppbarBackground = "#414c43", // Forest Slate
                 AppbarText = "#f1f3ef", // Fog
                 Background = "#f1f3ef", // Fog
                 Surface = "#ffffff",
-                DrawerBackground = "#e3e8e1", // Sage Mist, lightened
-                DrawerText = "#414c43", // Forest Slate
-                DrawerIcon = "#5a6b59",
                 TextPrimary = "#2b332d", // Forest Slate, darkened
-                TextSecondary = "#566157" // Forest Slate, lightened
+                TextSecondary = "#566157", // Forest Slate, lightened
+                PrimaryDarken = "#485647",
+                PrimaryLighten = "#e6ece4",
+                LinesDefault = "#dddfdd",
+                LinesInputs = "#828a83"
             },
             dark: new PaletteDark {
                 Primary = "#a5b5a3", // Eucalyptus, lightened
                 PrimaryContrastText = "#1a201b",
-                Secondary = "#d5dbd2", // Sage Mist
-                SecondaryContrastText = "#1a201b",
-                Tertiary = "#7b8c79", // Eucalyptus, darkened
-                TertiaryContrastText = "#1a201b",
                 AppbarBackground = "#414c43", // Forest Slate
                 AppbarText = "#f1f3ef", // Fog
                 Background = "#1a201b", // Forest Slate, darkened
                 Surface = "#242c26", // Forest Slate, darkened
-                DrawerBackground = "#1f2621", // Forest Slate, darkened
-                DrawerText = "#f1f3ef", // Fog
-                DrawerIcon = "#a5b5a3",
                 TextPrimary = "#f1f3ef", // Fog
-                TextSecondary = "#b3bcb1" // Sage Mist, darkened
+                TextSecondary = "#b3bcb1", // Sage Mist, darkened
+                PrimaryDarken = "#c0cbbf",
+                PrimaryLighten = "#354037",
+                LinesDefault = "#414942",
+                LinesInputs = "#7d857c"
             })
     );
 
@@ -198,36 +189,30 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#716456", // Taupe, darkened
                 PrimaryContrastText = "#ffffff",
-                Secondary = "#514b45", // Charcoal
-                SecondaryContrastText = "#ffffff",
-                Tertiary = "#928a7f", // Taupe, darkened slightly
-                TertiaryContrastText = "#211e1b", // Charcoal, darkened
                 AppbarBackground = "#514b45", // Charcoal
                 AppbarText = "#f5f2ed", // Linen
                 Background = "#f5f2ed", // Linen
                 Surface = "#ffffff",
-                DrawerBackground = "#ebe7e1", // Pebble, lightened
-                DrawerText = "#514b45", // Charcoal
-                DrawerIcon = "#716456",
                 TextPrimary = "#35302b", // Charcoal, darkened
-                TextSecondary = "#655e56" // Charcoal, lightened
+                TextSecondary = "#655e56", // Charcoal, lightened
+                PrimaryDarken = "#5a5045",
+                PrimaryLighten = "#f0ebe4",
+                LinesDefault = "#e0dfdd",
+                LinesInputs = "#8d8882"
             },
             dark: new PaletteDark {
                 Primary = "#bdb09f", // Taupe, lightened
                 PrimaryContrastText = "#211e1b",
-                Secondary = "#ded9d1", // Pebble
-                SecondaryContrastText = "#211e1b",
-                Tertiary = "#948876", // Taupe, darkened
-                TertiaryContrastText = "#211e1b",
                 AppbarBackground = "#514b45", // Charcoal
                 AppbarText = "#f5f2ed", // Linen
                 Background = "#211e1b", // Charcoal, darkened
                 Surface = "#2d2925", // Charcoal, darkened
-                DrawerBackground = "#272320", // Charcoal, darkened
-                DrawerText = "#f5f2ed", // Linen
-                DrawerIcon = "#bdb09f",
                 TextPrimary = "#f5f2ed", // Linen
-                TextSecondary = "#beb7ad" // Pebble, darkened
+                TextSecondary = "#beb7ad", // Pebble, darkened
+                PrimaryDarken = "#d1c8bc",
+                PrimaryLighten = "#433c34",
+                LinesDefault = "#4a4540",
+                LinesInputs = "#878179"
             })
     );
 
@@ -249,12 +234,32 @@ public static class ThemeCatalog {
     }
 
     private static MudTheme Create(PaletteLight light, PaletteDark dark) {
-        return new MudTheme {
-            PaletteLight = light,
-            PaletteDark = dark,
-            Typography = new Typography {
-                Default = new DefaultTypography { FontFamily = FontFamily }
-            }
+        SetSharedRoles(light, highlight: "#ffe2ad", highlightText: "#1f2a2e", error: "#b3261e", errorText: "#ffffff");
+        SetSharedRoles(dark, highlight: "#6d4713", highlightText: "#fff3df", error: "#ff9c93", errorText: "#1b1b1b");
+
+        return new MudTheme { PaletteLight = light, PaletteDark = dark, Typography = Typography };
+    }
+
+    // Sets the roles that are the same in every theme, or that repeat another role. The highlight of the words found
+    // goes in Tertiary, which the application does not use otherwise (see the aliases in app.css).
+    private static void SetSharedRoles(Palette palette, string highlight, string highlightText, string error, string errorText) {
+        palette.Secondary = palette.TextSecondary; // Color.Secondary is the secondary text
+        palette.SecondaryContrastText = palette.Surface;
+        palette.Tertiary = highlight;
+        palette.TertiaryContrastText = highlightText;
+        palette.Error = error;
+        palette.ErrorContrastText = errorText;
+        palette.DrawerBackground = palette.Surface;
+        palette.DrawerText = palette.TextPrimary;
+        palette.DrawerIcon = palette.Primary;
+        palette.Divider = palette.LinesDefault;
+        palette.TableLines = palette.LinesDefault;
+    }
+
+    private static T Font<T>(string size, string lineHeight = "1.5", string weight = "400", string letterSpacing = "0")
+        where T : BaseTypography, new() {
+        return new T {
+            FontSize = size, LineHeight = lineHeight, FontWeight = weight, LetterSpacing = letterSpacing, TextTransform = "none"
         };
     }
 }
