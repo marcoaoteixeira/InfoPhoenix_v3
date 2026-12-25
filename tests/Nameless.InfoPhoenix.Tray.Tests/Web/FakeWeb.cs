@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Nameless.InfoPhoenix.App.Web;
+namespace Nameless.InfoPhoenix.Tray.Web;
 
 /// <summary>
 ///     Stand-in for the Web executable: a batch file in its own temporary folder that logs each start and then

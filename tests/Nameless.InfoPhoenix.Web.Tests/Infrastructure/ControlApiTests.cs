@@ -6,7 +6,7 @@ using Microsoft.Extensions.Hosting;
 namespace Nameless.InfoPhoenix.Web.Infrastructure;
 
 // Only rejected calls: the test server does not finish a request that stops the host.
-// The accepted one is tested with the real Web, in the App tests.
+// The accepted one is tested with the real Web, in the Tray tests.
 public class ControlApiTests(InfoPhoenixWebFactory factory) : IClassFixture<InfoPhoenixWebFactory> {
     private const string Key = "0123456789ABCDEF";
 

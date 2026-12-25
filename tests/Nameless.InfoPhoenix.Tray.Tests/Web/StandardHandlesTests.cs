@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Nameless.InfoPhoenix.App.Web;
+namespace Nameless.InfoPhoenix.Tray.Web;
 
 /// <summary>
 ///     Not in parallel with other tests: the standard handles belong to the whole process.
@@ -18,7 +18,7 @@ public class StandardHandlesTests {
     [Theory]
     [InlineData(StandardInput)]
     [InlineData(StandardError)]
-    public async Task GetUrlAsync_WhenAStandardHandleOfTheAppIsUnusable_ThenStartsTheWeb(int standardHandle) {
+    public async Task GetUrlAsync_WhenAStandardHandleOfTheTrayIsUnusable_ThenStartsTheWeb(int standardHandle) {
         // arrange
         using var fake = new FakeWeb("echo INFOPHOENIX_URL=http://127.0.0.1:1234", FakeWeb.Wait);
         using var webProcess = new WebProcess(fake.ExecutablePath);

@@ -9,7 +9,7 @@
   <data name="Tray_Close" xml:space="preserve"><value>Fechar</value></data>
   <data name="Tray_ViewLogs" xml:space="preserve"><value>Ver logs da aplicação</value></data>
   <data name="Tray_ViewLogsWeb" xml:space="preserve"><value>Web</value></data>
-  <data name="Tray_ViewLogsWin" xml:space="preserve"><value>Win</value></data>
+  <data name="Tray_ViewLogsTray" xml:space="preserve"><value>Tray</value></data>
   <data name="Tray_LogNotFound" xml:space="preserve"><value>Ainda não há arquivo de log.</value></data>
   <data name="Tray_LogOpenFailed" xml:space="preserve"><value>Não foi possível abrir o arquivo de log.</value></data>
   <data name="App_AlreadyRunning" xml:space="preserve"><value>O InfoPhoenix já está em execução. Veja o ícone na bandeja do sistema.</value></data>

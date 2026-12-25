@@ -1,6 +1,6 @@
 using System.Resources;
 
-namespace Nameless.InfoPhoenix.App.Resources;
+namespace Nameless.InfoPhoenix.Tray.Resources;
 
 /// <summary>
 ///     User-visible texts from <c>Strings.resx</c> (pt-BR).
@@ -18,7 +18,7 @@ internal static class Strings {
 
     public static string TrayViewLogsWeb => Manager.GetString("Tray_ViewLogsWeb")!;
 
-    public static string TrayViewLogsWin => Manager.GetString("Tray_ViewLogsWin")!;
+    public static string TrayViewLogsTray => Manager.GetString("Tray_ViewLogsTray")!;
 
     public static string TrayLogNotFound => Manager.GetString("Tray_LogNotFound")!;
 

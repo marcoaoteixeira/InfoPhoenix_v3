@@ -48,7 +48,7 @@ public sealed class Program {
         builder.Services.AddSingleton<IDocumentReader>(sp => new WordDocumentReader(".rtf", sp.GetRequiredService<WordApplication>()));
         builder.Services.AddSingleton<DocumentReaders>();
 
-        // One more provider next to the default ones. The tray App relies on the folder and the "web-" prefix.
+        // One more provider next to the default ones. The Tray relies on the folder and the "web-" prefix.
         builder.Services.AddSingleton<ILoggerProvider>(sp => new SerilogLoggerProvider(
             new LoggerConfiguration()
                 .MinimumLevel.Verbose() // Logging:LogLevel decides what is logged
@@ -108,7 +108,7 @@ public sealed class Program {
            .AddInteractiveServerRenderMode();
         app.MapControlApi();
 
-        // Contract with the tray App, which reads this line from stdout.
+        // Contract with the Tray, which reads this line from stdout.
         app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"INFOPHOENIX_URL={app.Urls.FirstOrDefault()}"));
 
         await app.RunAsync();

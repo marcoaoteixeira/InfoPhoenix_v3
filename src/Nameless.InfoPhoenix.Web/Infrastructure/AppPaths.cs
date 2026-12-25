@@ -15,7 +15,7 @@ public sealed class AppPaths {
             var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InfoPhoenix");
 
             DataDirectory = Path.Combine(root, "data");
-            // Contract with the tray App, which opens the Web logs from there.
+            // Contract with the Tray, which opens the Web logs from there.
             LogsDirectory = Path.Combine(root, "logs");
         }
         else {
