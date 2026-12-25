@@ -105,7 +105,8 @@ The focus rule of `.options`, with an offset of 1px, stays: 2px would touch the 
 `MainLayout.razor`: the three providers, `<MudLayout>` with `<SideMenu />` and `<MudMainContent Class="pt-0">` around the same `MudContainer`,
 and `blazor-error-ui`. No `@code`.
 
-`MainLayout.razor.css`: only `#blazor-error-ui` stays, with `z-index: 2000`. With 1000, the menu covers the start of the message.
+`MainLayout.razor.css`: goes away. MudBlazor already styles `#blazor-error-ui`, with a `z-index` above the menu. The rules of our file
+overrode only the background, and the message was white on light yellow in light mode.
 
 `ThemeCatalog.cs`: `AppbarBackground` and `AppbarText` go away from the ten palettes. Nothing uses them anymore.
 
@@ -123,7 +124,7 @@ Stay: `Nav_Search`, `Nav_Collections`, `Nav_Settings`, `Layout_UnhandledError`, 
 ## Developer tasks (build order)
 
 1. **Preference** `IsMenuCollapsed` and its tests. (AC: same after a reload and a restart)
-2. **`SideMenu`** with its CSS, the texts, `MainLayout` with its CSS, and the two width rules in `app.css`. (AC: all of the menu, narrow window, pages)
+2. **`SideMenu`** with its CSS, the texts, `MainLayout` without its CSS file, and the two width rules in `app.css`. (AC: all of the menu, narrow window, pages)
 3. **What the top bar leaves behind**: keys, `NavMenu.razor`, app bar colors, and their tests. (AC: version, theme and mode only in settings)
 4. **Focus rule** in `app.css`.
 5. **Check by hand**, below.
