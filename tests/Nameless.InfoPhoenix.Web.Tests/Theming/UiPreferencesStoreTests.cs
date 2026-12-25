@@ -26,6 +26,28 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.Null(preferences.ThemeKey);
         Assert.Null(preferences.IsDarkMode);
         Assert.False(preferences.GroupResults);
+        Assert.False(preferences.IsMenuCollapsed);
+    }
+
+    [Fact]
+    public void WhenTheMenuWasNeverCollapsed_ThenItIsOpen() {
+        // arrange
+        WriteRawFile("""{ "themeKey": "antwarp-blue" }""");
+
+        // act
+        var preferences = CreateStore().Read();
+
+        // assert
+        Assert.False(preferences.IsMenuCollapsed);
+    }
+
+    [Fact]
+    public void WhenTheMenuIsCollapsed_ThenANewStoreReadsItBack() {
+        // act
+        CreateStore().Update(preferences => preferences.IsMenuCollapsed = true);
+
+        // assert
+        Assert.True(CreateStore().Read().IsMenuCollapsed);
     }
 
     [Theory]
@@ -52,6 +74,7 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         sut.Update(preferences => {
             preferences.IsDarkMode = true;
             preferences.GroupResults = true;
+            preferences.IsMenuCollapsed = true;
         });
 
         // act
@@ -62,6 +85,7 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.Equal("antwarp-blue", actual.ThemeKey);
         Assert.True(actual.IsDarkMode);
         Assert.True(actual.GroupResults);
+        Assert.True(actual.IsMenuCollapsed);
     }
 
     [Theory]

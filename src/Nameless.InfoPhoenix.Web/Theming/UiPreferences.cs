@@ -40,6 +40,11 @@ public sealed class UiPreferences {
     public bool GroupResults { get; set; }
 
     /// <summary>
+    ///     Whether the user collapsed the side menu, which then shows only icons.
+    /// </summary>
+    public bool IsMenuCollapsed { get; set; }
+
+    /// <summary>
     ///     Zoom of the document sheet, as a percentage.
     /// </summary>
     public int Zoom { get; set; } = 100;

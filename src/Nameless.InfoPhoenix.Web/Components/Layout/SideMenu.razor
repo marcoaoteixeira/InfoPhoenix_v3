@@ -1,0 +1,60 @@
+@inject UiPreferencesStore PreferencesStore
+
+@* Breakpoint.Xs: no window is below it, so the menu never hides. With None or Always, MudBlazor closes or opens it by itself.
+   In a narrow window only the CSS changes (app.css), and the state stays as saved. *@
+<MudDrawer Open="!_collapsed" Variant="DrawerVariant.Mini" Breakpoint="Breakpoint.Xs" Width="232px" MiniWidth="68px"
+           Elevation="0" Style="border-inline-end: 1px solid var(--mud-palette-lines-default);">
+    <div class="menu">
+        <MudTooltip Text="InfoPhoenix" Placement="Placement.Right" Inline="false" Class="@TooltipClass">
+            <a href="" class="brand">
+                <img src="@Assets["img/logo.png"]" alt="" width="32" height="32" />
+                <MudText Typo="Typo.h6" HtmlTag="span" Class="menu-label">InfoPhoenix</MudText>
+            </a>
+        </MudTooltip>
+        <MudNavMenu Bordered="true" aria-label="@L["Nav_Main"]">
+            <MudTooltip Text="@L["Nav_Search"]" Placement="Placement.Right" Inline="false" Class="@TooltipClass">
+                <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Search"
+                            IconColor="Color.Inherit">@L["Nav_Search"]</MudNavLink>
+            </MudTooltip>
+            <MudTooltip Text="@L["Nav_Collections"]" Placement="Placement.Right" Inline="false" Class="@TooltipClass">
+                <MudNavLink Href="collections" Icon="@Icons.Material.Filled.FolderCopy"
+                            IconColor="Color.Inherit">@L["Nav_Collections"]</MudNavLink>
+            </MudTooltip>
+            <MudTooltip Text="@L["Nav_Settings"]" Placement="Placement.Right" Inline="false" Class="@TooltipClass">
+                <MudNavLink Href="settings" Icon="@Icons.Material.Filled.Settings"
+                            IconColor="Color.Inherit">@L["Nav_Settings"]</MudNavLink>
+            </MudTooltip>
+        </MudNavMenu>
+        <div class="toggle">
+            <MudTooltip Text="@ToggleText" Placement="Placement.Right" Inline="false" Class="@TooltipClass">
+                <MudButton FullWidth="true" Color="Color.Secondary" StartIcon="@ToggleIcon" OnClick="Toggle">
+                    <span class="menu-label">@ToggleText</span>
+                </MudButton>
+            </MudTooltip>
+        </div>
+    </div>
+</MudDrawer>
+
+@code {
+    private bool _collapsed;
+
+    private string ToggleText => L[_collapsed ? "Layout_ExpandMenu" : "Layout_CollapseMenu"];
+
+    private string ToggleIcon => _collapsed
+        ? Icons.Material.Filled.KeyboardDoubleArrowRight
+        : Icons.Material.Filled.KeyboardDoubleArrowLeft;
+
+    // While the menu is open as saved, only a narrow window shows the tooltips (app.css).
+    private string? TooltipClass => _collapsed ? null : "narrow-window-only";
+
+    protected override void OnInitialized() {
+        // Synchronous on purpose: the first render already has the saved width (no flash).
+        _collapsed = PreferencesStore.Read().IsMenuCollapsed;
+    }
+
+    private void Toggle() {
+        _collapsed = !_collapsed;
+
+        PreferencesStore.Update(preferences => preferences.IsMenuCollapsed = _collapsed);
+    }
+}
