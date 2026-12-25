@@ -11,6 +11,7 @@
     overflow: auto scroll;
     container-type: inline-size;
     outline: none;
+    border: 2px solid transparent;
 }
 
 /* As wide as the sheet, so that the header and the toolbar can stay in place when it scrolls sideways. */
@@ -61,6 +62,15 @@
     box-shadow: var(--mud-elevation-4);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    /* The focus does not scroll up to the start of the sheet: it already counts as in view. No bottom margin: near the end
+       of a text, Chrome then jumps to the start. */
+    scroll-margin-top: 100vh;
+    outline: none;
+}
+
+/* The sheet is often larger than the window, so the focus ring goes around the area that the keys then scroll. */
+.content:has(.sheet:focus-visible) {
+    border-color: var(--mud-palette-primary); /* not an outline: the sticky header and toolbar would cover it */
 }
 
 /* The same in every theme and mode. */

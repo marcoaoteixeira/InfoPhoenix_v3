@@ -43,7 +43,7 @@
                    fast, because Blazor gets much slower with thousands of siblings in one element. *@
                 <div class="desk">
                     <div class="page" style="--zoom: @_zoom" @ref="_page">
-                        <div class="sheet mud-typography-body1">@{ var match = 0; }@foreach (var group in _document.Text.Chunk(200)) {<span>@foreach (var part in group) {if (part.IsMatch) {<mark aria-current="@(match++ == _current ? "true" : null)">@part.Text</mark>} else {@part.Text}}</span>}</div>
+                        <div class="sheet mud-typography-body1" tabindex="0" role="document" aria-label="@L["Document_Text"]">@{ var match = 0; }@foreach (var group in _document.Text.Chunk(200)) {<span>@foreach (var part in group) {if (part.IsMatch) {<mark aria-current="@(match++ == _current ? "true" : null)">@part.Text</mark>} else {@part.Text}}</span>}</div>
                     </div>
                 </div>
             </div>

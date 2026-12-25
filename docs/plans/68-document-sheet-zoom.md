@@ -75,7 +75,7 @@ A 4.9 MB text with 21,414 matches: from the click to the sheet painted at the ne
         <div class="canvas">
             <div class="header">@* title, path, notice, "Abrir arquivo original" – as today *@</div>
             <div class="toolbar py-2" …>@* as today *@</div>
-            <div class="desk"><div class="page" style="--zoom: @_zoom" @ref="_page"><div class="sheet mud-typography-body1">@* the text, on one line, as today *@</div></div></div>
+            <div class="desk"><div class="page" style="--zoom: @_zoom" @ref="_page"><div class="sheet mud-typography-body1" tabindex="0" role="document" aria-label="@L["Document_Text"]">@* the text, on one line *@</div></div></div>
         </div>
     </div>
     <ZoomBar Zoom="_zoom" OnZoom="SetZoomAsync" />
@@ -195,7 +195,25 @@ one measurement left no space under it.
 }
 
 mark[aria-current] { scroll-margin-inline: 48px; /* plus the rules of today */ }
+
+/* See "Back to the text with the keyboard". */
+.content { border: 2px solid transparent; }
+.content:has(.sheet:focus-visible) { border-color: var(--mud-palette-primary); }
+.sheet { outline: none; scroll-margin-top: 100vh; }
 ```
+
+### Back to the text with the keyboard
+
+The sheet is the last stop of Tab before the zoom bar, so Shift+Tab from the bar reaches it, and Page Down and the arrows scroll again.
+`.content` cannot be that stop: Shift+Tab would go to the last button inside it, and without matches that is "Abrir arquivo original",
+at the top.
+
+- `scroll-margin-top`: without it, the focus at the top of a document scrolls up to the start of the sheet (about 200 px). With it,
+  nothing moves at the top or in the middle. In the last 24 px of a text, the focus still moves it by 24 px at most. A bottom margin was
+  tried and rejected: near the end, Chrome then jumps to the start.
+- The focus color is on the border of `.content`: the edges of the sheet are often outside the window, and the sticky header and
+  toolbar cover an inner outline.
+- Name for screen readers: document "Texto do documento". The region keeps the file name.
 
 `.toolbar` needs `z-index`, because a transformed sheet is drawn over it otherwise (verified).
 
@@ -239,6 +257,7 @@ mark[aria-current] { scroll-margin-inline: 48px; /* plus the rules of today */ }
 | `Zoom_Title` | `Zoom` |
 | `Zoom_Out` | `Diminuir zoom` |
 | `Zoom_In` | `Aumentar zoom` |
+| `Document_Text` | `Texto do documento` |
 
 ## What the prototype showed (verified)
 

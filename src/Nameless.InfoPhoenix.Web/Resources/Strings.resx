@@ -44,6 +44,7 @@
   <data name="Document_Matches" xml:space="preserve"><value>Palavras encontradas</value></data>
   <data name="Document_Previous" xml:space="preserve"><value>Anterior</value></data>
   <data name="Document_Next" xml:space="preserve"><value>Próxima</value></data>
+  <data name="Document_Text" xml:space="preserve"><value>Texto do documento</value></data>
   <data name="Document_NotFound" xml:space="preserve"><value>Este documento não está mais na pesquisa. Indexe a coleção e pesquise de novo.</value></data>
   <data name="Document_Failed" xml:space="preserve"><value>Não foi possível abrir o documento. Feche e abra o InfoPhoenix e tente novamente.</value></data>
   <data name="Document_OpenFile" xml:space="preserve"><value>Abrir arquivo original</value></data>
