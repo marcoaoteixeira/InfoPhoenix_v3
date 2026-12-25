@@ -191,7 +191,7 @@ Goes away: `Search_IndexedOn`. All the others stay.
   Of the 459 tests, only the 6 cases of the snippet fail.
 - 200 results: 0.2 s from Enter to the list, as on `main`, and the first document right after. Another document: about 20 ms.
 - 4.6 MB with 20,000 matches: 1.2 s from Enter to the document, 1.0 to 1.1 s to change to it, 21 to 27 ms for a match, 0.64 to 0.76 s for a zoom step.
-  A drag from 50% to 150% took 1.8 s, because the browser skips steps. With 0.5 MB, about 0.1 s for a step.
+  A drag from 50% to 150% took 1.8 to 2.7 s, because the browser skips steps. With 0.5 MB, about 0.1 s for a step.
 - Zoom in a text half verses, half prose: the match moved 0 px from 100% to 150%, to 50% and back. On the sheet, up to 5 px.
 
 ## For #99 and #100
