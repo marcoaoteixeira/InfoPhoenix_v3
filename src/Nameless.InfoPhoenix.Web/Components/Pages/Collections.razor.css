@@ -79,6 +79,11 @@ tbody {
     text-overflow: ellipsis;
 }
 
+/* The last part stands out. A drive root has no start, so it keeps the text color. */
+.folder span:first-child {
+    color: var(--mud-palette-text-secondary);
+}
+
 .folder span:last-child {
     flex: none;
     max-width: 100%;
