@@ -72,7 +72,8 @@ private async Task SearchAgainAsync(string search) {
 }
 ```
 
-**`Home.razor.css`**: `.search:not(.searched)` is 760 px wide, centered, with `margin-top: min(8vh, 64px)`; its form wraps (box `flex: 1 1 320px`).
+**`Home.razor.css`**: `.search:not(.searched)` is 760 px wide, centered, with `margin-top: min(8vh, 64px)`; its form wraps (box `flex: 999 1 320px`,
+button `flex-grow: 1`, so that a button alone on its line has the whole width; the check showed that the prototype kept it at 151 px).
 The rules of `li a` also apply to `li button`. The searches are `.mono` at 14 px.
 
 ## Texts (`Strings.resx`)
