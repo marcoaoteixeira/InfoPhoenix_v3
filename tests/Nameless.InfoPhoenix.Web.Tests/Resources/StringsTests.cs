@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Indexing;
