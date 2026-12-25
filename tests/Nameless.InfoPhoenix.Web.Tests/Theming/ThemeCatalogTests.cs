@@ -105,6 +105,8 @@ public class ThemeCatalogTests {
         AssertFont(typography.H6, "1.0625rem", "600");
         AssertFont(typography.Subtitle1, "1rem", "400");
         AssertFont(typography.Body1, ".9375rem", "400");
+        AssertFont(typography.Body2, ".875rem", "400");
+        AssertFont(typography.Caption, ".8125rem", "400");
         AssertFont(typography.Button, ".9375rem", "600");
         Assert.Equal("none", typography.Button.TextTransform);
     }
