@@ -93,6 +93,12 @@ mark {
     .narrow-window-only { display: none !important; }
 }
 
+/* The page of search results fills the window. */
+.mud-main-content:has(.searched) > .mud-container {
+    max-width: none;
+    padding: 0 !important;
+}
+
 h1:focus {
     outline: none;
 }

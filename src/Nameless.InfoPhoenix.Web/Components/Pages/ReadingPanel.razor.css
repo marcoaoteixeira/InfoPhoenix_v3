@@ -1,0 +1,25 @@
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.titles {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+/* Long texts are cut, and the title attribute has them whole. */
+.titles ::deep .cut {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+}

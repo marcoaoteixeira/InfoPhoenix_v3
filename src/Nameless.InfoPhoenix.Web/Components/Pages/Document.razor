@@ -36,8 +36,7 @@
                 </div>
             }
             @if (_document is not null) {
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="flex-shrink-0"
-                           Disabled="_fileStatus == OriginalFileStatus.Missing" OnClick="OpenFileAsync">@L["Document_OpenFile"]</MudButton>
+                <OpenFileButton File="_document.File" @bind-Status="_fileStatus" />
             }
         </div>
     </header>
@@ -47,12 +46,7 @@
             <MudText>@_message</MudText>
         </div>
     } else {
-        @if (_fileStatus != OriginalFileStatus.Unchanged) {
-            <MudAlert Severity="Severity.Warning" Dense="true" Square="true" Class="flex-shrink-0" Style="color: var(--mud-palette-text-primary);">
-                @(_fileStatus == OriginalFileStatus.Missing ? L["Document_FileMissing"] : L["Document_FileChanged"])
-            </MudAlert>
-        }
-        <DocumentViewer Document="_document" />
+        <DocumentViewer Document="_document" FileStatus="_fileStatus" />
     }
 </div>
 
@@ -69,9 +63,7 @@
 
     private string FileName => _document is null ? L["Document_Title"] : Path.GetFileName(_document.File.FilePath);
 
-    // A row has no date while its document is being indexed for the first time.
-    private string Details => L["Document_Details", _document!.CollectionName,
-                                (_document.File.LastIndexedAt ?? DateTimeOffset.UtcNow).ToLocalTime().ToString("dd/MM/yyyy")];
+    private string Details => L["Document_Details", _document!.CollectionName, _document.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy")];
 
     protected override async Task OnInitializedAsync() {
         try {
@@ -83,33 +75,11 @@
                 return;
             }
 
-            await UpdateFileStatusAsync(document.File);
             _document = document;
         }
         catch (Exception ex) {
             Logger.LogDocumentFailure(ex, Id);
             _message = L["Document_Failed"];
-        }
-    }
-
-    // In the background: a network folder may take long to answer.
-    private async Task UpdateFileStatusAsync(DocumentFile file) {
-        _fileStatus = await Task.Run(() => OriginalFile.GetStatus(file));
-    }
-
-    private async Task OpenFileAsync() {
-        var file = _document!.File;
-
-        try {
-            await UpdateFileStatusAsync(file); // the page may have been open for long
-
-            if (_fileStatus != OriginalFileStatus.Missing) {
-                OriginalFile.Open(file.FilePath);
-            }
-        }
-        catch (Exception ex) {
-            Logger.LogOpenFileFailure(ex, Id);
-            Snackbar.Add(L["Document_OpenFileFailed"], Severity.Error);
         }
     }
 

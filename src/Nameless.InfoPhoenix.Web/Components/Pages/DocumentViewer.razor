@@ -1,9 +1,15 @@
+@using Nameless.InfoPhoenix.Web.Documents
 @using Nameless.InfoPhoenix.Web.Indexing
 @inject UiPreferencesStore PreferencesStore
 @inject IJSRuntime JS
 @inject ILogger<DocumentViewer> Logger
 
-<div class="viewer">
+<div class="@(InPanel ? "viewer in-panel" : "viewer")">
+    @if (FileStatus != OriginalFileStatus.Unchanged) {
+        <MudAlert Severity="Severity.Warning" Dense="true" Square="true" Class="flex-shrink-0" Style="color: var(--mud-palette-text-primary);">
+            @(FileStatus == OriginalFileStatus.Missing ? L["Document_FileMissing"] : L["Document_FileChanged"])
+        </MudAlert>
+    }
     <div class="content" tabindex="0" role="region" aria-label="@L["Document_Text"]" @ref="_content">
         <div class="desk">
             <div class="page" style="--zoom: @_zoom" @ref="_page">
@@ -40,6 +46,18 @@
     [Parameter, EditorRequired]
     public required IndexedDocument Document { get; set; }
 
+    /// <summary>
+    ///     How the file compares with the text shown; a notice says when it is not the same.
+    /// </summary>
+    [Parameter]
+    public OriginalFileStatus FileStatus { get; set; }
+
+    /// <summary>
+    ///     Beside a list: the text takes the width of the panel, without the sheet, and leaves the focus where it is.
+    /// </summary>
+    [Parameter]
+    public bool InPanel { get; set; }
+
     private string Position => _matchCount == 0 ? L["Document_NoMatches"] : L["Document_Position", _current + 1, _matchCount];
 
     protected override void OnInitialized() {
@@ -52,7 +70,10 @@
     protected override async Task OnAfterRenderAsync(bool firstRender) {
         if (firstRender) {
             await SetZoomAsync(_zoom); // the height of the sheet
-            await CallScriptAsync("focusContent", _content); // Page Down and the arrows scroll the text
+
+            if (!InPanel) {
+                await CallScriptAsync("focusContent", _content); // Page Down and the arrows scroll the text
+            }
         }
 
         if (_scroll) {

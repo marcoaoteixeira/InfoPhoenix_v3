@@ -29,7 +29,7 @@ public sealed class SnippetTests {
         var parts = Snippet.Create(text, [(400, 403)]);
 
         // assert
-        Assert.Equal([Plain("… "), Plain(Words(14)), Match("xyz")], parts);
+        Assert.Equal([Plain("… "), Plain(Words(7)), Match("xyz")], parts);
     }
 
     [Theory]
@@ -49,9 +49,9 @@ public sealed class SnippetTests {
         var shown = separator == '\r' ? '\n' : separator;
         Assert.Equal([
             Plain("… "),
-            Plain(Words(14, shown)),
+            Plain(Words(7, shown)),
             Match("xyz"),
-            Plain(shown + Words(45, shown)[..^1]),
+            Plain(shown + Words(52, shown)[..^1]),
             Plain(" …")
         ], parts);
     }

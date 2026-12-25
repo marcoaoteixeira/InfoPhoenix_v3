@@ -6,8 +6,8 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 ///     A document found, with the name of its collection. <see cref="Relevance" /> is a percentage of the best result,
 ///     or <see langword="null" /> when the search only excludes.
 /// </summary>
-public sealed record SearchResult(Guid DocumentId, string FileName, string CollectionName, DateTimeOffset IndexedAt,
-                                  int? Relevance, IReadOnlyList<SnippetPart> Snippet);
+public sealed record SearchResult(Guid DocumentId, string FileName, string CollectionName, int? Relevance,
+                                  IReadOnlyList<SnippetPart> Snippet);
 
 /// <summary>
 ///     The results of a search; <see cref="HasMore" /> when only the most relevant ones are given.
@@ -17,7 +17,13 @@ public sealed record SearchResults(IReadOnlyList<SearchResult> Items, bool HasMo
 /// <summary>
 ///     An indexed document: its file, the name of its collection and its whole text, with the words searched apart.
 /// </summary>
-public sealed record IndexedDocument(DocumentFile File, string CollectionName, IReadOnlyList<SnippetPart> Text);
+public sealed record IndexedDocument(DocumentFile File, string CollectionName, IReadOnlyList<SnippetPart> Text) {
+    /// <summary>
+    ///     When the document was indexed. A row has no date while its document is being indexed for the first time, and
+    ///     then this is the current time.
+    /// </summary>
+    public DateTimeOffset IndexedAt => File.LastIndexedAt ?? DateTimeOffset.UtcNow;
+}
 
 /// <summary>
 ///     Searches the documents of all collections.
@@ -46,21 +52,17 @@ public sealed class SearchService(DocumentIndex index, DocumentStore documents) 
             return null;
         }
 
-        var rows = await documents.ListSearchInfoAsync(hits.Select(hit => hit.DocumentId));
+        var names = await documents.ListCollectionNamesAsync(hits.Select(hit => hit.DocumentId));
 
         // An entry without a row has no collection to show.
-        var found = hits.Where(hit => rows.ContainsKey(hit.DocumentId)).ToList();
+        var found = hits.Where(hit => names.ContainsKey(hit.DocumentId)).ToList();
         var items = found.Take(MaxResults)
                          .Select(hit => {
-                             var (collectionName, lastIndexedAt) = rows[hit.DocumentId];
-
                              int? relevance = hit.Score is { } score && found[0].Score is { } best
                                  ? Math.Max(1, (int)Math.Round(100 * score / best))
                                  : null;
 
-                             // A row has no date while its document is being indexed for the first time.
-                             return new SearchResult(hit.DocumentId, hit.FileName, collectionName,
-                                                     lastIndexedAt ?? DateTimeOffset.UtcNow, relevance, hit.Snippet);
+                             return new SearchResult(hit.DocumentId, hit.FileName, names[hit.DocumentId], relevance, hit.Snippet);
                          })
                          .ToList();
 
