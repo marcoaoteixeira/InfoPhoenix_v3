@@ -248,7 +248,9 @@ at the top.
   way must not go past the ends), sets `_zoom`, saves with `PreferencesStore.Update`, then calls `OnZoom`.
 - `ZoomBar.razor.css`: `.bar { display: flex; align-items: center; justify-content: center; gap: 8px; border-top: 1px solid
   var(--mud-palette-divider); background-color: var(--mud-palette-background); }`
-- Sizes inside MudBlazor components use `Style`: the CSS of a component does not reach them.
+- Sizes of MudBlazor components use `Style`: the CSS of a component does not reach their elements by itself.
+- The marks of the scale are dots of 2px in MudBlazor, hard to see. `ZoomBar.razor.css` makes them lines of 2 × 10px in the color of
+  secondary text, through `.bar ::deep .mud-slider-track-tick` (contrast with the bar 5.5:1 or more in all themes).
 
 ### `Strings.resx` (all new)
 
@@ -309,8 +311,8 @@ The existing `StringsTests` cover the texts. The pages have no automated test, a
 
 ## Accepted behaviour
 
-- **Printing from the browser prints only the part on the screen** (verified: 1 page), because the text scrolls inside the page. "Abrir
-  arquivo original" is the way to print.
+- **Printing from the browser (Ctrl+P) prints only the part on the screen** (verified: 1 page), because the text scrolls inside the
+  page. "Abrir arquivo original" is the way to print. Accepted by the owner.
 - What stays in place is the middle of the area. A match near the top or bottom edge can leave the window when the zoom grows.
 - At the very start or end of the document there is nothing more to scroll, so the text there moves a little.
 - When a button reaches its end it is disabled, so it stops answering to Enter.
