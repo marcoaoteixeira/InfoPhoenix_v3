@@ -1,28 +1,38 @@
 @using Nameless.InfoPhoenix.Web.Collections
+@using Nameless.InfoPhoenix.Web.Indexing
 @inject CollectionService Collections
+@inject IndexingService Indexing
 @inject IDialogService Dialogs
 
-<MudDialog>
+@* AutoFocus alone does not put the focus in the first field. *@
+<MudDialog DefaultFocus="DefaultFocus.FirstChild">
     <DialogContent>
         <MudForm @ref="_form">
+            <div class="d-flex flex-wrap align-start gap-2">
+                <div style="flex: 1 1 280px;">
+                    <MudTextField T="string" Label="@L["Collections_Field_Path"]"
+                                  HelperText="@(Collection is null ? L["Collections_Field_PathHelp"] : L["Collections_Field_PathEditHelp"])"
+                                  Value="_path" ValueChanged="OnPathChanged" Immediate="true"
+                                  Required="true" RequiredError="@L["Collections_Error_PathRequired"]"
+                                  Error="@(_pathError is not null)" @bind-ErrorText="_pathError"
+                                  OnKeyDown="OnKeyDownAsync" />
+                </div>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-3" OnClick="BrowseAsync">@L["Collections_Browse"]</MudButton>
+            </div>
             <MudTextField T="string" Label="@L["Collections_Field_Name"]"
-                          Value="_name" ValueChanged="OnNameChanged" Immediate="true" AutoFocus="true"
+                          HelperText="@(Collection is null ? L["Collections_Field_NameHelp"].Value : null)"
+                          Value="_name" ValueChanged="OnNameChanged" Immediate="true"
                           Required="true" RequiredError="@L["Collections_Error_NameRequired"]"
                           Error="@(_nameError is not null)" @bind-ErrorText="_nameError"
                           OnKeyDown="OnKeyDownAsync" />
-            <MudTextField T="string" Label="@L["Collections_Field_Path"]"
-                          HelperText="@(Collection is null ? L["Collections_Field_PathHelp"] : L["Collections_Field_PathEditHelp"])"
-                          Value="_path" ValueChanged="OnPathChanged" Immediate="true"
-                          Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.FolderOpen"
-                          AdornmentAriaLabel="@L["Collections_Browse"]" OnAdornmentClick="BrowseAsync"
-                          Required="true" RequiredError="@L["Collections_Error_PathRequired"]"
-                          Error="@(_pathError is not null)" @bind-ErrorText="_pathError"
-                          OnKeyDown="OnKeyDownAsync" />
+            @if (Collection is null) {
+                <MudCheckBox T="bool" @bind-Value="_indexNow" Label="@L["Collections_Field_IndexNow"]" Color="Color.Primary" />
+            }
         </MudForm>
     </DialogContent>
     <DialogActions>
         <MudButton Disabled="_saving" OnClick="Cancel">@L["Common_Cancel"]</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">@L["Common_Save"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">@L[Collection is null ? "Collections_Create" : "Common_Save"]</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -37,14 +47,22 @@
     private string? _path;
     private string? _nameError;
     private string? _pathError;
+    private bool _nameTyped;
+    private bool _indexNow = true;
     private bool _saving;
 
     protected override void OnInitialized() {
         _name = Collection?.Name;
         _path = Collection?.DirectoryPath;
+        _nameTyped = Collection is not null;
     }
 
     private void OnNameChanged(string? value) {
+        // Only a change is typing: passing through the field keeps the suggestion. An empty name takes it again.
+        if (value != _name) {
+            _nameTyped = !string.IsNullOrWhiteSpace(value);
+        }
+
         _name = value;
         _nameError = null;
     }
@@ -52,6 +70,11 @@
     private void OnPathChanged(string? value) {
         _path = value;
         _pathError = null;
+
+        if (!_nameTyped) {
+            _name = FolderBrowser.GetName(value);
+            _nameError = null;
+        }
     }
 
     private async Task OnKeyDownAsync(KeyboardEventArgs args) {
@@ -95,6 +118,10 @@
                 : await Collections.UpdateAsync(Collection.Id, _name, _path);
 
             if (result.Succeeded) {
+                if (Collection is null && _indexNow) {
+                    Indexing.Start(result.Collection!.Id);
+                }
+
                 MudDialog.Close(DialogResult.Ok(true));
                 return;
             }

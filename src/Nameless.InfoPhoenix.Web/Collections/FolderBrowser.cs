@@ -38,6 +38,11 @@ public static class FolderBrowser {
     public static string? GetParent(string path) => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path));
 
     /// <summary>
+    ///     Gets the last part of <paramref name="path" />: empty for a drive root or no path.
+    /// </summary>
+    public static string GetName(string? path) => Path.GetFileName(Path.TrimEndingDirectorySeparator(path?.Trim() ?? string.Empty));
+
+    /// <summary>
     ///     Normalizes <paramref name="value" /> when it is a fully qualified, existing folder; otherwise returns <see langword="null" />.
     /// </summary>
     public static string? ResolveStart(string? value) {

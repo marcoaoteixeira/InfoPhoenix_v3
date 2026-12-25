@@ -13,6 +13,21 @@ public sealed class FolderBrowserTests : IDisposable {
         Directory.Delete(_root, recursive: true);
     }
 
+    [Theory]
+    [InlineData(@"C:\a\b", "b")]
+    [InlineData(@"C:\a\b\", "b")]
+    [InlineData(@"D:\", "")]
+    [InlineData(@"  C:\a\b  ", "b")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void WhenAskingForTheNameOfAFolder_ThenItIsTheLastPartOfThePath(string? path, string expected) {
+        // arrange & act
+        var actual = FolderBrowser.GetName(path);
+
+        // assert
+        Assert.Equal(expected, actual);
+    }
+
     [Fact]
     public void WhenListingSubfolders_ThenReturnsOnlyFoldersAsFullPathsSortedIgnoringCase() {
         // arrange

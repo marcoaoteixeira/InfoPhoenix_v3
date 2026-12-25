@@ -12,97 +12,123 @@
 
 <PageTitle>@L["Collections_Title"] · InfoPhoenix</PageTitle>
 
-<div class="d-flex align-center justify-space-between mb-4">
+<div class="d-flex flex-wrap align-center justify-space-between gap-4 mb-4">
     <div>
-        <MudText Typo="Typo.h4" GutterBottom="true">@L["Collections_Title"]</MudText>
+        <MudText Typo="Typo.h4" HtmlTag="h1" GutterBottom="true">@L["Collections_Title"]</MudText>
         <MudText Typo="Typo.body1" Color="Color.Secondary">@L["Collections_Description"]</MudText>
     </div>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => OpenDialogAsync(null)">@L["Collections_Add"]</MudButton>
+    <div class="d-flex flex-wrap gap-2">
+        @if (_collections is { Count: > 0 }) {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Sync"
+                       Disabled="@_collections.All(IsTaken)" OnClick="IndexAll">@L["Collections_IndexAll"]</MudButton>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => OpenDialogAsync(null)">@L["Collections_Add"]</MudButton>
+    </div>
 </div>
+
+@* Always present, so that screen readers announce what appears in it. *@
+<div role="status" class="mud-sr-only">@_announcement</div>
 
 @if (_collections is not null) {
     if (_collections.Count == 0) {
         <MudAlert Severity="Severity.Info">@L["Collections_Empty"]</MudAlert>
     } else {
-        <MudDropContainer T="Collection" @ref="_container" Items="_collections" ItemsSelector="@((_, _) => true)"
-                          ItemDropped="OnItemDroppedAsync" ItemRenderer="Row">
-            <ChildContent>
-                <MudDropZone T="Collection" Identifier="list" AllowReorder="true" />
-            </ChildContent>
-        </MudDropContainer>
+        @* The arrows on a handle must not scroll the page; Tab must work, so @onkeydown:preventDefault does not serve.
+           Without "dragover" nothing can be dropped, and Firefox needs "setData". *@
+        <div class="table" onkeydown="if (event.target.draggable && event.key.startsWith('Arrow')) event.preventDefault()"
+             ondragover="event.preventDefault()" ondragstart="event.dataTransfer.setData('text/plain', '')">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col" class="name-column">@L["Collections_Column_Name"]</th>
+                        <th scope="col">@L["Collections_Column_Path"]</th>
+                        <th scope="col" class="date-column">@L["Collections_Column_LastIndexed"]</th>
+                        <th scope="col" class="actions-column">@L["Collections_Column_Actions"]</th>
+                    </tr>
+                </thead>
+                @foreach (var collection in _collections) {
+                    // Read once: all change on a background thread.
+                    var current = Indexing.Current;
+                    var run = current?.CollectionId == collection.Id ? current : null;
+                    var waiting = run is null && Indexing.Waiting.Contains(collection.Id);
+                    var busy = run is not null || waiting;
+                    var stopping = run is not null && Indexing.IsStopping;
+                    var deleting = _deleting.Contains(collection.Id);
+                    var result = busy || deleting ? null : Indexing.Results.GetValueOrDefault(collection.Id);
+                    var path = collection.DirectoryPath;
+                    var folder = FolderBrowser.GetName(path) is { Length: > 0 } name ? name : path;
+
+                    <tbody @key="collection.Id" class="@DropClass(collection)" @ondragenter="() => _over = collection"
+                           @ondrop="() => DropAsync(collection)" @ondrop:preventDefault="true">
+                        <tr>
+                            <th scope="row">
+                                <div class="name">
+                                    @* A span and not a button: Firefox does not drag buttons. *@
+                                    <span class="handle" @ref="_handles[collection.Id]" role="button" tabindex="0" draggable="true"
+                                          title="@L["Collections_DragHandle"]" aria-label="@L["Collections_Move", collection.Name]"
+                                          @ondragstart="() => _dragged = collection" @ondragend="() => _dragged = _over = null"
+                                          @onkeydown="args => OnHandleKeyDownAsync(args, collection)">
+                                        <MudIcon Icon="@Icons.Material.Filled.DragIndicator" />
+                                    </span>
+                                    <span class="name-text">@collection.Name</span>
+                                </div>
+                            </th>
+                            <td>
+                                @* The last part never gives way: the start of the path is cut first. *@
+                                <div class="folder mono" title="@path"><span>@path[..path.LastIndexOf(folder, StringComparison.Ordinal)]</span><span>@folder</span></div>
+                            </td>
+                            <td>
+                                @if (run is not null) {
+                                    <MudText Typo="Typo.caption">@(stopping ? L["Collections_Index_Stopping"] : run.Total == 0 ? L["Collections_Index_Preparing"] : L["Collections_Index_Progress", run.Done, run.Total])</MudText>
+                                    @* aria-live="off": MudBlazor would have every update announced. *@
+                                    <MudProgressLinear Color="Color.Primary" Indeterminate="run.Total == 0" Max="Math.Max(run.Total, 1)" Value="run.Done"
+                                                       aria-label="@L["Collections_Index_ProgressLabel"]" aria-live="off" />
+                                } else if (waiting) {
+                                    @L["Collections_Index_Waiting"]
+                                } else {
+                                    @(collection.LastIndexedAt?.ToLocalTime().ToString("g") ?? L["Collections_NeverIndexed"].Value)
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex align-center justify-end">
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Style="min-width: 104px;" Disabled="deleting"
+                                               aria-label="@(busy ? L["Collections_Index_StopLabel", collection.Name] : L["Collections_Index_Label", collection.Name])"
+                                               OnClick="args => ToggleIndexingAsync(args, collection.Id, busy)">@(busy ? L["Collections_Index_Stop"] : L["Collections_Index"])</MudButton>
+                                    <MudTooltip Text="@L["Collections_Edit"]">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@L["Collections_EditLabel", collection.Name]"
+                                                       Disabled="deleting" OnClick="() => OpenDialogAsync(collection)" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="@L["Collections_Delete"]">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@L["Collections_DeleteLabel", collection.Name]"
+                                                       Disabled="deleting" OnClick="() => DeleteAsync(collection)" />
+                                    </MudTooltip>
+                                </div>
+                            </td>
+                        </tr>
+                        @if (result is not null) {
+                            <tr>
+                                <td colspan="4">
+                                    @* The normal text color: the alert's own is below the WCAG AA contrast in our themes. *@
+                                    <MudAlert Severity="IndexingMessage.GetSeverity(result)" Dense="true" Style="color: var(--mud-palette-text-primary);"
+                                              ShowCloseIcon="true" CloseIconClicked="() => Indexing.Dismiss(collection.Id)">@IndexingMessage.Format(result, L)</MudAlert>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                }
+            </table>
+        </div>
     }
 }
 
 @code {
+    private readonly HashSet<Guid> _deleting = [];
+    private readonly Dictionary<Guid, ElementReference> _handles = [];
     private IReadOnlyList<Collection>? _collections;
-    private MudDropContainer<Collection>? _container;
-    private Guid? _deletingId;
-    private bool _cancelling;
-
-    // One fragment for the row so the drag-and-drop list (#9) can reuse it as the item renderer.
-    private RenderFragment<Collection> Row => collection => {
-        // Read once: both change on a background thread.
-        var current = Indexing.Current;
-        var run = current?.CollectionId == collection.Id ? current : null;
-        var deleting = _deletingId == collection.Id;
-        var result = run is null && !deleting && Indexing.LastResult is { } last && last.CollectionId == collection.Id ? last : null;
-
-        return @<MudPaper Class="pa-3 mb-2" Outlined="true">
-            <div class="d-flex align-center gap-4">
-                <MudDragHandle T="Collection" Class="d-flex" Style="cursor: grab;" title="@L["Collections_DragHandle"]">
-                    <MudIcon Icon="@Icons.Material.Filled.DragIndicator" />
-                </MudDragHandle>
-                <div style="flex: 1 1 0; min-width: 0;">
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Name"]</MudText>
-                    <MudText Truncate="true">@collection.Name</MudText>
-                </div>
-                <div style="flex: 2 1 0; min-width: 0;">
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_Path"]</MudText>
-                    <MudTooltip Text="@collection.DirectoryPath" Inline="false">
-                        <MudText Truncate="true">@collection.DirectoryPath</MudText>
-                    </MudTooltip>
-                </div>
-                <div style="flex: 0 0 11rem; min-width: 0;">
-                    @if (run is null) {
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_LastIndexed"]</MudText>
-                        <MudText>@(collection.LastIndexedAt?.ToLocalTime().ToString("g") ?? L["Collections_NeverIndexed"].Value)</MudText>
-                    } else {
-                        <div class="d-flex align-center gap-2">
-                            <div style="flex: 1 1 0; min-width: 0;">
-                                <MudText Typo="Typo.caption">@(_cancelling ? L["Collections_Index_Cancelling"] : run.Total == 0 ? L["Collections_Index_Preparing"] : L["Collections_Index_Progress", run.Done, run.Total])</MudText>
-                                @* aria-live="off": MudBlazor would have every update announced. *@
-                                <MudProgressLinear Color="Color.Primary" Indeterminate="run.Total == 0" Max="Math.Max(run.Total, 1)" Value="run.Done"
-                                                   aria-label="@L["Collections_Index_ProgressLabel"]" aria-live="off" />
-                            </div>
-                            <MudTooltip Text="@L["Collections_Index_Cancel"]">
-                                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Disabled="_cancelling"
-                                               aria-label="@L["Collections_Index_Cancel"]" OnClick="CancelIndexing" />
-                            </MudTooltip>
-                        </div>
-                    }
-                </div>
-                <MudTooltip Text="@(current is null ? null : L["Collections_Index_Error_AlreadyRunning"].Value)">
-                    @* AlreadyRunning is ignored: the page already shows that run. *@
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Sync"
-                               Disabled="@(current is not null || deleting)" OnClick="() => Indexing.Start(collection.Id)">@L["Collections_Index"]</MudButton>
-                </MudTooltip>
-                <MudTooltip Text="@L["Collections_Edit"]">
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@L["Collections_Edit"]" Disabled="deleting" OnClick="() => OpenDialogAsync(collection)" />
-                </MudTooltip>
-                <MudTooltip Text="@L["Collections_Delete"]">
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@L["Collections_Delete"]" Disabled="deleting" OnClick="() => DeleteAsync(collection)" />
-                </MudTooltip>
-            </div>
-            @* Always present, so that screen readers announce the result when it appears. *@
-            <div role="status">
-                @if (result is not null) {
-                    @* The normal text color: the alert's own is below the WCAG AA contrast in our themes. *@
-                    <MudAlert Severity="IndexingMessage.GetSeverity(result)" Dense="true" Class="mt-2" Style="color: var(--mud-palette-text-primary);"
-                              ShowCloseIcon="true" CloseIconClicked="DismissResult">@IndexingMessage.Format(result, L)</MudAlert>
-                }
-            </div>
-        </MudPaper>;
-    };
+    private Collection? _dragged;
+    private Collection? _over;
+    private Guid? _focused;
+    private string? _announcement;
 
     protected override Task OnInitializedAsync() {
         // Before the load, so that a run that ends during it is not missed.
@@ -111,68 +137,120 @@
         return LoadAsync();
     }
 
+    // The browser takes the focus from a row that moves, and Blazor does not give it back.
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        if (_focused is { } id) {
+            _focused = null;
+            await _handles[id].FocusAsync();
+        }
+    }
+
     public void Dispose() => Indexing.Changed -= OnIndexingChanged;
 
     // Raised on a background thread; the discarded task keeps any failure away from the run.
-    private void OnIndexingChanged() => _ = InvokeAsync(async () => {
-        if (Indexing.Current is null) {
-            _cancelling = false;
-            await RefreshLastIndexedAtAsync();
+    private void OnIndexingChanged(IndexingResult? ended) => _ = InvokeAsync(async () => {
+        if (ended is not null && !_deleting.Contains(ended.CollectionId)) {
+            await ShowEndAsync(ended);
         }
 
-        // StateHasChanged would not render the cards again: the drop zone keeps them.
-        _container?.Refresh();
+        StateHasChanged();
     });
 
-    // Changes the existing object: a reload would recreate the cards, dropping the focus and a drag in progress.
-    private async Task RefreshLastIndexedAtAsync() {
-        if (Indexing.LastResult is not { } result) {
+    // Changes the existing object: a reload would replace the list under a drag in progress.
+    private async Task ShowEndAsync(IndexingResult ended) {
+        var shown = _collections?.FirstOrDefault(item => item.Id == ended.CollectionId);
+
+        if (shown is null) {
             return;
         }
 
         try {
-            var stored = await Service.GetAsync(result.CollectionId);
-            var shown = _collections?.FirstOrDefault(item => item.Id == result.CollectionId);
-
-            if (shown is not null && stored is not null) {
+            if (await Service.GetAsync(ended.CollectionId) is { } stored) {
                 shown.LastIndexedAt = stored.LastIndexedAt;
             }
         } catch (DbException ex) {
             Logger.LogDateRefreshFailure(ex);
         }
+
+        _announcement = L["Collections_Announcement", shown.Name, IndexingMessage.Format(ended, L)];
     }
 
-    private void CancelIndexing() {
-        Indexing.Cancel();
-        // The run may have ended before the click was handled: a flag left set would disable the cancel of the next one.
-        _cancelling = Indexing.Current is not null;
-        _container?.Refresh();
+    private bool IsTaken(Collection collection) {
+        return _deleting.Contains(collection.Id) || Indexing.Current?.CollectionId == collection.Id || Indexing.Waiting.Contains(collection.Id);
     }
 
-    private void DismissResult() {
-        Indexing.DismissLastResult();
-        _container?.Refresh();
+    private void IndexAll() {
+        // A screen reader speaks only a change, and the next result can read as the last one did.
+        _announcement = null;
+        Indexing.Start(_collections!.Where(item => !_deleting.Contains(item.Id)).Select(item => item.Id));
+    }
+
+    // "busy" is what was on the screen: a "Parar" that comes too late must not start a run.
+    private async Task ToggleIndexingAsync(MouseEventArgs args, Guid collectionId, bool busy) {
+        // "Indexar" becomes "Parar" in the same place: the second click of a double click would stop the run.
+        if (args.Detail > 1) {
+            return;
+        }
+
+        if (busy) {
+            await Indexing.StopAsync(collectionId);
+        } else {
+            _announcement = null; // as in IndexAll
+            Indexing.Start(collectionId);
+        }
     }
 
     private async Task LoadAsync() {
         _collections = await Service.ListAsync();
-
-        // MudDropContainer keeps its own copy of Items; without Refresh it keeps showing the stale list.
-        _container?.Refresh();
     }
 
-    private async Task OnItemDroppedAsync(MudItemDropInfo<Collection> info) {
-        var current = _collections!;
-        var reordered = current.ToList();
+    private int PositionOf(Collection collection) {
+        return _collections!.Select(item => item.Id).ToList().IndexOf(collection.Id);
+    }
 
-        reordered.Remove(info.Item!);
-        reordered.Insert(Math.Clamp(info.IndexInZone, 0, reordered.Count), info.Item!);
+    // The side of the row where the dragged one would go.
+    private string? DropClass(Collection collection) {
+        if (_dragged is null || _over?.Id != collection.Id || _dragged.Id == collection.Id) {
+            return null;
+        }
 
-        if (reordered.Select(item => item.Id).SequenceEqual(current.Select(item => item.Id))) {
+        return PositionOf(collection) > PositionOf(_dragged) ? "drop-after" : "drop-before";
+    }
+
+    private async Task DropAsync(Collection target) {
+        var dragged = _dragged;
+        _dragged = _over = null;
+
+        if (dragged is not null) {
+            await MoveAsync(dragged, PositionOf(target));
+        }
+    }
+
+    private async Task OnHandleKeyDownAsync(KeyboardEventArgs args, Collection collection) {
+        var step = args.Key switch { "ArrowUp" => -1, "ArrowDown" => 1, _ => 0 };
+        var position = PositionOf(collection) + step;
+
+        if (step == 0 || position < 0 || position >= _collections!.Count) {
             return;
         }
 
+        _focused = collection.Id;
+        await MoveAsync(collection, position);
+    }
+
+    private async Task MoveAsync(Collection collection, int position) {
+        var from = PositionOf(collection);
+
+        if (from < 0 || from == position) {
+            return;
+        }
+
+        var reordered = _collections!.ToList();
+        var moved = reordered[from];
+        reordered.RemoveAt(from);
+        reordered.Insert(position, moved);
         _collections = reordered;
+        _announcement = L["Collections_Moved", moved.Name, position + 1, reordered.Count];
 
         // A database error must not break the circuit: report it like a failed reorder and reload the real order.
         try {
@@ -206,19 +284,17 @@
     }
 
     private async Task DeleteAsync(Collection collection) {
-        var confirmed = await Dialogs.ShowMessageBoxAsync(
-            L["Collections_Delete_Title"],
-            L["Collections_Delete_Message", collection.Name].Value,
-            yesText: L["Collections_Delete"],
-            cancelText: L["Common_Cancel"]);
+        // Not a message box: it cannot color the button.
+        var options = new DialogOptions { CloseOnEscapeKey = true };
+        var dialog = await Dialogs.ShowAsync<DeleteCollectionDialog>(L["Collections_Delete_Title", collection.Name], options);
 
-        if (confirmed is not true) {
+        if (await dialog.Result is not { Canceled: false }) {
             return;
         }
 
         // The delete can wait for a run to stop.
-        _deletingId = collection.Id;
-        _container?.Refresh();
+        _deleting.Add(collection.Id);
+        StateHasChanged();
 
         if (await Service.DeleteAsync(collection.Id)) {
             Snackbar.Add(L["Collections_Deleted"], Severity.Success);
@@ -226,5 +302,6 @@
             Snackbar.Add(L["Collections_Error_NotFound"], Severity.Error);
         }
         await LoadAsync();
+        _deleting.Remove(collection.Id);
     }
 }

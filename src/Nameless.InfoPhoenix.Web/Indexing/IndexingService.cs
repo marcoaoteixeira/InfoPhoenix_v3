@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Documents;
@@ -5,7 +6,7 @@ using Nameless.InfoPhoenix.Web.Documents;
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
 /// <summary>
-///     Indexes one collection at a time in the background. No page or request owns a run.
+///     Indexes one collection at a time in the background, in the order of a queue. No page or request owns a run.
 /// </summary>
 public sealed class IndexingService(
     CollectionStore collections, DocumentStore documents, DocumentIndex index, DocumentReaders readers,
@@ -22,53 +23,78 @@ public sealed class IndexingService(
     public IndexingProgress? Current { get; private set; }
 
     /// <summary>
-    ///     The last run since the Web started; <see langword="null" /> before the first one ends.
+    ///     Whether the run in progress was told to stop.
     /// </summary>
-    public IndexingResult? LastResult { get; private set; }
+    public bool IsStopping => _cancellation.IsCancellationRequested;
 
     /// <summary>
-    ///     Raised on a background thread when <see cref="Current" /> or <see cref="LastResult" /> changed. A handler must
-    ///     not throw.
+    ///     The collections that wait for their run, in order.
     /// </summary>
-    public event Action? Changed;
+    public ImmutableList<Guid> Waiting { get; private set; } = [];
 
     /// <summary>
-    ///     Ends with the run and never fails; for tests.
+    ///     The last run of each collection since the Web started.
+    /// </summary>
+    public ImmutableDictionary<Guid, IndexingResult> Results { get; private set; } = ImmutableDictionary<Guid, IndexingResult>.Empty;
+
+    /// <summary>
+    ///     Raised on a background thread when the progress changed (<see langword="null" />) or a run ended (its result).
+    ///     A handler must not throw.
+    /// </summary>
+    public event Action<IndexingResult?>? Changed;
+
+    /// <summary>
+    ///     The last run started; it never fails. For tests.
     /// </summary>
     internal Task Running { get; private set; } = Task.CompletedTask;
 
     /// <summary>
-    ///     Starts indexing a collection and returns at once: <see langword="null" />, or
-    ///     <see cref="IndexingError.AlreadyRunning" />. Other errors come in <see cref="LastResult" />.
+    ///     Puts collections in the queue and returns at once. One that waits or runs is ignored. Errors come in
+    ///     <see cref="Results" />.
     /// </summary>
-    public IndexingError? Start(Guid collectionId) {
+    public void Start(params IEnumerable<Guid> collectionIds) {
         lock (_lock) {
-            if (Current is not null) {
-                return IndexingError.AlreadyRunning;
+            foreach (var id in collectionIds) {
+                if (Current?.CollectionId != id && !Waiting.Contains(id)) {
+                    Waiting = Waiting.Add(id);
+                    Results = Results.Remove(id);
+                }
             }
 
-            Current = new IndexingProgress(collectionId, Done: 0, Total: 0);
-            _cancellation = new CancellationTokenSource();
+            if (Current is null) {
+                StartNext();
+            }
+        }
+    }
 
-            var token = _cancellation.Token;
-            Running = Task.Run(() => RunAsync(collectionId, token), CancellationToken.None);
+    /// <summary>
+    ///     Takes a collection out of the queue, or stops its run and waits for the end. The files already read are saved.
+    /// </summary>
+    public async Task StopAsync(Guid collectionId) {
+        CancellationTokenSource cancellation;
+        Task running;
+
+        lock (_lock) {
+            Waiting = Waiting.Remove(collectionId);
+
+            if (Current?.CollectionId != collectionId) {
+                return;
+            }
+
+            (cancellation, running) = (_cancellation, Running);
         }
 
-        return null;
+        await cancellation.CancelAsync();
+        await running;
     }
 
     /// <summary>
-    ///     Cancels the run in progress, if any. The files already read are saved.
+    ///     Forgets the result of a collection.
     /// </summary>
-    public void Cancel() {
-        _cancellation.Cancel();
-    }
-
-    /// <summary>
-    ///     Forgets <see cref="LastResult" />.
-    /// </summary>
-    public void DismissLastResult() {
-        LastResult = null;
+    public void Dismiss(Guid collectionId) {
+        lock (_lock) {
+            Results = Results.Remove(collectionId);
+        }
     }
 
     /// <summary>
@@ -76,15 +102,10 @@ public sealed class IndexingService(
     ///     cannot be opened is logged and does not stop the removal of the rows.
     /// </summary>
     public async Task RemoveCollectionAsync(Guid collectionId) {
-        if (Current?.CollectionId == collectionId) {
-            Cancel();
-            await Running;
-        }
+        await StopAsync(collectionId);
 
         // Its message would describe documents that are gone.
-        if (LastResult?.CollectionId == collectionId) {
-            LastResult = null;
-        }
+        Dismiss(collectionId);
 
         try {
             index.RemoveCollection(collectionId);
@@ -103,17 +124,42 @@ public sealed class IndexingService(
     }
 
     // The host stops this before it disposes the index, so the run must end first.
-    Task IHostedService.StopAsync(CancellationToken cancellationToken) {
-        Cancel();
+    // Nothing else starts: the queue does not survive the Web.
+    async Task IHostedService.StopAsync(CancellationToken cancellationToken) {
+        CancellationTokenSource cancellation;
+        Task running;
 
-        return Running.WaitAsync(cancellationToken);
+        lock (_lock) {
+            Waiting = [];
+            (cancellation, running) = (_cancellation, Running);
+        }
+
+        await cancellation.CancelAsync();
+        await running.WaitAsync(cancellationToken);
+    }
+
+    // Only inside the lock.
+    private void StartNext() {
+        if (Waiting.IsEmpty) {
+            Current = null;
+
+            return;
+        }
+
+        var collectionId = Waiting[0];
+        Waiting = Waiting.RemoveAt(0);
+        Current = new IndexingProgress(collectionId, Done: 0, Total: 0);
+        _cancellation = new CancellationTokenSource();
+
+        var token = _cancellation.Token;
+        Running = Task.Run(() => RunAsync(collectionId, token), CancellationToken.None);
     }
 
     private async Task RunAsync(Guid collectionId, CancellationToken cancellationToken) {
         IndexingResult result;
 
         try {
-            Changed?.Invoke();
+            Changed?.Invoke(null);
             result = await IndexAsync(collectionId, cancellationToken);
             logger.LogRunEnded(result);
         }
@@ -124,9 +170,13 @@ public sealed class IndexingService(
 
         readers.Close();
 
-        LastResult = result;
-        Current = null;
-        Changed?.Invoke();
+        // The next run starts here, after the readers are closed: they must not close under it.
+        lock (_lock) {
+            Results = Results.SetItem(collectionId, result);
+            StartNext();
+        }
+
+        Changed?.Invoke(result);
     }
 
     // Only the reads receive the token: a cancel must never leave a batch half saved.
@@ -190,7 +240,7 @@ public sealed class IndexingService(
                            .ToList();
 
         Current = new IndexingProgress(collectionId, Done: 0, pending.Count);
-        Changed?.Invoke();
+        Changed?.Invoke(null);
 
         var batch = new List<DocumentFile>();
         var sinceReport = Stopwatch.StartNew();
@@ -230,7 +280,7 @@ public sealed class IndexingService(
             Current = new IndexingProgress(collectionId, ++done, pending.Count);
 
             if (sinceReport.Elapsed >= ReportInterval) {
-                Changed?.Invoke();
+                Changed?.Invoke(null);
                 sinceReport.Restart();
             }
         }

@@ -37,15 +37,15 @@ public class IndexingMessageTests(InfoPhoenixWebFactory factory) : IClassFixture
     [InlineData(false, 0, 0, 0, 0, 0, Severity.Success,
                 "Indexação concluída. Não há arquivos nesta pasta. As subpastas não são indexadas.")]
     [InlineData(true, 1, 0, 0, 0, 0, Severity.Info,
-                "Indexação cancelada: 1 arquivo indexado. Clique em \"Indexar\" para continuar.")]
+                "Indexação interrompida: 1 arquivo indexado. Clique em \"Indexar\" para continuar.")]
     [InlineData(true, 2, 0, 0, 0, 0, Severity.Info,
-                "Indexação cancelada: 2 arquivos indexados. Clique em \"Indexar\" para continuar.")]
+                "Indexação interrompida: 2 arquivos indexados. Clique em \"Indexar\" para continuar.")]
     [InlineData(true, 0, 0, 0, 0, 0, Severity.Info,
-                "Indexação cancelada. Clique em \"Indexar\" para continuar.")]
+                "Indexação interrompida. Clique em \"Indexar\" para continuar.")]
     [InlineData(true, 1, 1, 1, 1, 1, Severity.Warning,
-                "Indexação cancelada: 1 arquivo indexado, 1 arquivo removido da pesquisa, 1 arquivo sem alterações. 1 arquivo não pôde ser lido. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver o nome, clique no ícone do InfoPhoenix perto do relógio e escolha \"Ver logs da aplicação\" > \"Web\". 1 arquivo foi ignorado porque este tipo ainda não é aceito. Clique em \"Indexar\" para continuar.")]
+                "Indexação interrompida: 1 arquivo indexado, 1 arquivo removido da pesquisa, 1 arquivo sem alterações. 1 arquivo não pôde ser lido. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver o nome, clique no ícone do InfoPhoenix perto do relógio e escolha \"Ver logs da aplicação\" > \"Web\". 1 arquivo foi ignorado porque este tipo ainda não é aceito. Clique em \"Indexar\" para continuar.")]
     [InlineData(true, 2, 2, 2, 2, 2, Severity.Warning,
-                "Indexação cancelada: 2 arquivos indexados, 2 arquivos removidos da pesquisa, 2 arquivos sem alterações. 2 arquivos não puderam ser lidos. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver os nomes, clique no ícone do InfoPhoenix perto do relógio e escolha \"Ver logs da aplicação\" > \"Web\". 2 arquivos foram ignorados porque estes tipos ainda não são aceitos. Clique em \"Indexar\" para continuar.")]
+                "Indexação interrompida: 2 arquivos indexados, 2 arquivos removidos da pesquisa, 2 arquivos sem alterações. 2 arquivos não puderam ser lidos. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver os nomes, clique no ícone do InfoPhoenix perto do relógio e escolha \"Ver logs da aplicação\" > \"Web\". 2 arquivos foram ignorados porque estes tipos ainda não são aceitos. Clique em \"Indexar\" para continuar.")]
     public void WhenARunEnds_ThenTheMessageHasItsCounts(bool cancelled, int indexed, int removed, int skipped, int failed,
                                                      int unsupported, Severity severity, string text) {
         // arrange

@@ -90,37 +90,51 @@
   <data name="Collections_Column_Name" xml:space="preserve"><value>Nome</value></data>
   <data name="Collections_Column_Path" xml:space="preserve"><value>Pasta</value></data>
   <data name="Collections_Column_LastIndexed" xml:space="preserve"><value>Última indexação</value></data>
+  <data name="Collections_Column_Actions" xml:space="preserve"><value>Ações</value></data>
   <data name="Collections_NeverIndexed" xml:space="preserve"><value>Nunca</value></data>
   <data name="Collections_Edit" xml:space="preserve"><value>Editar</value></data>
   <data name="Collections_Delete" xml:space="preserve"><value>Excluir</value></data>
   <data name="Collections_Dialog_CreateTitle" xml:space="preserve"><value>Nova coleção</value></data>
   <data name="Collections_Dialog_EditTitle" xml:space="preserve"><value>Editar coleção</value></data>
-  <data name="Collections_Field_Name" xml:space="preserve"><value>Nome</value></data>
-  <data name="Collections_Field_Path" xml:space="preserve"><value>Pasta</value></data>
+  <data name="Collections_Field_Name" xml:space="preserve"><value>Nome da coleção</value></data>
+  <data name="Collections_Field_NameHelp" xml:space="preserve"><value>Sugerido pelo nome da pasta. Você pode trocar.</value></data>
+  <data name="Collections_Field_IndexNow" xml:space="preserve"><value>Indexar assim que a coleção for criada</value></data>
+  <data name="Collections_Create" xml:space="preserve"><value>Criar coleção</value></data>
+  <data name="Collections_Field_Path" xml:space="preserve"><value>Pasta dos documentos</value></data>
   <data name="Collections_Field_PathHelp" xml:space="preserve"><value>Caminho completo da pasta, por exemplo C:\Documentos.</value></data>
   <data name="Common_Save" xml:space="preserve"><value>Salvar</value></data>
   <data name="Common_Cancel" xml:space="preserve"><value>Cancelar</value></data>
-  <data name="Collections_Browse" xml:space="preserve"><value>Procurar pasta</value></data>
+  <data name="Collections_Browse" xml:space="preserve"><value>Procurar…</value></data>
   <data name="Collections_Picker_Title" xml:space="preserve"><value>Selecionar pasta</value></data>
   <data name="Collections_Picker_Drives" xml:space="preserve"><value>Unidades</value></data>
   <data name="Collections_Picker_Up" xml:space="preserve"><value>Pasta acima</value></data>
   <data name="Collections_Picker_Empty" xml:space="preserve"><value>Nenhuma subpasta.</value></data>
   <data name="Collections_Picker_Select" xml:space="preserve"><value>Selecionar</value></data>
-  <data name="Collections_Delete_Title" xml:space="preserve"><value>Excluir coleção</value></data>
-  <data name="Collections_Delete_Message" xml:space="preserve"><value>Excluir a coleção "{0}"? Os documentos dela sairão da pesquisa. Os arquivos da pasta não serão apagados nem alterados.</value></data>
+  <data name="Collections_Delete_Title" xml:space="preserve"><value>Excluir a coleção “{0}”?</value></data>
+  <data name="Collections_Delete_Message" xml:space="preserve"><value>Os documentos dela saem da pesquisa. Os arquivos continuam na pasta.</value></data>
+  <data name="Collections_Delete_Confirm" xml:space="preserve"><value>Excluir coleção</value></data>
   <data name="Collections_Created" xml:space="preserve"><value>Coleção criada.</value></data>
   <data name="Collections_Updated" xml:space="preserve"><value>Coleção atualizada.</value></data>
-  <data name="Collections_DragHandle" xml:space="preserve"><value>Arrastar para reordenar</value></data>
+  <data name="Collections_DragHandle" xml:space="preserve"><value>Arraste, ou use as setas ↑ e ↓, para mudar a ordem</value></data>
+  <data name="Collections_EditLabel" xml:space="preserve"><value>Editar {0}</value></data>
+  <data name="Collections_DeleteLabel" xml:space="preserve"><value>Excluir {0}</value></data>
+  <data name="Collections_Move" xml:space="preserve"><value>Mover {0}</value></data>
+  <data name="Collections_Moved" xml:space="preserve"><value>{0}: posição {1} de {2}</value></data>
+  <data name="Collections_Announcement" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Collections_Reorder_Failed" xml:space="preserve"><value>Não foi possível salvar a nova ordem. A lista foi recarregada.</value></data>
   <data name="Collections_Deleted" xml:space="preserve"><value>Coleção excluída.</value></data>
   <data name="Collections_Index" xml:space="preserve"><value>Indexar</value></data>
   <data name="Collections_Index_Preparing" xml:space="preserve"><value>Verificando a pasta…</value></data>
   <data name="Collections_Index_Progress" xml:space="preserve"><value>Indexando {0} de {1}</value></data>
   <data name="Collections_Index_ProgressLabel" xml:space="preserve"><value>Progresso da indexação</value></data>
-  <data name="Collections_Index_Cancel" xml:space="preserve"><value>Cancelar indexação</value></data>
-  <data name="Collections_Index_Cancelling" xml:space="preserve"><value>Cancelando…</value></data>
+  <data name="Collections_IndexAll" xml:space="preserve"><value>Indexar todas</value></data>
+  <data name="Collections_Index_Label" xml:space="preserve"><value>Indexar {0}</value></data>
+  <data name="Collections_Index_Waiting" xml:space="preserve"><value>Na fila</value></data>
+  <data name="Collections_Index_Stop" xml:space="preserve"><value>Parar</value></data>
+  <data name="Collections_Index_StopLabel" xml:space="preserve"><value>Parar a indexação de {0}</value></data>
+  <data name="Collections_Index_Stopping" xml:space="preserve"><value>Parando…</value></data>
   <data name="Collections_Index_Done" xml:space="preserve"><value>Indexação concluída</value></data>
-  <data name="Collections_Index_Cancelled" xml:space="preserve"><value>Indexação cancelada</value></data>
+  <data name="Collections_Index_Cancelled" xml:space="preserve"><value>Indexação interrompida</value></data>
   <data name="Collections_Index_CancelledHint" xml:space="preserve"><value>Clique em "Indexar" para continuar.</value></data>
   <data name="Collections_Index_EmptyFolder" xml:space="preserve"><value>Não há arquivos nesta pasta. As subpastas não são indexadas.</value></data>
   <data name="Collections_Index_Indexed_One" xml:space="preserve"><value>{0} arquivo indexado</value></data>
@@ -133,7 +147,6 @@
   <data name="Collections_Index_Failed_Many" xml:space="preserve"><value>{0} arquivos não puderam ser lidos. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver os nomes, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" &gt; "Web".</value></data>
   <data name="Collections_Index_Unsupported_One" xml:space="preserve"><value>{0} arquivo foi ignorado porque este tipo ainda não é aceito.</value></data>
   <data name="Collections_Index_Unsupported_Many" xml:space="preserve"><value>{0} arquivos foram ignorados porque estes tipos ainda não são aceitos.</value></data>
-  <data name="Collections_Index_Error_AlreadyRunning" xml:space="preserve"><value>Já há uma indexação em andamento.</value></data>
   <data name="Collections_Index_Error_CollectionNotFound" xml:space="preserve"><value>A coleção não foi encontrada. Ela pode ter sido removida.</value></data>
   <data name="Collections_Index_Error_FolderUnavailable" xml:space="preserve"><value>Não foi possível abrir a pasta. Verifique se ela existe, se a unidade está conectada e se você tem acesso. Nada foi removido da pesquisa.</value></data>
   <data name="Collections_Index_Error_Unexpected" xml:space="preserve"><value>A indexação falhou. Tente de novo. Se o erro continuar, feche e abra o InfoPhoenix; os detalhes estão em "Ver logs da aplicação" &gt; "Web".</value></data>
