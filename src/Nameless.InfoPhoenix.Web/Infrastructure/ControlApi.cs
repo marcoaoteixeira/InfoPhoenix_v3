@@ -4,11 +4,11 @@ using System.Text;
 namespace Nameless.InfoPhoenix.Web.Infrastructure;
 
 /// <summary>
-///     Control channel of the tray App. It must stay backward compatible: an older App may drive a newer Web.
+///     Control channel of the Tray. It must stay backward compatible: an older Tray may drive a newer Web.
 /// </summary>
 internal static class ControlApi {
     /// <summary>
-    ///     Maps the control endpoints. They require the key the App passes to this process; without one,
+    ///     Maps the control endpoints. They require the key the Tray passes to this process; without one,
     ///     every call is rejected.
     /// </summary>
     public static void MapControlApi(this WebApplication app) {

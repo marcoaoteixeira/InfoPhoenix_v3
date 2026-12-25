@@ -13,7 +13,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\src\Nameless.InfoPhoenix.App\Nameless.InfoPhoenix.App.csproj" />
+		<ProjectReference Include="..\..\src\Nameless.InfoPhoenix.Tray\Nameless.InfoPhoenix.Tray.csproj" />
 		<!-- Not referenced, only built first: tests start its executable. -->
 		<ProjectReference Include="..\..\src\Nameless.InfoPhoenix.Web\Nameless.InfoPhoenix.Web.csproj" ReferenceOutputAssembly="false" />
 	</ItemGroup>

@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
 
-namespace Nameless.InfoPhoenix.App.Web;
+namespace Nameless.InfoPhoenix.Tray.Web;
 
 public class WebProcessTests {
     private const string PrintUrl = "echo INFOPHOENIX_URL=http://127.0.0.1:1234";

@@ -1,17 +1,17 @@
 using System.Diagnostics;
 using System.Drawing;
-using Nameless.InfoPhoenix.App.Logging;
-using Nameless.InfoPhoenix.App.Resources;
-using Nameless.InfoPhoenix.App.Web;
+using Nameless.InfoPhoenix.Tray.Logging;
+using Nameless.InfoPhoenix.Tray.Resources;
+using Nameless.InfoPhoenix.Tray.Web;
 using Serilog;
 
-namespace Nameless.InfoPhoenix.App.Tray;
+namespace Nameless.InfoPhoenix.Tray;
 
 /// <summary>
 ///     Windowless application context that owns the system tray icon and the Web process.
 /// </summary>
 internal sealed class TrayApplicationContext : ApplicationContext {
-    private const string IconResourceName = "Nameless.InfoPhoenix.App.application.ico";
+    private const string IconResourceName = "Nameless.InfoPhoenix.Tray.application.ico";
 
     private readonly ILogger _logger;
     private readonly string _logsDirectory;
@@ -25,7 +25,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
 
         var logs = new ToolStripMenuItem(Strings.TrayViewLogs);
         logs.DropDownItems.Add(Strings.TrayViewLogsWeb, image: null, (_, _) => OpenLog("web-"));
-        logs.DropDownItems.Add(Strings.TrayViewLogsWin, image: null, (_, _) => OpenLog("win-"));
+        logs.DropDownItems.Add(Strings.TrayViewLogsTray, image: null, (_, _) => OpenLog("tray-"));
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(Strings.TrayOpen, image: null, (_, _) => OpenWeb());
@@ -71,7 +71,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         return new Icon(stream);
     }
 
-    // Event handler: nothing awaits it, and the App must end whatever happens to the Web.
+    // Event handler: nothing awaits it, and the Tray must end whatever happens to the Web.
     private async void Close() {
         // The menu goes with the icon, so nothing else can be clicked while the Web stops.
         _notifyIcon.Visible = false;

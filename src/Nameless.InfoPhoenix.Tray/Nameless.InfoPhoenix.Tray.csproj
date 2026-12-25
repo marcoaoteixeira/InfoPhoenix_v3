@@ -5,7 +5,7 @@
 		<TargetFramework>net11.0-windows</TargetFramework>
 		<UseWindowsForms>true</UseWindowsForms>
 		<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-		<RootNamespace>Nameless.InfoPhoenix.App</RootNamespace>
+		<RootNamespace>Nameless.InfoPhoenix.Tray</RootNamespace>
 		<NeutralLanguage>pt-BR</NeutralLanguage>
 		<ApplicationIcon>..\..\resources\icons\application.ico</ApplicationIcon>
 	</PropertyGroup>
@@ -16,7 +16,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<EmbeddedResource Include="..\..\resources\icons\application.ico" LogicalName="Nameless.InfoPhoenix.App.application.ico" Link="Assets\application.ico" />
+		<EmbeddedResource Include="..\..\resources\icons\application.ico" LogicalName="Nameless.InfoPhoenix.Tray.application.ico" Link="Assets\application.ico" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -24,7 +24,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<InternalsVisibleTo Include="Nameless.InfoPhoenix.App.Tests" />
+		<InternalsVisibleTo Include="Nameless.InfoPhoenix.Tray.Tests" />
 	</ItemGroup>
 
 </Project>

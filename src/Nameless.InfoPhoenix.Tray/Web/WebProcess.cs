@@ -2,15 +2,15 @@ using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 
-namespace Nameless.InfoPhoenix.App.Web;
+namespace Nameless.InfoPhoenix.Tray.Web;
 
 /// <summary>
 ///     Owns the Web child process: starts it on demand, reads the URL it is listening on and stops it.
-///     Not thread-safe; the tray calls it from the UI thread only.
+///     Not thread-safe; the Tray calls it from the UI thread only.
 /// </summary>
 internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout = null, TimeSpan? stopTimeout = null)
     : IDisposable {
-    // Contract with the Web: an older App may drive a newer Web, so this must not change.
+    // Contract with the Web: an older Tray may drive a newer Web, so this must not change.
     private const string UrlPrefix = "INFOPHOENIX_URL=";
 
     private readonly TimeSpan _startupTimeout = startupTimeout ?? TimeSpan.FromSeconds(30);
@@ -69,7 +69,7 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
 
         // null: the output ended without the URL.
         var url = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        // The App has no console, so its own input and error handles may be invalid, and the Web would not start with them.
+        // The Tray has no console, so its own input and error handles may be invalid, and the Web would not start with them.
         using var noHandle = File.OpenNullHandle();
         var process = new Process {
             StartInfo = new ProcessStartInfo(executablePath, "--urls http://127.0.0.1:0") {
@@ -80,12 +80,12 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
                 RedirectStandardOutput = true,
                 StandardInputHandle = noHandle,
                 StandardErrorHandle = noHandle,
-                // Dispose does not run when the App is killed or crashes; without this the Web would be orphaned.
+                // Dispose does not run when the Tray is killed or crashes; without this the Web would be orphaned.
                 KillOnParentExit = true
             }
         };
 
-        // Contract with the Web. Set on the child only, never on the App's own environment.
+        // Contract with the Web. Set on the child only, never on the Tray's own environment.
         _controlKey = RandomNumberGenerator.GetHexString(64);
         process.StartInfo.Environment["INFOPHOENIX_CONTROL_KEY"] = _controlKey;
 

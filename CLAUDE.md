@@ -16,18 +16,18 @@ and previewed.
 
 | Project | Type | Role |
 |---|---|---|
-| `Nameless.InfoPhoenix.Web` | ASP.NET Core (Minimal API + Blazor/MudBlazor), .NET 11 | Main application at `http://127.0.0.1:<port>`. Blazor = user UI; Minimal API = control channel used by the App. |
-| `Nameless.InfoPhoenix.App` | WinForms, .NET 11 | System tray icon (`NotifyIcon`). Starts/stops the Web process, backs up/restores the database, opens logs and the UI. Based on the POC (`poc/`). |
+| `Nameless.InfoPhoenix.Web` | ASP.NET Core (Minimal API + Blazor/MudBlazor), .NET 11 | Main application at `http://127.0.0.1:<port>`. Blazor = user UI; Minimal API = control channel used by the Tray. |
+| `Nameless.InfoPhoenix.Tray` | WinForms, .NET 11 | System tray icon (`NotifyIcon`). Starts/stops the Web process, backs up/restores the database, opens logs and the UI. Based on the POC (`poc/`). |
 
 Each project has a mirrored test project: `src/<Project>` → `tests/<Project>.Tests`.
 
-### App – tray context menu
+### Tray – context menu
 
 Open InfoPhoenix · ─ · View application logs · Check for updates · ─ · Back up database ·
 Restore database · ─ · Fechar
 
 Backup/restore: stop Web → copy/restore SQLite (and the index, if applicable) → start Web.
-Logs: both App and Web.
+Logs: both Tray and Web.
 
 ### Web – main features
 
@@ -41,7 +41,7 @@ Logs: both App and Web.
 
 - .NET 11 (SDK 11.0.101 installed), C# with `Nullable` and `ImplicitUsings` enabled.
 - Web: ASP.NET Core Minimal API + Blazor (Server interactivity) + **MudBlazor**; **EF Core** + **SQLite**; **Lucene.NET**.
-- App: WinForms.
+- Tray: WinForms.
 - **No `Nameless.*` packages**: everything is built from scratch inside this solution, only as needed.
   Packages come from nuget.org only (`nuget.config`, committed).
 - Web is published **self-contained** (win-x64).
@@ -83,7 +83,7 @@ dotnet build InfoPhoenix_v3.slnx
 dotnet test --solution InfoPhoenix_v3.slnx
 dotnet run --project src/Nameless.InfoPhoenix.Web   # use the launch profile (Development): package static assets
                                                     # (MudBlazor, blazor.web.js) are only served in Development or after publish
-dotnet run --project src/Nameless.InfoPhoenix.App   # build the solution first: the App does not reference the Web.
+dotnet run --project src/Nameless.InfoPhoenix.Tray  # build the solution first: the Tray does not reference the Web.
                                                     # INFOPHOENIX_WEB_PATH overrides the Web exe path (set by the launch profile)
 ```
 
@@ -104,32 +104,32 @@ projects, but the lessons still apply:
 ## Decisions
 
 - **Free port** (avoid collisions): Web listens on `http://127.0.0.1:0`; once started, it writes the actual
-  URL as one stdout line (e.g. `INFOPHOENIX_URL=http://127.0.0.1:54321`), which the App reads from the child process.
-- **Web is `OutputType=Exe`**, started by the App with `CreateNoWindow=true` / `UseShellExecute=false`
-  (avoids the `blazor.web.js`-in-`WinExe` issue seen in the POC). The App owns the process lifecycle.
-- **Control API protection – per-run shared key**: on each Web start the App generates a random key
+  URL as one stdout line (e.g. `INFOPHOENIX_URL=http://127.0.0.1:54321`), which the Tray reads from the child process.
+- **Web is `OutputType=Exe`**, started by the Tray with `CreateNoWindow=true` / `UseShellExecute=false`
+  (avoids the `blazor.web.js`-in-`WinExe` issue seen in the POC). The Tray owns the process lifecycle.
+- **Control API protection – per-run shared key**: on each Web start the Tray generates a random key
   (32 bytes) and passes it to the Web via `INFOPHOENIX_CONTROL_KEY`, an environment variable of the child process only. Control calls
   send `Authorization: Bearer <key>`; Web compares in constant time. No `/connect/token` endpoint, no JWT.
   Applies to the control API only (`POST /api/control/shutdown`); the Blazor UI is not covered.
-- **Updates**: the App queries the GitHub API for the repository's latest release. Release version
+- **Updates**: the Tray queries the GitHub API for the repository's latest release. Release version
   (semver tag) greater than the installed one → update available.
-- **Applying updates – Web only**: the App downloads the Web release asset, stops the Web, replaces its
-  binaries, then starts it again. The App itself has **no auto-updater**; when it needs a new version, the
+- **Applying updates – Web only**: the Tray downloads the Web release asset, stops the Web, replaces its
+  binaries, then starts it again. The Tray itself has **no auto-updater**; when it needs a new version, the
   user updates it manually. Consequences:
-  - Releases ship the Web as its own asset (separate from the App).
-  - The control API (App ↔ Web) must stay backward compatible, since an older App may drive a newer Web.
+  - Releases ship the Web as its own asset (separate from the Tray).
+  - The control API (Tray ↔ Web) must stay backward compatible, since an older Tray may drive a newer Web.
   - The version compared against the latest release is the installed **Web** version.
 - **Update safety**: the downloaded asset is verified against a SHA-256 checksum published with the release;
-  the previous Web version is kept so the App can roll back if the new one fails to start.
+  the previous Web version is kept so the Tray can roll back if the new one fails to start.
 - **Install layout** – everything under `%LOCALAPPDATA%\InfoPhoenix\`:
 
   ```
   %LOCALAPPDATA%\InfoPhoenix\
-  ├─ Nameless.InfoPhoenix.App.exe   App (root, updated manually)
+  ├─ Nameless.InfoPhoenix.Tray.exe  Tray (root, updated manually)
   ├─ web\                           Web binaries (replaced by updates)
   ├─ web.previous\                  previous Web version (rollback)
   ├─ data\                          SQLite database, Lucene index, ui-preferences.json
-  ├─ logs\                          daily logs (Serilog): win-*.log (App), web-*.log (Web)
+  ├─ logs\                          daily logs (Serilog): tray-*.log (Tray), web-*.log (Web)
   └─ backups\                       database backups
   ```
 

@@ -2,10 +2,10 @@ using System.Globalization;
 using Serilog;
 using Serilog.Core;
 
-namespace Nameless.InfoPhoenix.App.Logging;
+namespace Nameless.InfoPhoenix.Tray.Logging;
 
 /// <summary>
-///     The daily log files of the App and the Web. Both write to the same folder, each with its own prefix.
+///     The daily log files of the Tray and the Web. Both write to the same folder, each with its own prefix.
 /// </summary>
 internal static class LogFiles {
     /// <summary>
@@ -15,11 +15,11 @@ internal static class LogFiles {
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InfoPhoenix", "logs");
 
     /// <summary>
-    ///     Logger of the App: <c>win-&lt;yyyyMMdd&gt;.log</c> in <paramref name="directory"/>.
+    ///     Logger of the Tray: <c>tray-&lt;yyyyMMdd&gt;.log</c> in <paramref name="directory"/>.
     /// </summary>
     public static Logger CreateLogger(string directory) {
         return new LoggerConfiguration()
-               .WriteTo.File(Path.Combine(directory, "win-.log"),
+               .WriteTo.File(Path.Combine(directory, "tray-.log"),
                              outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}",
                              formatProvider: CultureInfo.InvariantCulture,
                              rollingInterval: RollingInterval.Day,

@@ -1,12 +1,11 @@
-using Nameless.InfoPhoenix.App.Logging;
-using Nameless.InfoPhoenix.App.Resources;
-using Nameless.InfoPhoenix.App.Tray;
+using Nameless.InfoPhoenix.Tray.Logging;
+using Nameless.InfoPhoenix.Tray.Resources;
 
-namespace Nameless.InfoPhoenix.App;
+namespace Nameless.InfoPhoenix.Tray;
 
 internal static class Program {
     // One per Windows session.
-    private const string SingleInstanceMutexName = @"Local\Nameless.InfoPhoenix.App";
+    private const string SingleInstanceMutexName = @"Local\Nameless.InfoPhoenix.Tray";
 
     /// <summary>
     ///     The main entry point for the application.
@@ -25,12 +24,12 @@ internal static class Program {
 
         var logsDirectory = LogFiles.DefaultDirectory;
         using var logger = LogFiles.CreateLogger(logsDirectory);
-        logger.Information("InfoPhoenix App {Version} started.", Application.ProductVersion);
+        logger.Information("InfoPhoenix Tray {Version} started.", Application.ProductVersion);
 
-        // An exception on the UI thread is logged instead of shown in the WinForms dialog; the App keeps running.
+        // An exception on the UI thread is logged instead of shown in the WinForms dialog; the Tray keeps running.
         Application.ThreadException += (_, e) => logger.Error(e.Exception, "Unhandled exception on the UI thread.");
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            logger.Fatal(e.ExceptionObject as Exception, "The App crashed.");
+            logger.Fatal(e.ExceptionObject as Exception, "The Tray crashed.");
 
         using var context = new TrayApplicationContext(
             ResolveWebPath(Environment.GetEnvironmentVariable("INFOPHOENIX_WEB_PATH")), logsDirectory, logger);
@@ -39,7 +38,7 @@ internal static class Program {
     }
 
     /// <summary>
-    ///     Path of the Web executable: the configured one (relative to the App folder) or the installed one.
+    ///     Path of the Web executable: the configured one (relative to the Tray folder) or the installed one.
     /// </summary>
     internal static string ResolveWebPath(string? configuredPath) {
         return string.IsNullOrWhiteSpace(configuredPath)
