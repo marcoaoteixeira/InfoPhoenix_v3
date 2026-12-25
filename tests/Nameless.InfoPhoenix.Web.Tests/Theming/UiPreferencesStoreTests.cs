@@ -150,13 +150,13 @@ public sealed class UiPreferencesStoreTests : IDisposable {
     [Fact]
     public void WhenAnotherFieldIsUpdated_ThenKeepsTheSearchesAsTyped() {
         // arrange
-        AddSearches("locação", "+(a;b)");
+        AddSearches("locação", "\"a b\" -c%");
 
         // act
         CreateStore().Update(preferences => preferences.ThemeKey = "antwarp-blue");
 
         // assert
-        Assert.Equal(["+(a;b)", "locação"], CreateStore().Read().LatestSearches);
+        Assert.Equal(["\"a b\" -c%", "locação"], CreateStore().Read().LatestSearches);
     }
 
     [Theory]
