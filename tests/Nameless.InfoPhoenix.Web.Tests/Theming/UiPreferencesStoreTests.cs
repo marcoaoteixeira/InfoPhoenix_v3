@@ -29,14 +29,10 @@ public sealed class UiPreferencesStoreTests : IDisposable {
         Assert.False(preferences.IsMenuCollapsed);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("""{ "themeKey": "antwarp-blue" }""")]
-    public void WhenTheMenuWasNeverCollapsed_ThenItIsOpen(string? storedFile) {
+    [Fact]
+    public void WhenTheMenuWasNeverCollapsed_ThenItIsOpen() {
         // arrange
-        if (storedFile is not null) {
-            WriteRawFile(storedFile);
-        }
+        WriteRawFile("""{ "themeKey": "antwarp-blue" }""");
 
         // act
         var preferences = CreateStore().Read();
