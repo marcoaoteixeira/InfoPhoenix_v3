@@ -70,3 +70,20 @@ mark[aria-current] {
     min-width: 136px;
     font-variant-numeric: tabular-nums;
 }
+
+/* Beside a list: no sheet. The text takes the width of the panel, and the zoom changes the size of the letters. */
+.in-panel :is(.desk, .page, .sheet) {
+    width: auto;
+}
+
+.in-panel .page {
+    height: auto !important; /* the script sets it for the sheet */
+}
+
+.in-panel .sheet {
+    padding: 0;
+    border: 0;
+    font-size: calc(1rem * var(--zoom) / 100);
+    transform: none;
+    background-color: transparent;
+}

@@ -19,21 +19,19 @@ function setHeight(page) {
     page.style.height = `${page.firstElementChild.offsetHeight * zoom / 100}px`; // offsetHeight ignores the transform
 }
 
-// The point of the sheet in the middle of the area stays there.
+// The character in the middle of the area stays at the same place. Without one there, the position stays as it is.
 export function setZoom(content, page, zoom) {
     if (!content) return;
 
     const view = content.getBoundingClientRect();
-    const x = view.left + content.clientWidth / 2;
-    const y = view.top + content.clientHeight / 2;
-    const before = page.getBoundingClientRect();
+    const caret = document.caretPositionFromPoint(view.left + content.clientWidth / 2, view.top + content.clientHeight / 2);
+    const before = caret?.getClientRect();
 
     page.style.setProperty("--zoom", zoom);
     setHeight(page);
     document.fonts.ready.then(() => setHeight(page)); // a font that arrives late changes the height of the text
 
-    const after = page.getBoundingClientRect();
-    const scale = after.width / before.width;
+    const after = caret?.getClientRect();
 
-    content.scrollBy(after.left + (x - before.left) * scale - x, after.top + (y - before.top) * scale - y);
+    if (before && after) content.scrollBy(after.x - before.x, after.y - before.y);
 }

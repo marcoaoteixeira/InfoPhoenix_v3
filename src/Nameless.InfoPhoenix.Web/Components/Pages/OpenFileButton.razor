@@ -1,0 +1,47 @@
+@using Nameless.InfoPhoenix.Web.Documents
+@inject ISnackbar Snackbar
+@inject ILogger<OpenFileButton> Logger
+
+<MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="flex-shrink-0" Disabled="Status == OriginalFileStatus.Missing"
+           OnClick="OpenAsync">@L["Document_OpenFile"]</MudButton>
+
+@code {
+    /// <summary>
+    ///     The document whose file the button opens. For another one, use it in the <c>@@key</c>: the file is checked
+    ///     when the button is shown.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required DocumentFile File { get; set; }
+
+    /// <summary>
+    ///     How the file compares with its indexed text, as last checked. A missing file disables the button.
+    /// </summary>
+    [Parameter]
+    public OriginalFileStatus Status { get; set; }
+
+    [Parameter]
+    public EventCallback<OriginalFileStatus> StatusChanged { get; set; }
+
+    protected override Task OnInitializedAsync() => CheckAsync();
+
+    // In the background: a network folder may take long to answer.
+    private async Task<OriginalFileStatus> CheckAsync() {
+        var status = await Task.Run(() => OriginalFile.GetStatus(File));
+        await StatusChanged.InvokeAsync(status);
+
+        return status;
+    }
+
+    private async Task OpenAsync() {
+        try {
+            // Checked again: the page may have been open for long.
+            if (await CheckAsync() != OriginalFileStatus.Missing) {
+                OriginalFile.Open(File.FilePath);
+            }
+        }
+        catch (Exception ex) {
+            Logger.LogOpenFileFailure(ex, File.Id);
+            Snackbar.Add(L["Document_OpenFileFailed"], Severity.Error);
+        }
+    }
+}
