@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new commit cancels the run of the previous one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The filter is not in "on.pull_request.paths": the required check "Build and test" would stay pending.
+  changes:
+    name: Find changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.files.outputs.build }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the merge commit of the pull request and its parents
+          persist-credentials: false
+
+      # HEAD^1 is the last commit of main. --no-renames also lists the old path of a moved file.
+      - name: Find changed files
+        id: files
+        run: |
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+            .github/workflows \
+            resources/icons \
+            resources/libs \
+            resources/sample_docs \
+            src \
+            tests \
+            InfoPhoenix_v3.slnx \
+            Directory.Build.props \
+            Directory.Packages.props \
+            global.json \
+            nuget.config \
+            .editorconfig)
+          echo "$files"
+          if [ -n "$files" ]; then build=true; else build=false; fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build and test # required by the ruleset of main
+    needs: changes
+    # Skipped, which GitHub accepts as passed, only on "false". Without !cancelled(), a failure in "changes" would also skip it.
+    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore InfoPhoenix_v3.slnx
+
+      - name: Build
+        run: dotnet build InfoPhoenix_v3.slnx -c Release --no-restore
+
+      - name: Test with coverage
+        run: >
+          dotnet test --solution InfoPhoenix_v3.slnx -c Release --no-build
+          --results-directory TestResults --report-xunit-trx
+          --coverage --coverage-output-format cobertura
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults/*.trx
+
+      # One file per test project. The subfolder "merged" has the same data again.
+      - name: Generate coverage report
+        uses: danielpalme/ReportGenerator-GitHub-Action@5.6.4
+        with:
+          reports: TestResults/*.cobertura.xml
+          targetdir: coveragereport
+          reporttypes: HtmlInline;MarkdownSummaryGithub
+
+      - name: Publish coverage summary
+        run: Get-Content coveragereport/SummaryGithub.md >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload coverage report artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coveragereport
+          retention-days: 14
