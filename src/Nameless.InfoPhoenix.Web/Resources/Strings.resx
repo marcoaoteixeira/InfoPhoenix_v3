@@ -25,11 +25,14 @@
   <data name="Search_Submit" xml:space="preserve"><value>Pesquisar</value></data>
   <data name="Search_CountOne" xml:space="preserve"><value>1 documento</value></data>
   <data name="Search_Count" xml:space="preserve"><value>{0} documentos</value></data>
-  <data name="Search_CountMax" xml:space="preserve"><value>Há mais de {0} documentos. Mostrando só os {0} primeiros.</value></data>
+  <data name="Search_CountMax" xml:space="preserve"><value>Há mais de {0} documentos. Só os {0} primeiros são mostrados e contados.</value></data>
   <data name="Search_Relevance" xml:space="preserve"><value>Relevância: {0}%</value></data>
-  <data name="Search_View" xml:space="preserve"><value>Exibição dos resultados</value></data>
-  <data name="Search_ViewList" xml:space="preserve"><value>Lista</value></data>
-  <data name="Search_ViewGroups" xml:space="preserve"><value>Por coleção</value></data>
+  <data name="Search_AllCollections" xml:space="preserve"><value>Todas as coleções</value></data>
+  <data name="Search_SomeCollections" xml:space="preserve"><value>{0} de {1} coleções</value></data>
+  <data name="Search_NoCollections" xml:space="preserve"><value>Nenhuma coleção</value></data>
+  <data name="Search_ShowFrom" xml:space="preserve"><value>Mostrar resultados de</value></data>
+  <data name="Search_Group" xml:space="preserve"><value>Agrupar por coleção</value></data>
+  <data name="Search_NothingShown" xml:space="preserve"><value>Nenhum documento nas coleções marcadas. Marque outra coleção no menu acima.</value></data>
   <data name="Search_Results" xml:space="preserve"><value>Resultados</value></data>
   <data name="Search_Reading" xml:space="preserve"><value>Leitura do documento</value></data>
   <data name="Search_Expand" xml:space="preserve"><value>Expandir</value></data>

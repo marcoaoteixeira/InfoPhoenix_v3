@@ -1,7 +1,9 @@
 @page "/"
 @using Nameless.InfoPhoenix.Web.Indexing
 @using MudBlazor.Services
+@using Nameless.InfoPhoenix.Web.Collections
 @inject SearchService Search
+@inject CollectionService CollectionService
 @inject UiPreferencesStore PreferencesStore
 @inject IBrowserViewportService Viewport
 @inject ILogger<Home> Logger
@@ -37,23 +39,42 @@
                 </div>
 
                 @if (_results.Count > 0) {
-                    <div class="d-flex gap-1" role="group" aria-label="@L["Search_View"]">
-                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.ViewList" Color="Color.Primary"
-                                   Variant="@(_grouped ? Variant.Text : Variant.Filled)" aria-pressed="@(_grouped ? "false" : "true")"
-                                   OnClick="() => SetGrouped(false)">@L["Search_ViewList"]</MudButton>
-                        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Folder" Color="Color.Primary"
-                                   Variant="@(_grouped ? Variant.Filled : Variant.Text)" aria-pressed="@(_grouped ? "true" : "false")"
-                                   OnClick="() => SetGrouped(true)">@L["Search_ViewGroups"]</MudButton>
+                    <MudButton Size="Size.Small" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ExpandMore"
+                               popovertarget="results-menu">@FilterText</MudButton>
+                    <div id="results-menu" class="menu" popover>
+                        <fieldset>
+                            <legend>@L["Search_ShowFrom"]</legend>
+                            @foreach (var collection in _collections) {
+                                <label @key="collection">
+                                    <input type="checkbox" checked="@(!_hidden.Contains(collection))" @onchange="() => ToggleAsync(collection)" />
+                                    <span class="collection-name">@collection</span>
+                                    <span class="count">@_results.Count(result => result.CollectionName == collection)</span>
+                                </label>
+                            }
+                        </fieldset>
+                        <label class="grouping">
+                            <input type="checkbox" checked="@_grouped" @onchange="() => SetGrouped(!_grouped)" />
+                            @L["Search_Group"]
+                        </label>
                     </div>
                 }
+
+                <div class="note" role="status">
+                    @if (_hasMore) {
+                        <MudText Typo="Typo.caption">@L["Search_CountMax", SearchService.MaxResults]</MudText>
+                    }
+                </div>
             </div>
 
-            @if (_results.Count > 0) {
-                @* The key has the results, so that a new list starts at its top and with its groups open. *@
-                <div class="list" role="group" aria-label="@L["Search_Results"]" @key="_results">
+            @if (_results.Count > 0 && _shown.Count == 0) {
+                <MudText Color="Color.Secondary" Class="pa-5">@L["Search_NothingShown"]</MudText>
+            }
+
+            @if (_shown.Count > 0) {
+                <div class="list" role="group" aria-label="@L["Search_Results"]" @key="_list">
                     @if (_grouped) {
                         @* The results come by relevance and GroupBy keeps their order, so the group of the best result comes first. *@
-                        foreach (var group in _results.GroupBy(result => result.CollectionName)) {
+                        foreach (var group in _shown.GroupBy(result => result.CollectionName)) {
                             <details open @key="group.Key">
                                 <summary>
                                     <MudText Typo="Typo.subtitle2" HtmlTag="h2" Inline="true">@group.Key (@group.Count())</MudText>
@@ -62,7 +83,7 @@
                             </details>
                         }
                     } else {
-                        @Items(_results)
+                        @Items(_shown)
                     }
                 </div>
             }
@@ -98,6 +119,11 @@
     private IndexedDocument? _document; // of the panel, which may still be the one selected before
     private string? _panelMessage;
     private IReadOnlyList<SearchResult> _results = [];
+    private IReadOnlyList<SearchResult> _shown = [];
+    private IReadOnlyList<string> _collections = [];
+    private readonly HashSet<string> _hidden = [];
+    private bool _hasMore;
+    private object _list = new(); // a new one makes the list start again: at its top and with its groups open
     private IReadOnlyList<string> _latestSearches = [];
 
     protected override void OnInitialized() {
@@ -105,6 +131,27 @@
         _grouped = preferences.GroupResults;
         _latestSearches = preferences.LatestSearches;
     }
+
+    private string FilterText => _collections.Count(collection => !_hidden.Contains(collection)) switch {
+        var count when count == _collections.Count => L["Search_AllCollections"],
+        0 => L["Search_NoCollections"],
+        var count => L["Search_SomeCollections", count, _collections.Count]
+    };
+
+    private async Task ToggleAsync(string collection) {
+        if (!_hidden.Remove(collection)) {
+            _hidden.Add(collection);
+        }
+
+        _shown = [.. _results.Where(result => !_hidden.Contains(result.CollectionName))];
+        _message = CountText(_shown.Count);
+
+        if (_selected is null || !_shown.Contains(_selected)) {
+            await OpenFirstAsync();
+        }
+    }
+
+    private string CountText(int count) => count == 1 ? L["Search_CountOne"] : L["Search_Count", count];
 
     private void SetGrouped(bool grouped) {
         _grouped = grouped;
@@ -117,7 +164,7 @@
     private RenderFragment Items(IEnumerable<SearchResult> results) =>
         @<ul>
             @foreach (var result in results) {
-                <li>
+                <li @key="result.DocumentId">
                     <div class="name">
                         @if (_hasPanel) {
                             <input type="radio" name="result" aria-label="@($"{result.FileName}, {result.CollectionName}")"
@@ -159,7 +206,18 @@
 
     public async ValueTask DisposeAsync() => await Viewport.UnsubscribeAsync(_viewportId);
 
-    private Task OpenFirstAsync() => _hasPanel && _results.Count > 0 ? OpenAsync(_results[0]) : Task.CompletedTask;
+    private Task OpenFirstAsync() {
+        if (_hasPanel && _shown.Count > 0) {
+            _list = new object();
+
+            return OpenAsync(_shown[0]);
+        }
+
+        _selected = null;
+        _document = null;
+
+        return Task.CompletedTask;
+    }
 
     private async Task OpenAsync(SearchResult result) {
         _selected = result;
@@ -189,9 +247,13 @@
     }
 
     // Every answer of a search.
-    private void Show(string? message, IReadOnlyList<SearchResult> results) {
+    private void Show(string? message, IReadOnlyList<SearchResult> results, bool hasMore = false) {
         _message = message;
         _results = results;
+        _shown = results;
+        _hidden.Clear();
+        _list = new object();
+        _hasMore = hasMore;
         _searched = true;
         _selected = null;
         _document = null;
@@ -220,14 +282,13 @@
 
         try {
             var results = await Search.SearchAsync(text);
+            _collections = [.. (await CollectionService.ListAsync()).Select(collection => collection.Name)];
             _searchedText = text;
             Show(results switch {
                 null => L["Search_NothingIndexed"],
                 { Items.Count: 0 } => L["Search_NothingFound"],
-                { Items.Count: 1 } => L["Search_CountOne"],
-                { HasMore: true } => L["Search_CountMax", SearchService.MaxResults],
-                _ => L["Search_Count", results.Items.Count]
-            }, results?.Items ?? []);
+                _ => CountText(results.Items.Count)
+            }, results?.Items ?? [], results?.HasMore ?? false);
 
             if (_results.Count > 0) {
                 PreferencesStore.Update(preferences => {
