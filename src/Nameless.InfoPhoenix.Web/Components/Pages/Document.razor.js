@@ -1,3 +1,8 @@
+// Through the script: FocusAsync fails without a catch, and ends the circuit, when the user has already left the page.
+export function focusContent(content) {
+    content.focus({ preventScroll: true });
+}
+
 export function showMatch(content) {
     content.querySelector("mark[aria-current]").scrollIntoView({ block: "center", inline: "nearest" });
 }

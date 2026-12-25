@@ -109,7 +109,7 @@
         if (!_ready) {
             _ready = true;
             await SetZoomAsync(_zoom); // the height of the sheet
-            await _content.FocusAsync(preventScroll: true); // Page Down and the arrows scroll the text
+            await CallScriptAsync("focusContent", _content); // Page Down and the arrows scroll the text
         }
 
         if (_scroll) {

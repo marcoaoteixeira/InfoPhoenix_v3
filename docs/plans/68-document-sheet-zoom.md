@@ -91,7 +91,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender) {
     if (!_ready) {
         _ready = true;
         await SetZoomAsync(_zoom);                         // the height of the sheet
-        await _content.FocusAsync(preventScroll: true);    // Page Down and the arrows scroll the text
+        await CallScriptAsync("focusContent", _content);   // Page Down and the arrows scroll the text
     }
 
     if (_scroll) {
@@ -118,6 +118,8 @@ private async Task CallScriptAsync(string function, params object?[] args) {
 - `_zoom` is the **initial** value, read with `PreferencesStore.Read().Zoom` where `_fileName` is set. It never changes in this component:
   Blazor then leaves `--zoom` alone when "Próxima" renders the page again (verified). The current value is in `ZoomBar`.
 - `--zoom` is a whole percentage and the CSS divides it. A fraction written from C# would have a comma, because of pt-BR.
+- The focus goes through the script too. `FocusAsync` outside a `try` ended the circuit when the user left while the page was still
+  opening (reproduced by holding the script back). Leaving then still logs "The script of the page failed", once for each call.
 - The browser keeps the module, so `import` on each call is cheap, and there is nothing to dispose with the page.
 - `IScrollManager` is no longer used here: it always puts the match at the left edge when the area scrolls sideways (read in its source).
 - New in `DocumentLog`: `LogDocumentScriptFailure`, Error, `The script of the page failed for the document {DocumentId}.`
@@ -126,6 +128,10 @@ private async Task CallScriptAsync(string function, params object?[] args) {
 ### `Document.razor.js`
 
 ```js
+export function focusContent(content) {
+    content.focus({ preventScroll: true });
+}
+
 export function showMatch(content) {
     content.querySelector("mark[aria-current]").scrollIntoView({ block: "center", inline: "nearest" });
 }
