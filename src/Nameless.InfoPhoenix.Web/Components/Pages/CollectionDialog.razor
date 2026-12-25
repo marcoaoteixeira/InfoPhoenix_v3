@@ -9,12 +9,14 @@
     <DialogContent>
         <MudForm @ref="_form">
             <div class="d-flex flex-wrap align-start gap-2">
-                <MudTextField T="string" Label="@L["Collections_Field_Path"]" Style="flex: 1 1 280px;"
-                              HelperText="@(Collection is null ? L["Collections_Field_PathHelp"] : L["Collections_Field_PathEditHelp"])"
-                              Value="_path" ValueChanged="OnPathChanged" Immediate="true"
-                              Required="true" RequiredError="@L["Collections_Error_PathRequired"]"
-                              Error="@(_pathError is not null)" @bind-ErrorText="_pathError"
-                              OnKeyDown="OnKeyDownAsync" />
+                <div style="flex: 1 1 280px;">
+                    <MudTextField T="string" Label="@L["Collections_Field_Path"]"
+                                  HelperText="@(Collection is null ? L["Collections_Field_PathHelp"] : L["Collections_Field_PathEditHelp"])"
+                                  Value="_path" ValueChanged="OnPathChanged" Immediate="true"
+                                  Required="true" RequiredError="@L["Collections_Error_PathRequired"]"
+                                  Error="@(_pathError is not null)" @bind-ErrorText="_pathError"
+                                  OnKeyDown="OnKeyDownAsync" />
+                </div>
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-3" OnClick="BrowseAsync">@L["Collections_Browse"]</MudButton>
             </div>
             <MudTextField T="string" Label="@L["Collections_Field_Name"]"
