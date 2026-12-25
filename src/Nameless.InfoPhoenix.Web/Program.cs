@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using MudBlazor;
 using MudBlazor.Services;
 using MudBlazor.Translations;
 using Nameless.InfoPhoenix.Web.Collections;
@@ -25,7 +26,8 @@ public sealed class Program {
         builder.Services.AddRazorComponents()
                .AddInteractiveServerComponents();
 
-        builder.Services.AddMudServices();
+        // At the bottom in the middle: at the top it covers the buttons of a page for some seconds.
+        builder.Services.AddMudServices(options => options.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomCenter);
         builder.Services.AddMudTranslations();
 
         // The UI is pt-BR only: every request (and Blazor circuit) runs as pt-BR whatever the browser asks for.

@@ -1,0 +1,94 @@
+/* In a narrow window only the table scrolls sideways. */
+.table {
+    overflow-x: auto;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-surface);
+}
+
+table {
+    width: 100%;
+    min-width: 780px;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 8px 12px;
+    text-align: left;
+    font-weight: normal;
+    overflow-wrap: anywhere;
+}
+
+thead th {
+    padding-block: 12px;
+    font-weight: 600;
+}
+
+tbody {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.name-column {
+    width: 28%;
+}
+
+.date-column {
+    width: 184px;
+}
+
+.actions-column {
+    width: 220px;
+    text-align: right;
+}
+
+.name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.name-text {
+    min-width: 0;
+    font-weight: 600;
+}
+
+.handle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--mud-default-borderradius);
+    cursor: grab;
+}
+
+.handle:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+}
+
+.folder {
+    display: flex;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.folder span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.folder span:last-child {
+    flex: none;
+    max-width: 100%;
+}
+
+/* The line where the dragged row would go. */
+.drop-before tr:first-child > * {
+    box-shadow: inset 0 3px var(--mud-palette-primary);
+}
+
+.drop-after tr:last-child > * {
+    box-shadow: inset 0 -3px var(--mud-palette-primary);
+}
