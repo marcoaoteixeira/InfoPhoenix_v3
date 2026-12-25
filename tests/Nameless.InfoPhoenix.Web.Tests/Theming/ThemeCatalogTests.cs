@@ -130,7 +130,6 @@ public class ThemeCatalogTests {
         AssertContrast(palette.TextPrimary, palette.Surface, "TextPrimary on Surface");
         AssertContrast(palette.TextSecondary, palette.Background, "TextSecondary on Background");
         AssertContrast(palette.DrawerText, palette.DrawerBackground, "DrawerText on DrawerBackground");
-        AssertContrast(palette.AppbarText, palette.AppbarBackground, "AppbarText on AppbarBackground");
         AssertContrast(palette.PrimaryContrastText, palette.Primary, "PrimaryContrastText on Primary");
         AssertContrast(palette.SecondaryContrastText, palette.Secondary, "SecondaryContrastText on Secondary");
         AssertContrast(palette.TertiaryContrastText, palette.Tertiary, "TertiaryContrastText on Tertiary");

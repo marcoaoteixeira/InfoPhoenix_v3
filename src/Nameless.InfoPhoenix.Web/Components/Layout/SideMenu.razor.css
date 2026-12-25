@@ -1,0 +1,64 @@
+/* A container, so that the labels follow the width of the menu: collapsed by the user, or in a narrow window. */
+.menu {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    height: 100%;
+    padding: 16px 12px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 6px;
+    border-radius: 6px;
+    color: inherit;
+}
+
+/* The links and the button look the same. The icon is in the middle of the collapsed menu. */
+.menu ::deep :is(.mud-nav-link, .mud-button-root) {
+    justify-content: flex-start;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+.menu ::deep .mud-nav-link.active {
+    background-color: var(--app-accent-soft) !important;
+    font-weight: 600 !important;
+}
+
+.toggle {
+    margin-top: auto;
+}
+
+    .toggle ::deep .mud-button-root {
+        font-weight: 400;
+    }
+
+    .toggle ::deep .mud-button-icon-start {
+        margin: 0 14px 0 2px;
+    }
+
+/* Out of sight, but still the name for screen readers. */
+@container (width < 150px) {
+    .menu ::deep :is(.menu-label, .mud-nav-link-text) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}
+
+@media (width < 1180px) {
+    .toggle {
+        display: none;
+    }
+}

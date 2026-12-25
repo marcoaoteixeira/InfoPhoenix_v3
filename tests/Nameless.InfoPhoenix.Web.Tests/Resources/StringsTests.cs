@@ -25,7 +25,7 @@ public partial class StringsTests {
     [Fact]
     public void WhenRenderingVersionCaption_ThenFormatPlaceholderExists() {
         // arrange & act
-        var value = ReadResources().Single(entry => entry.Key == "Layout_Version").Value;
+        var value = ReadResources().Single(entry => entry.Key == "Settings_Version").Value;
 
         // assert
         Assert.Contains("{0}", value, StringComparison.Ordinal);

@@ -4,12 +4,8 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="Layout_ToggleMenu" xml:space="preserve"><value>Alternar menu</value></data>
-  <data name="Layout_ToggleDarkMode" xml:space="preserve"><value>Alternar modo escuro</value></data>
-  <data name="Layout_SwitchToLight" xml:space="preserve"><value>Mudar para o modo claro</value></data>
-  <data name="Layout_SwitchToDark" xml:space="preserve"><value>Mudar para o modo escuro</value></data>
-  <data name="Layout_ChooseTheme" xml:space="preserve"><value>Escolher tema</value></data>
-  <data name="Layout_Version" xml:space="preserve"><value>Versão {0}</value></data>
+  <data name="Layout_CollapseMenu" xml:space="preserve"><value>Recolher menu</value></data>
+  <data name="Layout_ExpandMenu" xml:space="preserve"><value>Expandir menu</value></data>
   <data name="Layout_UnhandledError" xml:space="preserve"><value>Ocorreu um erro inesperado.</value></data>
   <data name="Layout_Reload" xml:space="preserve"><value>Recarregar</value></data>
   <data name="Theme_raw-sienna" xml:space="preserve"><value>Siena Natural</value></data>
@@ -17,6 +13,7 @@
   <data name="Theme_antwarp-blue" xml:space="preserve"><value>Azul Antuérpia</value></data>
   <data name="Theme_quiet-sage" xml:space="preserve"><value>Sálvia Serena</value></data>
   <data name="Theme_warm-concrete" xml:space="preserve"><value>Concreto Quente</value></data>
+  <data name="Nav_Main" xml:space="preserve"><value>Principal</value></data>
   <data name="Nav_Search" xml:space="preserve"><value>Pesquisa</value></data>
   <data name="Nav_Collections" xml:space="preserve"><value>Coleções</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Configurações</value></data>

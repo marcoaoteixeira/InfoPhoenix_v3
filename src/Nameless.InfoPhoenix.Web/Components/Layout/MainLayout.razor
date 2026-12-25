@@ -5,52 +5,9 @@
 <MudSnackbarProvider />
 
 <MudLayout>
-    <MudAppBar Elevation="1">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu"
-                       Color="Color.Inherit"
-                       Edge="Edge.Start"
-                       aria-label="@L["Layout_ToggleMenu"]"
-                       OnClick="ToggleDrawer" />
-        <img src="@Assets["img/logo.png"]" alt="" class="app-logo ml-2" width="32" height="32" />
-        <MudText Typo="Typo.h6" Class="ml-2">InfoPhoenix</MudText>
+    <SideMenu />
 
-        <MudSpacer />
-
-        <MudTooltip Text="@(Appearance.IsDarkMode ? L["Layout_SwitchToLight"] : L["Layout_SwitchToDark"])">
-            <MudIconButton Icon="@(Appearance.IsDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
-                           Color="Color.Inherit"
-                           aria-label="@L["Layout_ToggleDarkMode"]"
-                           OnClick="() => Appearance.SetDarkMode(!Appearance.IsDarkMode)" />
-        </MudTooltip>
-
-        <MudMenu Icon="@Icons.Material.Filled.Palette"
-                 Color="Color.Inherit"
-                 AnchorOrigin="Origin.BottomRight"
-                 TransformOrigin="Origin.TopRight"
-                 aria-label="@L["Layout_ChooseTheme"]">
-            @foreach (var theme in ThemeCatalog.All) {
-                <MudMenuItem OnClick="() => Appearance.SetTheme(theme)">
-                    <div class="d-flex align-center gap-3">
-                        <span class="theme-swatch" style="background-color: @theme.Swatch"></span>
-                        <MudText Typo="Typo.body2">@L[$"Theme_{theme.Key}"]</MudText>
-                        @if (theme == Appearance.Theme) {
-                            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="ml-auto" />
-                        }
-                    </div>
-                </MudMenuItem>
-            }
-        </MudMenu>
-    </MudAppBar>
-
-    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Responsive"
-               Style="border-inline-end: 1px solid var(--mud-palette-lines-default);">
-        <div class="drawer-content">
-            <NavMenu />
-            <MudText Typo="Typo.caption" Class="app-version">@L["Layout_Version", AppInfo.Version]</MudText>
-        </div>
-    </MudDrawer>
-
-    <MudMainContent>
+    <MudMainContent Class="pt-0">
         <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
             @Body
         </MudContainer>
@@ -62,14 +19,3 @@
     <a href="." class="reload">@L["Layout_Reload"]</a>
     <span class="dismiss">🗙</span>
 </div>
-
-@code {
-    private bool _drawerOpen = true;
-
-    [CascadingParameter]
-    private AppearanceProvider Appearance { get; set; } = null!;
-
-    private void ToggleDrawer() {
-        _drawerOpen = !_drawerOpen;
-    }
-}

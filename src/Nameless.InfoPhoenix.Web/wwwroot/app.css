@@ -78,6 +78,15 @@ mark {
 .options .mud-button-root[aria-pressed="true"] { background-color: var(--app-accent-soft); color: var(--mud-palette-primary); font-weight: 600; }
 .options .mud-button-root:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
 
+/* In a narrow window the menu shows only icons, also when it is open as saved. */
+@media (width < 1180px) {
+    .mud-layout > * { --mud-drawer-width-left: var(--mud-drawer-width-mini-left); }
+}
+
+@media (width >= 1180px) {
+    .narrow-window-only { display: none !important; }
+}
+
 /* The document page fills the content area, and scrolls inside it. */
 .mud-main-content:has(.document) {
     height: 100dvh;

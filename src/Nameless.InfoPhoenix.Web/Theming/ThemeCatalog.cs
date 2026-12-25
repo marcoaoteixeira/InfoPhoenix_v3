@@ -41,8 +41,6 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#9c5b18", // Raw Sienna (#bb7125) darkened for text contrast
                 PrimaryContrastText = "#ffffff",
-                AppbarBackground = "#34454c",
-                AppbarText = "#ebd3a2", // Ivory Buff
                 Background = "#fbf7ef",
                 Surface = "#ffffff",
                 TextPrimary = "#2a373c",
@@ -55,8 +53,6 @@ public static class ThemeCatalog {
             dark: new PaletteDark {
                 Primary = "#e0a35f", // Raw Sienna, lightened
                 PrimaryContrastText = "#1b2427",
-                AppbarBackground = "#34454c",
-                AppbarText = "#ebd3a2",
                 Background = DarkBackground,
                 Surface = DarkSurface,
                 TextPrimary = DarkText,
@@ -78,8 +74,6 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#ae5224", // Burnt Sienna
                 PrimaryContrastText = "#ffffff",
-                AppbarBackground = "#34454c",
-                AppbarText = "#eeb480", // Pinkish Cinnamon
                 Background = "#fdf7f1",
                 Surface = "#ffffff",
                 TextPrimary = "#2a373c",
@@ -92,8 +86,6 @@ public static class ThemeCatalog {
             dark: new PaletteDark {
                 Primary = "#eeb480", // Pinkish Cinnamon
                 PrimaryContrastText = "#1b2427",
-                AppbarBackground = "#34454c",
-                AppbarText = "#eeb480",
                 Background = DarkBackground,
                 Surface = DarkSurface,
                 TextPrimary = DarkText,
@@ -115,8 +107,6 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#007190", // Antwarp Blue
                 PrimaryContrastText = "#ffffff",
-                AppbarBackground = "#007190",
-                AppbarText = "#ffefae", // Pale Lemon Yellow
                 Background = "#fffcf0",
                 Surface = "#ffffff",
                 TextPrimary = "#0d2f38",
@@ -129,8 +119,6 @@ public static class ThemeCatalog {
             dark: new PaletteDark {
                 Primary = "#96d1aa", // Cobalt Green
                 PrimaryContrastText = "#0f2a33",
-                AppbarBackground = "#005a73", // Antwarp Blue, darkened
-                AppbarText = "#ffefae",
                 Background = "#0f2a33",
                 Surface = "#163a45",
                 TextPrimary = "#e8f1ee",
@@ -152,8 +140,6 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#5a6b59", // Eucalyptus, darkened
                 PrimaryContrastText = "#ffffff",
-                AppbarBackground = "#414c43", // Forest Slate
-                AppbarText = "#f1f3ef", // Fog
                 Background = "#f1f3ef", // Fog
                 Surface = "#ffffff",
                 TextPrimary = "#2b332d", // Forest Slate, darkened
@@ -166,8 +152,6 @@ public static class ThemeCatalog {
             dark: new PaletteDark {
                 Primary = "#a5b5a3", // Eucalyptus, lightened
                 PrimaryContrastText = "#1a201b",
-                AppbarBackground = "#414c43", // Forest Slate
-                AppbarText = "#f1f3ef", // Fog
                 Background = "#1a201b", // Forest Slate, darkened
                 Surface = "#242c26", // Forest Slate, darkened
                 TextPrimary = "#f1f3ef", // Fog
@@ -189,8 +173,6 @@ public static class ThemeCatalog {
             light: new PaletteLight {
                 Primary = "#716456", // Taupe, darkened
                 PrimaryContrastText = "#ffffff",
-                AppbarBackground = "#514b45", // Charcoal
-                AppbarText = "#f5f2ed", // Linen
                 Background = "#f5f2ed", // Linen
                 Surface = "#ffffff",
                 TextPrimary = "#35302b", // Charcoal, darkened
@@ -203,8 +185,6 @@ public static class ThemeCatalog {
             dark: new PaletteDark {
                 Primary = "#bdb09f", // Taupe, lightened
                 PrimaryContrastText = "#211e1b",
-                AppbarBackground = "#514b45", // Charcoal
-                AppbarText = "#f5f2ed", // Linen
                 Background = "#211e1b", // Charcoal, darkened
                 Surface = "#2d2925", // Charcoal, darkened
                 TextPrimary = "#f5f2ed", // Linen
