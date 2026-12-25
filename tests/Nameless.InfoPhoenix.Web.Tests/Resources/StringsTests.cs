@@ -83,6 +83,36 @@ public partial class StringsTests {
         Assert.True(missing.Length == 0, $"Indexing error keys missing from Strings.resx: {string.Join(", ", missing)}");
     }
 
+    [Theory]
+    [InlineData("Search_Advanced", "Pesquisa avançada")]
+    [InlineData("Search_Expression", "Expressão exata")]
+    [InlineData("Search_ExpressionHelp", "Palavras juntas e nesta ordem. Ex.: casa de praia")]
+    [InlineData("Search_Part", "Contém parte da palavra")]
+    [InlineData("Search_PartHelp", "Encontra a parte em qualquer lugar da palavra. Ex.: contrat encontra subcontratado")]
+    [InlineData("Search_Exclude", "Deixar de fora")]
+    [InlineData("Search_ExcludeHelp", "Documentos com qualquer um destes termos não aparecem. Ex.: garagem \"casa de praia\"")]
+    [InlineData("Search_TooLong", "Não cabe na pesquisa, que tem no máximo {0} caracteres.")]
+    [InlineData("Search_Help", "Use aspas para uma expressão (\"casa de praia\"), % no lugar de qualquer parte de uma palavra (contrat%, %ilha) e -\u2060\u00a0antes de um termo para deixá-lo de fora (-\u2060garagem).")]
+    [InlineData("Sentence_Documents", "Documentos {0}.")]
+    [InlineData("Sentence_AllDocuments", "Todos os documentos {0}.")]
+    [InlineData("Sentence_With", "com {0}")]
+    [InlineData("Sentence_Without", "sem {0}")]
+    [InlineData("Sentence_Or", " ou ")]
+    [InlineData("Sentence_And", " e ")]
+    [InlineData("Sentence_Term", "\"{0}\"")]
+    [InlineData("Sentence_Contains", "palavras que contêm \"{0}\"")]
+    [InlineData("Sentence_Starts", "palavras que começam com \"{0}\"")]
+    [InlineData("Sentence_Ends", "palavras que terminam com \"{0}\"")]
+    [InlineData("Sentence_StartsAndEnds", "palavras que começam com \"{0}\" e terminam com \"{1}\"")]
+    [InlineData("Sentence_Pattern", "palavras na forma \"{0}\"")]
+    public void WhenReadingSearchTexts_ThenEachIsTheAgreedOne(string key, string expected) {
+        // arrange & act
+        var value = ReadResources().Single(entry => entry.Key == key).Value;
+
+        // assert
+        Assert.Equal(expected, value);
+    }
+
     [GeneratedRegex(@"\bL\[""([^""]+)""")]
     private static partial Regex LiteralKeyRegex();
 

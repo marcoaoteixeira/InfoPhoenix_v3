@@ -18,30 +18,17 @@
         <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mt-1 mb-4">@L["Search_Description"]</MudText>
     }
 
-    <form role="search" class="d-flex align-start gap-4" @onsubmit="SearchAsync">
-        <MudTextField @ref="_box" T="string" Label="@L["Search_Field"]" @bind-Value="_text" Variant="Variant.Outlined"
-                      Margin="@(_searched ? Margin.Dense : Margin.Normal)" InputType="InputType.Search" MaxLength="200" AutoFocus="true"
-                      aria-describedby="@(_searched ? null : "search-help")" list="@(_searched ? "latest-searches" : null)" autocomplete="off" />
-        <MudButton Class="@(_searched ? "mt-2 flex-shrink-0" : "mt-4 flex-shrink-0")" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Search" Disabled="_searching">@L["Search_Submit"]</MudButton>
-    </form>
-
-    @if (_searched) {
-        <datalist id="latest-searches">
-            @foreach (var search in _latestSearches) {
-                <option value="@search"></option>
-            }
-        </datalist>
-    } else {
-        <MudText id="search-help" Typo="Typo.body2" Color="Color.Secondary" Class="mt-3">@L["Search_Help"]</MudText>
-    }
+    <SearchForm @ref="_form" Searched="_searched" Searching="_searching" LatestSearches="_latestSearches" OnSearch="SearchAsync" />
 
     @if (!_searched && _latestSearches.Count > 0) {
         <section class="recent" aria-labelledby="recent-searches">
             <MudText id="recent-searches" Typo="Typo.subtitle2" HtmlTag="h2">@L["Search_Recent"]</MudText>
             <ul>
-                @foreach (var search in _latestSearches) {
-                    <li><button type="button" class="mono" @onclick="() => SearchAgainAsync(search)">@search</button></li>
+                @foreach (var (index, search) in _latestSearches.Index()) {
+                    <li>
+                        <button type="button" class="mono" aria-describedby="@($"recent-{index}")" @onclick="() => _form!.SearchAsync(search)">@search</button>
+                        <MudText id="@($"recent-{index}")" Typo="Typo.body2" Color="Color.Secondary">@SearchSentence.Create(search, L)</MudText>
+                    </li>
                 }
             </ul>
         </section>
@@ -124,8 +111,7 @@
     private const int PanelMinWidth = 900; // narrower, a result opens in a new tab
 
     private readonly Guid _viewportId = Guid.NewGuid();
-    private MudTextField<string>? _box;
-    private string? _text;
+    private SearchForm? _form;
     private string _searchedText = string.Empty; // of the results on the page, which the box may no longer hold
     private string? _message;
     private bool _searching;
@@ -276,23 +262,12 @@
         _document = null;
     }
 
-    private async Task SearchAgainAsync(string search) {
+    private async Task SearchAsync(string text) {
         if (_searching) {
             return;
         }
 
-        _text = search;
-        StateHasChanged(); // before the focus: a box with the focus does not take a new text
-        await _box!.FocusAsync(); // the button goes away with the list
-        await SearchAsync();
-    }
-
-    private async Task SearchAsync() {
-        if (_searching || string.IsNullOrWhiteSpace(_text)) {
-            return;
-        }
-
-        if (!SearchService.HasTerms(_text)) {
+        if (!SearchService.HasTerms(text)) {
             _searching = true; // no other search until the message is back
             Show(null, []); // a repeated message is announced again
             await Task.Yield(); // the empty status is rendered before the message returns
@@ -304,9 +279,6 @@
 
         _searching = true;
         _message = null; // a repeated message is announced again
-
-        // The box can be typed in while the search runs.
-        var text = _text;
 
         try {
             var results = await Search.SearchAsync(text);

@@ -4,22 +4,6 @@
     margin: min(8vh, 64px) auto 0;
 }
 
-.search:not(.searched) form {
-    flex-wrap: wrap;
-    row-gap: 0; /* the button has its own margin */
-}
-
-/* The box takes almost all the free space. Alone on its line, in a narrow window, the button has the whole width. */
-.search:not(.searched) form ::deep .mud-input-control {
-    flex: 999 1 320px;
-}
-
-.search:not(.searched) form ::deep .mud-button-root {
-    flex-grow: 1;
-    min-height: 56px;
-    padding-inline: 28px;
-}
-
 .recent {
     margin-top: 32px;
 }
@@ -37,10 +21,9 @@
     min-height: 420px;
 }
 
-.searched form {
-    padding: 8px 24px 12px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-    background-color: var(--mud-palette-surface);
+/* With the fields open the page is taller, and scrolls in a low window, so that the results keep some lines. */
+.searched:has(#advanced-search) {
+    min-height: 700px;
 }
 
 .searched .body {

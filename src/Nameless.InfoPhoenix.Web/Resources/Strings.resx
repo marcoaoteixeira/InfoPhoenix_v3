@@ -22,7 +22,27 @@
   <data name="Search_Heading" xml:space="preserve"><value>Pesquisar documentos</value></data>
   <data name="Search_Recent" xml:space="preserve"><value>Pesquisas recentes</value></data>
   <data name="Search_Field" xml:space="preserve"><value>Texto da pesquisa</value></data>
-  <data name="Search_Help" xml:space="preserve"><value>Use aspas para uma expressão ("casa de praia"), % no lugar de qualquer parte de uma palavra (contrat%, %ilha) e - antes de um termo para deixá-lo de fora (-garagem).</value></data>
+  <data name="Search_Help" xml:space="preserve"><value>Use aspas para uma expressão ("casa de praia"), % no lugar de qualquer parte de uma palavra (contrat%, %ilha) e -&#8288;&#160;antes de um termo para deixá-lo de fora (-&#8288;garagem).</value></data>
+  <data name="Search_Advanced" xml:space="preserve"><value>Pesquisa avançada</value></data>
+  <data name="Search_Expression" xml:space="preserve"><value>Expressão exata</value></data>
+  <data name="Search_ExpressionHelp" xml:space="preserve"><value>Palavras juntas e nesta ordem. Ex.: casa de praia</value></data>
+  <data name="Search_Part" xml:space="preserve"><value>Contém parte da palavra</value></data>
+  <data name="Search_PartHelp" xml:space="preserve"><value>Encontra a parte em qualquer lugar da palavra. Ex.: contrat encontra subcontratado</value></data>
+  <data name="Search_Exclude" xml:space="preserve"><value>Deixar de fora</value></data>
+  <data name="Search_ExcludeHelp" xml:space="preserve"><value>Documentos com qualquer um destes termos não aparecem. Ex.: garagem "casa de praia"</value></data>
+  <data name="Search_TooLong" xml:space="preserve"><value>Não cabe na pesquisa, que tem no máximo {0} caracteres.</value></data>
+  <data name="Sentence_Documents" xml:space="preserve"><value>Documentos {0}.</value></data>
+  <data name="Sentence_AllDocuments" xml:space="preserve"><value>Todos os documentos {0}.</value></data>
+  <data name="Sentence_With" xml:space="preserve"><value>com {0}</value></data>
+  <data name="Sentence_Without" xml:space="preserve"><value>sem {0}</value></data>
+  <data name="Sentence_Or" xml:space="preserve"><value> ou </value></data>
+  <data name="Sentence_And" xml:space="preserve"><value> e </value></data>
+  <data name="Sentence_Term" xml:space="preserve"><value>"{0}"</value></data>
+  <data name="Sentence_Contains" xml:space="preserve"><value>palavras que contêm "{0}"</value></data>
+  <data name="Sentence_Starts" xml:space="preserve"><value>palavras que começam com "{0}"</value></data>
+  <data name="Sentence_Ends" xml:space="preserve"><value>palavras que terminam com "{0}"</value></data>
+  <data name="Sentence_StartsAndEnds" xml:space="preserve"><value>palavras que começam com "{0}" e terminam com "{1}"</value></data>
+  <data name="Sentence_Pattern" xml:space="preserve"><value>palavras na forma "{0}"</value></data>
   <data name="Search_WordRequired" xml:space="preserve"><value>Digite ao menos uma palavra para pesquisar ou deixar de fora. Palavras como "de" e "com" não contam.</value></data>
   <data name="Search_Submit" xml:space="preserve"><value>Pesquisar</value></data>
   <data name="Search_CountOne" xml:space="preserve"><value>1 documento</value></data>

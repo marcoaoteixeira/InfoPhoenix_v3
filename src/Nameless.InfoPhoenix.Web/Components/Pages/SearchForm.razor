@@ -1,0 +1,133 @@
+@using Nameless.InfoPhoenix.Web.Indexing
+
+@* A component of its own, so that a key typed here does not render the results and the document. *@
+<form role="search" class="@(Searched ? "compact" : null)" @onsubmit="SubmitAsync">
+    <div class="box">
+        <MudTextField @ref="_box" T="string" Label="@L["Search_Field"]" Value="_text" ValueChanged="SetText" Immediate="true" Variant="Variant.Outlined"
+                      Margin="@(Searched ? Margin.Dense : Margin.Normal)" InputType="InputType.Search" MaxLength="MaxLength" AutoFocus="true"
+                      aria-describedby="@(Searched ? "search-sentence" : "search-sentence search-help")"
+                      list="@(Searched ? "latest-searches" : null)" autocomplete="off" />
+        <MudButton Class="@(Searched ? "submit mt-2" : "submit mt-4")" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Search" Disabled="Searching">@L["Search_Submit"]</MudButton>
+    </div>
+
+    <div class="about">
+        <MudText id="search-sentence" Typo="Typo.body2" Color="Color.Secondary" Class="@(_open ? "sentence" : "sentence short")" title="@(Searched ? _sentence : null)">@_sentence</MudText>
+        <MudButton Size="Size.Small" Color="Color.Primary" aria-expanded="@(_open ? "true" : "false")" aria-controls="advanced-search"
+                   EndIcon="@(_open ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" OnClick="Toggle">@L["Search_Advanced"]</MudButton>
+    </div>
+
+    @if (_open) {
+        <div id="advanced-search" class="fields" role="group" aria-label="@L["Search_Advanced"]">
+            @foreach (var field in _fields) {
+                <MudTextField T="string" Label="@L[field.Label]" HelperText="@L[field.Help]" Value="field.Value" ValueChanged="value => Write(field, value)"
+                              Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="MaxLength" autocomplete="off"
+                              Error="field.TooLong" ErrorId="@($"{field.Label}-error")" ErrorText="@L["Search_TooLong", MaxLength]" />
+            }
+        </div>
+    }
+
+    @if (Searched) {
+        <datalist id="latest-searches">
+            @foreach (var search in LatestSearches) {
+                <option value="@search"></option>
+            }
+        </datalist>
+    } else {
+        <MudText id="search-help" Typo="Typo.body2" Color="Color.Secondary" Class="mt-3">@L["Search_Help"]</MudText>
+    }
+</form>
+
+@code {
+    private const int MaxLength = 200;
+
+    private readonly Field[] _fields = [
+        new(SearchField.Expression, "Search_Expression", "Search_ExpressionHelp"),
+        new(SearchField.Part, "Search_Part", "Search_PartHelp"),
+        new(SearchField.Excluded, "Search_Exclude", "Search_ExcludeHelp")
+    ];
+
+    private MudTextField<string>? _box;
+    private string _text = string.Empty;
+    private string _sentence = string.Empty;
+    private bool _open;
+
+    [Parameter] public bool Searched { get; set; }
+    [Parameter] public bool Searching { get; set; }
+    [Parameter] public IReadOnlyList<string> LatestSearches { get; set; } = [];
+    [Parameter] public EventCallback<string> OnSearch { get; set; }
+
+    /// <summary>
+    ///     Puts a text in the box and searches it.
+    /// </summary>
+    public async Task SearchAsync(string text) {
+        if (Searching) {
+            return;
+        }
+
+        SetText(text);
+        StateHasChanged(); // before the focus: a box with the focus does not take a new text
+        await _box!.FocusAsync(); // the button goes away with the list
+        await SubmitAsync();
+    }
+
+    // The box was typed in: the fields show what it has.
+    private void SetText(string? text) {
+        _text = text ?? string.Empty;
+        _sentence = SearchSentence.Create(_text, L);
+        ReadFields();
+    }
+
+    private void ReadFields() {
+        foreach (var field in _fields) {
+            field.Value = field.Terms.Read(_text);
+            field.TooLong = false;
+        }
+    }
+
+    private void Toggle() {
+        _open = !_open;
+
+        if (_open) {
+            ReadFields(); // not what was typed in them before they closed
+        }
+    }
+
+    // A field was typed in: it keeps its text as typed until the box changes or the fields open again, and the box gets the terms.
+    private void Write(Field field, string? value) {
+        field.Value = value ?? string.Empty;
+        var text = field.Terms.Write(_text, field.Value);
+        field.TooLong = text.Length > MaxLength;
+
+        if (!field.TooLong) {
+            _text = text;
+            _sentence = SearchSentence.Create(_text, L);
+
+            // The room that this one freed may be enough for another that did not fit.
+            if (_fields.FirstOrDefault(other => other.TooLong) is { } waiting) {
+                Write(waiting, waiting.Value);
+            }
+        }
+    }
+
+    private async Task SubmitAsync() {
+        if (Searching || string.IsNullOrWhiteSpace(_text)) {
+            return;
+        }
+
+        if (_open) {
+            await _box!.FocusAsync(); // the field with the focus goes away
+            _open = false;
+        }
+
+        await OnSearch.InvokeAsync(_text);
+    }
+
+    private sealed class Field(SearchField terms, string label, string help) {
+        public SearchField Terms => terms;
+        public string Label => label;
+        public string Help => help;
+        public string Value { get; set; } = string.Empty;
+        public bool TooLong { get; set; }
+    }
+}
