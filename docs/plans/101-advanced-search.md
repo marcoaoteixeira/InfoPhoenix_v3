@@ -15,13 +15,13 @@ UX spec: not needed (the design is the spec, and the texts are below) · ADR: no
 |---|---|---|
 | One reading | `SearchQuery.ReadTerms(text)` gives every term as typed, with its place in the text. `Parse` adds the analyzed words and leaves out what does not count, as today. The search and the sentence use `Parse`, the fields use `ReadTerms`. | A second pattern for the fields: the two could disagree. |
 | A component for the form | New `SearchForm.razor` has box, sentence and fields. Now each key goes to the server, and in `Home` it would render up to 200 results and the document again. 30 fast keys with 151 results: all there within 0.1 s (verified). | Everything in `Home`. |
-| Who writes what | Typing in the box: the fields are read from it. Typing in a field: the box gets the terms, and **the field keeps its text as typed** until the box changes. So there is no loop, and a space or an open quote stays under the cursor. Two methods, `SetText` and `Write` (verified, also in the middle of a text). | Read the field back from the box after each key: "contrat " would lose its space. |
-| Where terms go | The terms of a field take, in order, the places of the ones it had. Extra old ones go away with one space, new ones go to the end. With an open quote in the box they go to the start, because their quotes would close it. | Always remove and add at the end: terms would jump. |
-| "Expressão exata" | Without quotes, all the text is one expression. Quotes separate expressions: `"casa de praia" "rua tal"` is two. The field shows quotes only when there are two or more. | Only the first expression: the others would be hidden. |
+| Who writes what | Typing in the box: the fields are read from it. Typing in a field: the box gets the terms, and **the field keeps its text as typed** until the box changes or the fields open again, when it is read from the box. So there is no loop, and a space or an open quote stays under the cursor. Two methods, `SetText` and `Write` (verified, also in the middle of a text). | Read the field back from the box after each key: "contrat " would lose its space. |
+| Where terms go | The terms of a field take, in order, the places of the ones it had. Extra old ones go away with one space, or leave one between words that had none, and new ones go to the end. With an open quote in the box, all the terms of the field go to the start, because their quotes would close it. | Always remove and add at the end: terms would jump. |
+| "Expressão exata" | Without quotes, all the text is one expression. `""` is not shown. Quotes separate expressions: `"casa de praia" "rua tal"` is two. The field shows quotes only when there are two or more. | Only the first expression: the others would be hidden. |
 | "Contém parte da palavra" | Each run of letters and digits is a part, and everything else separates, so quotes, `%` and `-` typed here do no harm. It shows only `%x%`. `contrat%`, `%ilha`, `a%b` and `%guarda-chuva%` stay in the box, untouched, and the sentence explains them. | Show `contrat%` too: it would become `%contrat%`. |
-| "Deixar de fora" | The same syntax as the box, without the `-` (one typed here is ignored): `garagem "casa de praia" contrat%`. | – |
+| "Deixar de fora" | The same syntax as the box, without the `-` (one typed here, also alone, is ignored): `garagem "casa de praia" contrat%`. | – |
 | 200 characters | A text that does not fit is not written: the box stays as it was, and the field shows an error until it fits or the box changes. | Cut it: a term cut in half finds something else. |
-| Sentence | Terms in the order typed. "com" and "palavras que contêm" are said once for terms of the same kind in a row, and again when the kind changes, so it cannot be read in two ways. Each exclusion has its own "sem". Repeated terms (the same for the search) appear once. More than one part, or several words with `%`: "palavras na forma". | Group by kind: another order than in the box. |
+| Sentence | Terms in the order typed. "com" and "palavras que contêm" are said once for terms of the same kind in a row, and again when the kind changes, so it cannot be read in two ways. Each exclusion has its own "sem". Repeated terms (the same for the search) appear once. As in the search, punctuation at the ends of a `%` term is left out: `%alug%,` says "contêm "alug"". More than one part, or several words with `%`: "palavras na forma". | Group by kind: another order than in the box. |
 | Nothing to search for | No sentence. The message after "Pesquisar" already says why. | A second message. |
 | Place | Under the box one row: sentence on the left, "Pesquisa avançada" on the right. Then the fields, and before the first search the help. The same in both layouts. | A popover over the results: it closes with a click in the box. |
 | With the results | The row costs about 35 px. The sentence is one line, cut with "…", whole in `title` and while the fields are open. The fields are side by side from 900 px, and below each other in a narrower window. While they are open the page is at least 700 px high and scrolls in a low window (verified at 1280, 899, 500 and 1000 x 300). | Whole at all times: up to six lines less to read. |
@@ -97,6 +97,7 @@ box does not change the search (both verified).
 | `casa %contrat% %alug%` | Documentos com "casa", com palavras que contêm "contrat" ou "alug". | | `contrat alug` | |
 | `-garagem` | Todos os documentos sem "garagem". | | | `garagem` |
 | `-garagem -"casa de praia" -contrat%` | Todos os documentos sem "garagem", sem "casa de praia" e sem palavras que começam com "contrat". | | | `garagem "casa de praia" contrat%` |
+| `%alug%, casa` | Documentos com palavras que contêm "alug" ou com "casa". | | | |
 | `alvo Alvo alvos` | Documentos com "alvo" ou "alvos". | | | |
 | `contrato "casa de` | Documentos com "contrato" ou "casa". | | | |
 | `+(a;b) <i>` | Documentos com "b" ou "<i>". | | | |
@@ -112,6 +113,8 @@ box does not change the search (both verified).
 | `a` | Expressão: `casa de ` | `a "casa de"` |
 | `a "casa de` | Expressão: `rua tal` | `"rua tal" a "casa de` |
 | `a` | De fora: `garagem -"casa de praia" x%` | `a -garagem -"casa de praia" -x%` |
+| `"casa de -x` | De fora: `"rua tal"` | `-"rua tal" "casa de` |
+| `casa"x"praia` | Expressão: empty | `casa praia` |
 
 ## Developer tasks (build order)
 
@@ -122,10 +125,10 @@ box does not change the search (both verified).
 
 ## Test strategy
 
-**xUnit**: both tables above as theories (`SearchSentenceTests`, `SearchFieldTests`; the prototype has them in one file). One test that `Write(search, Read(search))`
+**xUnit**: both tables above as theories (`SearchSentenceTests`, `SearchFieldTests`). One test that `Write(search, Read(search))`
 gives the same search for each row of the first table. The tests of `DocumentIndex` and `SearchService` keep the results of the search.
 
-**`..\100\check.js`**, copied to `..\101\check.js`. Run against the prototype, only these fail, all for the new texts, the new button or the new line:
+**`..\100\check.js`**, copied to `..\101\check.js`, with two new parts, `advanced` and `themes` (about 145 s in all). These checks changed, all for the new texts, the new button or the new line:
 
 - S1 and the S8 accessibility tree: `HELP` has the new characters. With a search in the box, its description starts with the sentence.
 - S8 Tab, Enter, Space and the outline, S10 (keyboard) and S11 (tab order): one more Tab, "Pesquisa avançada" after "Pesquisar".
