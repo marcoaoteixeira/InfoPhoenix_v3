@@ -26,7 +26,6 @@
   <data name="Search_CountOne" xml:space="preserve"><value>1 documento encontrado.</value></data>
   <data name="Search_Count" xml:space="preserve"><value>{0} documentos encontrados.</value></data>
   <data name="Search_CountMax" xml:space="preserve"><value>Há mais de {0} documentos. Mostrando só os {0} primeiros.</value></data>
-  <data name="Search_IndexedOn" xml:space="preserve"><value>Indexado em {0}</value></data>
   <data name="Search_Relevance" xml:space="preserve"><value>Relevância: {0}%</value></data>
   <data name="Search_View" xml:space="preserve"><value>Exibição dos resultados</value></data>
   <data name="Search_ViewList" xml:space="preserve"><value>Lista</value></data>

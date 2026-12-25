@@ -12,7 +12,7 @@ public sealed record SnippetPart(string Text, bool IsMatch);
 /// </summary>
 internal static partial class Snippet {
     private const int Length = 240;
-    private const int LengthBeforeMatch = 60;
+    private const int LengthBeforeMatch = 30;
 
     private static readonly char[] Spaces =
         [.. Enumerable.Range(0, char.MaxValue).Select(code => (char)code).Where(char.IsWhiteSpace)];

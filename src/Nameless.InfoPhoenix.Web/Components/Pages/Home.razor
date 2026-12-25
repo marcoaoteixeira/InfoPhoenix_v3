@@ -90,7 +90,7 @@
                             }
                         </div>
                         <MudText Typo="Typo.caption" Color="Color.Secondary" Style="overflow-wrap: anywhere;">
-                            @result.CollectionName · @L["Search_IndexedOn", result.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy")]
+                            @result.CollectionName
                         </MudText>
                         <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">
                             @foreach (var part in result.Snippet) {
