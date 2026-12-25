@@ -119,7 +119,8 @@ private async Task CallScriptAsync(string function, params object?[] args) {
   Blazor then leaves `--zoom` alone when "Próxima" renders the page again (verified). The current value is in `ZoomBar`.
 - `--zoom` is a whole percentage and the CSS divides it. A fraction written from C# would have a comma, because of pt-BR.
 - The focus goes through the script too. `FocusAsync` outside a `try` ended the circuit when the user left while the page was still
-  opening (reproduced by holding the script back). Leaving then still logs "The script of the page failed", once for each call.
+  opening (reproduced by holding the script back). The three functions return at
+  once when the element is null, so leaving at that moment logs nothing.
 - The browser keeps the module, so `import` on each call is cheap, and there is nothing to dispose with the page.
 - `IScrollManager` is no longer used here: it always puts the match at the left edge when the area scrolls sideways (read in its source).
 - New in `DocumentLog`: `LogDocumentScriptFailure`, Error, `The script of the page failed for the document {DocumentId}.`
@@ -128,16 +129,23 @@ private async Task CallScriptAsync(string function, params object?[] args) {
 ### `Document.razor.js`
 
 ```js
+// In the three functions an element is null when the user left the page before the call arrived: there is nothing to do.
 export function focusContent(content) {
+    if (!content) return;
+
     content.focus({ preventScroll: true });
 }
 
 export function showMatch(content) {
+    if (!content) return;
+
     content.querySelector("mark[aria-current]").scrollIntoView({ block: "center", inline: "nearest" });
 }
 
 // The point of the sheet in the middle of the area stays there.
 export function setZoom(content, page, zoom) {
+    if (!content) return;
+
     const view = content.getBoundingClientRect();
     const x = view.left + content.clientWidth / 2;
     const y = view.top + content.clientHeight / 2;
