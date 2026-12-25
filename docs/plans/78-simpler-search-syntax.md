@@ -22,7 +22,8 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
     public static bool HasWildcard(Phrase term) => term.Any(word => word.Term.Contains('*'));
 
     // An expression in quotes, or a word up to a space. Parentheses and ";" separate words too: the search once had +(a;b).
-    [GeneratedRegex("""(?<minus>-)?(?:"(?<expression>[^"]*)"|(?<word>[^\s"();]+))""")]
+    // "-" excludes only at the start of the search or after a space.
+    [GeneratedRegex("""(?<minus>(?<!\S)-)?(?:"(?<expression>[^"]*)"|(?<word>[^\s"();]+))""")]
     private static partial Regex Term();
 
     // Without a letter or digit next to it, % would find every word.
@@ -44,7 +45,7 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
 | `contrato de aluguel` | `contrato`, `aluguel` |
 | `"contrato de aluguel" finalizado` | the expression, `finalizado` |
 | `-"casa de praia"`, `-contrat%`, `--casa` | excluded |
-| `- casa`, `contrato-"casa"` | `-` ignored: it is not right before the term, or not at its start |
+| `- casa`, `contrato-"casa"`, `"casa"-praia`, `(x)-casa` | `-` ignored: it is not right before the term, or not at the start of the search or after a space |
 | `guarda-chuva`, `12/03/2024`, `contrato,aluguel` | one term: the words together, like an expression |
 | `-guarda-chuva` | excludes only the words together |
 | `contrato,`, `(contrato)`, `contrat%,` | `contrato`, `contrato`, `contrat%` |
@@ -138,9 +139,11 @@ With nothing to search for or exclude, the query is empty and finds nothing, as 
 
 - It goes through `search.Terms`, never the excluded ones. The rules for positions, overlaps and several words stay.
 - `PortugueseText.GetTerms` also gives the start and end of each word. With a `%` term, the text is analyzed once with it, as `FindParts` does
-  today, and the places of a word with `*` are the tokens that match it:
-  `FileSystemName.MatchesSimpleExpression(word.Term, token.Term, ignoreCase: false)`, from .NET. For the other words, `FindPlaces` stays.
-- So `pre-contrat%` marks "pré-contrato" as one, and `%trat%` marks "subcontratado" (verified). **`FindParts` is removed.**
+  today. All the words of such a term, also those without `*`, are whole words, so all of them are matched against those tokens:
+  `FileSystemName.MatchesSimpleExpression(word.Term, token.Term, ignoreCase: false)`, from .NET (without `*` it is plain equality).
+  `FindPlaces` in the `text` field, which holds stems, stays for the terms without `%`.
+- So `pre-contrat%` marks "pré-contrato" as one, `casas-nov%` marks "Casas novas", and `%trat%` marks "subcontratado".
+  **`FindParts` is removed.**
 - `Snippet.cs`, `Document.razor` and its script do not change. Without marks, the buttons of the document page are disabled, as today.
 
 ## Page (`Home.razor`, `SearchService`, `Strings.resx`)
@@ -245,6 +248,9 @@ AC numbers follow the order in the ticket.
 - `guarda-chuva` no longer finds a document with "guarda" and "chuva" apart. It is one term.
 - `%` finds whole words only as they are written, without stop words: `%om` does not find "com".
 - `txt%` finds every `.txt` file, because the extension is part of the name.
+- In a term with `%`, the words without it are found only as written too: in `contratos-2024%`, "contratos" does not find "contrato".
+- A term with `%` and a stop word in the middle also finds its words with nothing between them: `casa-de-pra%` finds "casa praia", without
+  marking it.
 - Curly quotes, pasted from Word, are not quotes: the text is read as words.
 
 No ADR needed: no new package, the index can be rebuilt from the files, and the same structure as today.
