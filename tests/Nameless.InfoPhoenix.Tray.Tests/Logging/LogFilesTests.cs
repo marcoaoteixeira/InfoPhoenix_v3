@@ -19,7 +19,7 @@ public sealed class LogFilesTests : IDisposable {
     public void FindLatest_ThenReturnsTheHighestNameOfThePrefix() {
         // arrange: written from the highest name down, so last write times say the opposite of the names
         string[] names = [
-            "win-20261223.log", "web-20261222_001.log", "web-20261222.log", "web-20261221.log", "infophoenix-20261224.log"
+            "tray-20261223.log", "web-20261222_001.log", "web-20261222.log", "web-20261221.log", "infophoenix-20261224.log"
         ];
         var time = new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc);
         Directory.CreateDirectory(_directory);
@@ -48,7 +48,7 @@ public sealed class LogFilesTests : IDisposable {
         // arrange
         Directory.CreateDirectory(_directory);
         var empty = LogFiles.FindLatest(_directory, "web-");
-        File.WriteAllText(Path.Combine(_directory, "win-20261222.log"), "other");
+        File.WriteAllText(Path.Combine(_directory, "tray-20261222.log"), "other");
 
         // act
         var onlyOtherPrefix = LogFiles.FindLatest(_directory, "web-");
@@ -67,9 +67,9 @@ public sealed class LogFilesTests : IDisposable {
         logger.Information("Hello from {Source}", "the test");
 
         // assert
-        var path = LogFiles.FindLatest(_directory, "win-");
+        var path = LogFiles.FindLatest(_directory, "tray-");
         Assert.NotNull(path);
-        Assert.Matches(@"^win-\d{8}\.log$", Path.GetFileName(path));
+        Assert.Matches(@"^tray-\d{8}\.log$", Path.GetFileName(path));
 
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(stream);

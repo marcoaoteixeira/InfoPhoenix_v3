@@ -25,7 +25,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
 
         var logs = new ToolStripMenuItem(Strings.TrayViewLogs);
         logs.DropDownItems.Add(Strings.TrayViewLogsWeb, image: null, (_, _) => OpenLog("web-"));
-        logs.DropDownItems.Add(Strings.TrayViewLogsWin, image: null, (_, _) => OpenLog("win-"));
+        logs.DropDownItems.Add(Strings.TrayViewLogsTray, image: null, (_, _) => OpenLog("tray-"));
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(Strings.TrayOpen, image: null, (_, _) => OpenWeb());

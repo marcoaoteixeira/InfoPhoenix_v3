@@ -47,14 +47,14 @@ public sealed class TrayApplicationContextTests : IDisposable {
                           item => Assert.IsType<ToolStripSeparator>(item),
                           item => {
                               Assert.Equal("Ver logs da aplicação", item.Text);
-                              Assert.Equal(["Web", "Win"], SubItems(item).Select(subItem => subItem.Text));
+                              Assert.Equal(["Web", "Tray"], SubItems(item).Select(subItem => subItem.Text));
                           },
                           item => Assert.IsType<ToolStripSeparator>(item),
                           item => Assert.Equal("Fechar", item.Text));
     }
 
     [Fact]
-    public void Open_WhenTheWebCannotStart_ThenTheExceptionIsInTheAppLog() {
+    public void Open_WhenTheWebCannotStart_ThenTheExceptionIsInTheTrayLog() {
         // arrange
         using var context = CreateContext(Path.Combine(_logsDirectory, "missing", "web.exe"));
 
@@ -62,20 +62,22 @@ public sealed class TrayApplicationContextTests : IDisposable {
         MenuItems(context).Single(item => item.Text == "Abrir InfoPhoenix").PerformClick();
 
         // assert
-        Assert.Contains("Win32Exception", ReadAppLog(), StringComparison.Ordinal);
+        Assert.Contains("Win32Exception", ReadTrayLog(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ViewWebLog_WhenThereIsNoLogFile_ThenTheAppLogRecordsIt() {
-        // arrange
-        using var context = CreateContext("web.exe");
-        var logs = MenuItems(context).Single(item => item.Text == "Ver logs da aplicação");
+    [Theory]
+    [InlineData("Web", "web-")]
+    [InlineData("Tray", "tray-")]
+    public void ViewLog_WhenThereIsNoLogFile_ThenTheTrayLogRecordsItsPrefix(string item, string prefix) {
+        // arrange: an empty logs folder, so no file can be opened by a real program, whatever the prefix
+        using var context = new TrayApplicationContext("web.exe", Path.Combine(_logsDirectory, "empty"), _logger);
+        var logs = MenuItems(context).Single(menuItem => menuItem.Text == "Ver logs da aplicação");
 
-        // act: never click "Win" here, its file exists and would be opened by a real program
-        SubItems(logs).Single(item => item.Text == "Web").PerformClick();
+        // act
+        SubItems(logs).Single(subItem => subItem.Text == item).PerformClick();
 
         // assert
-        Assert.Contains("No log file with prefix web- to open.", ReadAppLog(), StringComparison.Ordinal);
+        Assert.Contains($"No log file with prefix {prefix} to open.", ReadTrayLog(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,7 +113,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
         // assert
         PumpUntil(() => exited);
         Assert.False(NotifyIconOf(context).Visible);
-        Assert.Contains("[WRN] Could not ask the Web to stop; it was killed.", ReadAppLog(), StringComparison.Ordinal);
+        Assert.Contains("[WRN] Could not ask the Web to stop; it was killed.", ReadTrayLog(), StringComparison.Ordinal);
         var released = WebProcessTests.AssertReleasedAsync(Path.Combine(fake.Folder, "running"));
         PumpUntil(() => released.IsCompleted);
         Assert.True(released.IsCompletedSuccessfully);
@@ -152,8 +154,8 @@ public sealed class TrayApplicationContextTests : IDisposable {
         return new TrayApplicationContext(webPath, _logsDirectory, _logger);
     }
 
-    private string ReadAppLog() {
-        var path = LogFiles.FindLatest(_logsDirectory, "win-");
+    private string ReadTrayLog() {
+        var path = LogFiles.FindLatest(_logsDirectory, "tray-");
         Assert.NotNull(path);
 
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
