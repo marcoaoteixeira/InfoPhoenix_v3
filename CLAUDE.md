@@ -83,6 +83,7 @@ InfoPhoenix_v3.slnx   solution (slnx format)
 dotnet build InfoPhoenix_v3.slnx
 dotnet test --solution InfoPhoenix_v3.slnx
 ./build/build.ps1                                    # restore, Release build and all tests, as on GitHub
+./build/check.ps1                                    # the same on a clean checkout of the last commit: run it before a push
 dotnet run --project src/Nameless.InfoPhoenix.Web   # use the launch profile (Development): package static assets
                                                     # (MudBlazor, blazor.web.js) are only served in Development or after publish
 dotnet run --project src/Nameless.InfoPhoenix.App   # build the solution first: the App does not reference the Web.
