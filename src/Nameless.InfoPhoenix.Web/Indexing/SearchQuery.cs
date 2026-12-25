@@ -40,8 +40,6 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
 
     private static Phrase ReadWord(Analyzer analyzer, string word) {
         word = LoneWildcard().Replace(word, string.Empty);
-        // With its letter, % would join the word to the extension, which the file names are indexed apart from.
-        word = WildcardExtensionDot().Replace(word, " ");
 
         if (!word.Contains('%')) {
             return Read(analyzer, word, DocumentIndex.TextField);
@@ -68,8 +66,4 @@ internal sealed partial record SearchQuery(IReadOnlyList<Phrase> Terms, IReadOnl
     // Without a letter or digit next to it, % would find every word.
     [GeneratedRegex(@"(?<![\w%])%+(?![\w%])")]
     private static partial Regex LoneWildcard();
-
-    // The dot between % and a letter.
-    [GeneratedRegex(@"(?<=%)\.(?=\p{L})")]
-    private static partial Regex WildcardExtensionDot();
 }

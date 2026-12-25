@@ -209,10 +209,6 @@ public sealed class DocumentIndexTests : IDisposable {
     [InlineData("relatorio_2024.pdf", "%2024")]
     [InlineData("relatorio_2024.pdf", "relatorio_2%")]
     [InlineData("relatorio_2024.pdf", "\"relatorio 2024\"")]
-    [InlineData("relatorio.pdf", "relat%.pdf")]
-    [InlineData("relatorio_2024.pdf", "relat%.pdf")]
-    [InlineData("relatorio_2024.pdf", "2024%.pdf")]
-    [InlineData("relatorio 2024.pdf", "2024%.pdf")]
     [InlineData("casa_de_praia.pdf", "casa-de-pra%")]
     public void Search_WhenOnlyTheFileNameMatches_ThenGivesTheBeginningOfTheText(string fileName, string search) {
         // arrange
