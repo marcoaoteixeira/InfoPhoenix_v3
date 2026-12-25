@@ -1,0 +1,14 @@
+@inherits LayoutComponentBase
+
+@* What every page needs, with or without the menu. *@
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+@Body
+
+<div id="blazor-error-ui" data-nosnippet>
+    @L["Layout_UnhandledError"]
+    <a href="." class="reload">@L["Layout_Reload"]</a>
+    <span class="dismiss">🗙</span>
+</div>
