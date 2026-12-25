@@ -56,6 +56,7 @@
 .sheet {
     width: 210mm;
     padding: 25mm;
+    font-size: 1rem; /* the text of the document, not the size of the interface */
     transform: scale(calc(var(--zoom) / 100));
     transform-origin: 0 0;
     background-color: var(--mud-palette-surface);
@@ -73,14 +74,8 @@
     border-color: var(--mud-palette-primary); /* not an outline: the sticky header and toolbar would cover it */
 }
 
-/* The same in every theme and mode. */
-mark {
-    background-color: #ffeb3b;
-    color: #1b1b1b;
-}
-
 mark[aria-current] {
     scroll-margin-inline: 48px;
-    background-color: #ff9800;
-    outline: 2px solid var(--mud-palette-text-primary);
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
 }
