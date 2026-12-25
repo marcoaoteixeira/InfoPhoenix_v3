@@ -84,4 +84,4 @@ public class IndexingMessageTests(InfoPhoenixWebFactory factory) : IClassFixture
         Assert.Equal(text, message);
         Assert.Equal(Severity.Error, IndexingMessage.GetSeverity(result));
     }
-}
+}

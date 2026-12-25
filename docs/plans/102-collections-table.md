@@ -112,12 +112,12 @@ only when all of them wait, run or are being deleted. During a run it adds the m
 - The three plain `on…` attributes are JavaScript of the browser. Without the one for `dragover` nothing can be dropped: `@ondragover:preventDefault`
   alone does nothing (verified). `setData` and a `span` instead of a `button` are for Firefox (not tried).
 - **Row**: progress and texts as today. The button is one `MudButton` that changes text, so the focus stays on it: "Indexar", or "Parar" while it waits or
-  runs, disabled while stopping. Its click uses the state that was rendered, not the current one: a "Parar" that comes too late must not start a run.
+  runs. It stays enabled while stopping, or the focus would be lost: a second "Parar" does nothing. Its click uses the state that was rendered, not the current one: a "Parar" that comes too late must not start a run.
 - **Move**: the row takes the position of the target. `drop-before` or `drop-after` draws a line on that side. `MoveAsync(collection, position)` serves
   drag and arrows, saves with `ReorderAsync` and loads the list as today. In the first and last position the arrow does nothing.
 - **Focus**: the browser takes it from the moved row, and Blazor does not give it back (verified). `_focused = collection.Id`, and `OnAfterRenderAsync` calls
   `_handles[id].FocusAsync()`. Four presses in a row work (verified).
-- **`Changed`**: with a result, read the date of that collection, set `_announcement`, and `StateHasChanged()`. Nothing is announced for one being deleted.
+- **`Changed`**: with a result, read the date of that collection, set `_announcement`, and `StateHasChanged()`. Nothing is announced for one being deleted. Each `Start` of the page clears the text first: the same result twice would not be read again.
 - `_deleting` becomes a `HashSet<Guid>`; "Indexar todas" leaves these out. `_cancelling` and `_container` go away.
 - The last part of the folder is `FolderBrowser.GetName(path)` (new), or the whole path when it is empty (`D:\`):
   `Path.GetFileName(Path.TrimEndingDirectorySeparator(path.Trim()))`.

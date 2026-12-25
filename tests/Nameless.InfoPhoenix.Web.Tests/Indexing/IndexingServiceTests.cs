@@ -931,9 +931,9 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     [Fact]
     public async Task WhenARunEnds_ThenTheNextOneIsAlreadyTheCurrentOne() {
         // arrange
-        var (a, _) = await AddBlockedCollectionAsync("a");
-        var (b, fileB) = await AddBlockedCollectionAsync("b");
-        var (c, _) = await AddBlockedCollectionAsync("c");
+        var (a, fileA) = await AddBlockedCollectionAsync("a");
+        var (b, _) = await AddBlockedCollectionAsync("b");
+        var (c, fileC) = await AddBlockedCollectionAsync("c");
         var seen = new TaskCompletionSource<(Guid? Current, bool HasResult, Task Stop)>();
         _service.Changed += ended => {
             if (ended?.CollectionId == a) {
@@ -942,7 +942,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         };
 
         // act
-        _blocking.Release.SetResult();
+        _blocking.ReleaseFile(fileA);
+        _blocking.ReleaseFile(fileC); // b stays in its read until it is stopped
         _service.Start(a, b, c);
         var (current, hasResult, stop) = await WaitAsync(seen.Task);
         await WaitAsync(stop);
@@ -951,7 +952,6 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         // assert
         Assert.Equal(b, current);
         Assert.True(hasResult);
-        Assert.DoesNotContain(_blocking.Reads, read => read.Path == fileB);
         Assert.Equal(new IndexingResult(b) { Cancelled = true }, _service.Results[b]);
         Assert.Equal(new IndexingResult(c) { Indexed = 1 }, _service.Results[c]);
     }

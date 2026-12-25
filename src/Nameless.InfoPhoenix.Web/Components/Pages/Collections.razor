@@ -91,7 +91,7 @@
                             </td>
                             <td>
                                 <div class="d-flex align-center justify-end">
-                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Style="min-width: 104px;" Disabled="@(stopping || deleting)"
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Style="min-width: 104px;" Disabled="deleting"
                                                aria-label="@(busy ? L["Collections_Index_StopLabel", collection.Name] : L["Collections_Index_Label", collection.Name])"
                                                OnClick="args => ToggleIndexingAsync(args, collection.Id, busy)">@(busy ? L["Collections_Index_Stop"] : L["Collections_Index"])</MudButton>
                                     <MudTooltip Text="@L["Collections_Edit"]">
@@ -180,6 +180,8 @@
     }
 
     private void IndexAll() {
+        // A screen reader speaks only a change, and the next result can read as the last one did.
+        _announcement = null;
         Indexing.Start(_collections!.Where(item => !_deleting.Contains(item.Id)).Select(item => item.Id));
     }
 
@@ -193,6 +195,7 @@
         if (busy) {
             await Indexing.StopAsync(collectionId);
         } else {
+            _announcement = null; // as in IndexAll
             Indexing.Start(collectionId);
         }
     }
