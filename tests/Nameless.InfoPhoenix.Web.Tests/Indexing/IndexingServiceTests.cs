@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Lucene.Net.Index;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -36,10 +37,10 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     public async ValueTask DisposeAsync() {
         // First: a failed test can leave a read that ignores the cancel.
         _blocking.Release.TrySetResult();
-        _service.Cancel();
 
-        // Not the test's token: the run must end before the index closes, also when the test was cancelled.
-        await _service.Running.WaitAsync(Limit, CancellationToken.None);
+        // Empties the queue too. Not the test's token: the run must end before the index closes, also when the test
+        // was cancelled.
+        await ((IHostedService)_service).StopAsync(CancellationToken.None).WaitAsync(Limit, CancellationToken.None);
 
         _index.Dispose();
         await _factory.DisposeAsync();
@@ -183,9 +184,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var dateWhileRunning = await LastIndexedAtAsync(id);
 
         // act
-        _service.Cancel();
-        await WaitAsync(_service.Running);
-        var cancelled = _service.LastResult;
+        await WaitAsync(_service.StopAsync(id));
+        var cancelled = _service.Results[id];
         var entries = DiskEntries();
         var rows = await RowsAsync(id);
         var date = await LastIndexedAtAsync(id);
@@ -224,7 +224,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         // assert
         Assert.Equal(50, entriesWhileRunning.Count);
         Assert.Equal(50, rowsWhileRunning.Count(row => row.LastIndexedAt is not null));
-        Assert.Equal(new IndexingResult(id) { Indexed = 51 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(id) { Indexed = 51 }, _service.Results[id]);
         var rows = await RowsAsync(id);
         Assert.All(rows, row => Assert.NotNull(row.LastIndexedAt));
         Assert.Equal(rows.Select(row => row.Id).Order(), DiskEntries().Select(entry => entry.DocumentId).Order());
@@ -273,7 +273,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         await WaitAsync(_service.Running);
 
         // assert
-        Assert.Equal(new IndexingResult(id) { Indexed = 1 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(id) { Indexed = 1 }, _service.Results[id]);
         var collection = await _collections.GetAsync(id, Ct);
         Assert.Equal("Renamed", collection!.Name);
         Assert.True(collection.LastIndexedAt >= before);
@@ -405,28 +405,27 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     }
 
     [Fact]
-    public async Task WhenARunIsInProgress_ThenAnotherCannotStartAndTheProgressIsReported() {
+    public async Task WhenARunIsInProgress_ThenTheProgressAndTheResultAreReported() {
         // arrange
         var (id, folder) = await AddCollectionAsync("a");
         Write(folder, "1.txt", "abacaxi");
         Write(folder, "2.block", "banana");
         Write(folder, "3.txt", "caqui");
-        var calls = new List<(IndexingProgress? Current, IndexingResult? LastResult)>();
-        _service.Changed += () => calls.Add((_service.Current, _service.LastResult));
+        var calls = new List<(IndexingProgress? Current, IndexingResult? Ended)>();
+        _service.Changed += ended => calls.Add((_service.Current, ended));
         await StartBlockedAsync(id);
 
         // act
-        var error = _service.Start(Guid.NewGuid());
         var progress = _service.Current;
         _blocking.Release.SetResult();
         await WaitAsync(_service.Running);
 
         // assert
-        Assert.Equal(IndexingError.AlreadyRunning, error);
         Assert.Equal(new IndexingProgress(id, Done: 1, Total: 3), progress);
-        Assert.Equal(new IndexingResult(id) { Indexed = 3 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(id) { Indexed = 3 }, _service.Results[id]);
         Assert.Null(calls[^1].Current);
-        Assert.Equal(_service.LastResult, calls[^1].LastResult);
+        Assert.Equal(_service.Results[id], calls[^1].Ended);
+        Assert.All(calls.SkipLast(1), call => Assert.Null(call.Ended));
     }
 
     [Fact]
@@ -494,7 +493,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
 
         // assert
         Assert.True(_service.Running.IsCompleted);
-        Assert.Equal(new IndexingResult(id) { Cancelled = true, Indexed = 2 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(id) { Cancelled = true, Indexed = 2 }, _service.Results[id]);
         Assert.Equal(1, _blocking.Closed);
     }
 
@@ -545,28 +544,76 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var entriesB = DiskEntries(b);
         var blocked = Write(folderA, "3.block", "damasco");
         var unread = Write(folderA, "4.txt", "embauba");
+        var waiting = Write(folderB, "4.block", "figo");
         _blocking.IgnoresCancellation = true;
+        var ended = new ConcurrentQueue<IndexingResult>();
+        _service.Changed += result => {
+            if (result?.CollectionId == a) {
+                ended.Enqueue(result);
+            }
+        };
         await StartBlockedAsync(a);
-        IndexingResult? ended = null;
-        _service.Changed += () => ended = _service.LastResult;
+        _service.Start(b);
 
         // act
         Task change = delete
                           ? _collectionService.DeleteAsync(a, Ct)
                           : _collectionService.UpdateAsync(a, "a", other, Ct);
         Assert.False(change.IsCompleted);
-        _blocking.Release.SetResult();
+        _blocking.ReleaseFile(blocked); // the file of b stays blocked: the change must not wait for that run
         await WaitAsync(change);
+        var running = _service.Current?.CollectionId;
 
         // assert
-        Assert.True(_service.Running.IsCompleted);
-        Assert.Equal(new IndexingResult(a) { Cancelled = true, Indexed = 1, Skipped = 2 }, ended);
-        Assert.Null(_service.LastResult);
+        await WaitAsync(_blocking.ReadOf(waiting));
+        Assert.Equal(b, running);
+        Assert.Empty(_service.Waiting);
+        Assert.False(_service.Results.ContainsKey(a));
+        Assert.Equal(new IndexingResult(a) { Cancelled = true, Indexed = 1, Skipped = 2 }, Assert.Single(ended));
         Assert.Empty(DiskEntries(a));
         Assert.Empty(await RowsAsync(a));
         Assert.Equal(entriesB, DiskEntries(b));
         Assert.Null((await _collections.GetAsync(a, Ct))?.LastIndexedAt);
         Assert.All([.. files, blocked, unread], path => Assert.True(File.Exists(path)));
+
+        _blocking.ReleaseFile(waiting);
+        await IdleAsync();
+        Assert.Equal(new IndexingResult(b) { Indexed = 1, Skipped = 1 }, _service.Results[b]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenDeletingOrMovingAWaitingCollection_ThenItNeverRunsAndItsDocumentsGo(bool delete) {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, folderB) = await AddCollectionAsync("b");
+        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
+        var file = Write(folderB, "um.txt", "abacaxi");
+        await RunAsync(b);
+        Write(folderA, "1.block", "banana");
+        var unread = Write(folderB, "2.block", "caqui");
+        await StartBlockedAsync(a);
+        _service.Start(b);
+
+        // act
+        await WaitAsync(delete
+                            ? _collectionService.DeleteAsync(b, Ct)
+                            : _collectionService.UpdateAsync(b, "b", other, Ct));
+        var waiting = _service.Waiting;
+        var running = _service.Current?.CollectionId;
+        _blocking.Release.SetResult();
+        await IdleAsync();
+
+        // assert
+        Assert.Empty(waiting);
+        Assert.Equal(a, running);
+        Assert.DoesNotContain(_blocking.Reads, read => read.Path == unread);
+        Assert.False(_service.Results.ContainsKey(b));
+        Assert.Empty(DiskEntries(b));
+        Assert.Empty(await RowsAsync(b));
+        Assert.Null((await _collections.GetAsync(b, Ct))?.LastIndexedAt);
+        Assert.All([file, unread], path => Assert.True(File.Exists(path)));
     }
 
     [Fact]
@@ -587,7 +634,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
 
         // assert
         Assert.Equal(b, running);
-        Assert.Equal(new IndexingResult(b) { Indexed = 1 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(b) { Indexed = 1 }, _service.Results[b]);
         Assert.Equal("banana", Assert.Single(DiskEntries()).Text);
     }
 
@@ -614,17 +661,19 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     }
 
     [Fact]
-    public async Task WhenDismissingTheLastResult_ThenItIsForgotten() {
+    public async Task WhenDismissingAResult_ThenOnlyThatOneIsForgotten() {
         // arrange
-        var (id, folder) = await AddCollectionAsync("a");
-        Write(folder, "um.txt", "abacaxi");
-        await RunAsync(id);
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, _) = await AddCollectionAsync("b");
+        Write(folderA, "um.txt", "abacaxi");
+        await RunAsync(a);
+        await RunAsync(b);
 
         // act
-        _service.DismissLastResult();
+        _service.Dismiss(a);
 
         // assert
-        Assert.Null(_service.LastResult);
+        Assert.Equal([b], _service.Results.Keys);
     }
 
     [Theory]
@@ -643,11 +692,11 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
                             : _collectionService.UpdateAsync(id, "a", other, Ct));
 
         // assert
-        Assert.Null(_service.LastResult);
+        Assert.Empty(_service.Results);
     }
 
     [Fact]
-    public async Task WhenDeletingACollectionThatDidNotRunLast_ThenTheLastResultIsKept() {
+    public async Task WhenDeletingAnotherCollection_ThenTheResultsOfTheOthersAreKept() {
         // arrange
         var (a, folderA) = await AddCollectionAsync("a");
         var (b, _) = await AddCollectionAsync("b");
@@ -658,11 +707,11 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         await WaitAsync(_collectionService.DeleteAsync(b, Ct));
 
         // assert
-        Assert.Equal(new IndexingResult(a) { Indexed = 1 }, _service.LastResult);
+        Assert.Equal(new IndexingResult(a) { Indexed = 1 }, _service.Results[a]);
     }
 
     [Fact]
-    public async Task WhenSeveralCollectionsAreStartedAtOnce_ThenOneRunsAndEachEndsWithItsOwnDocuments() {
+    public async Task WhenSeveralCollectionsAreStartedAtOnce_ThenEachRunsOnceAndEndsWithItsOwnDocuments() {
         // arrange
         var collections = new List<(Guid Id, string Folder, List<string> Texts)>();
 
@@ -670,34 +719,41 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
             var (id, folder) = await AddCollectionAsync(name);
             var texts = Enumerable.Range(0, count).Select(number => $"{name}palavra{number:00}").ToList();
 
-            // The same file names in every folder. The first one holds whichever run is accepted.
+            // The same file names in every folder. No file blocks: starts meet the ends of runs.
             foreach (var (text, number) in texts.Select((text, number) => (text, number))) {
-                Write(folder, number == 0 ? "00.block" : $"{number:00}.txt", text);
+                Write(folder, $"{number:00}.txt", text);
             }
 
             collections.Add((id, folder, texts));
         }
 
-        // act
-        var errors = await AtOnceAsync(collections.Count, number => _service.Start(collections[number].Id));
-        var running = _service.Current?.CollectionId;
-        _blocking.Release.SetResult(); // only now: no run can end before every Start has returned
-        await WaitAsync(_service.Running);
-        var results = new List<IndexingResult> { _service.LastResult! };
+        var ended = new ConcurrentQueue<IndexingResult>();
+        var all = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _service.Changed += result => {
+            if (result is not null) {
+                ended.Enqueue(result);
 
-        foreach (var (collection, error) in collections.Zip(errors)) {
-            if (error is not null) {
-                results.Add(await RunAsync(collection.Id));
+                if (ended.Count == collections.Count) {
+                    all.TrySetResult();
+                }
             }
-        }
+        };
+
+        // act
+        await AtOnceAsync(collections.Count, number => {
+            _service.Start(collections[number].Id);
+
+            return true;
+        });
+        await WaitAsync(all.Task); // two of these calls can cross, so the queue may be empty before the last one
+        await IdleAsync();
 
         // assert
-        var accepted = Assert.Single(Enumerable.Range(0, errors.Length), number => errors[number] is null);
-        Assert.Equal(collections[accepted].Id, running);
-        Assert.Equal(3, errors.Count(error => error == IndexingError.AlreadyRunning));
+        Assert.Null(_service.Current);
+        Assert.Empty(_service.Waiting);
         Assert.Equal(collections.Select(collection => new IndexingResult(collection.Id) { Indexed = collection.Texts.Count })
                                 .OrderBy(result => result.CollectionId),
-                     results.OrderBy(result => result.CollectionId));
+                     ended.OrderBy(result => result.CollectionId));
 
         foreach (var (id, folder, texts) in collections) {
             var rows = await RowsAsync(id);
@@ -708,6 +764,232 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         }
 
         Assert.Equal(collections.Sum(collection => collection.Texts.Count), DiskEntries().Count);
+    }
+
+    [Fact]
+    public async Task WhenCollectionsAreStartedDuringARun_ThenTheyRunInThatOrder() {
+        // arrange
+        var (a, fileA) = await AddBlockedCollectionAsync("a");
+        var (b, fileB) = await AddBlockedCollectionAsync("b");
+        var (c, fileC) = await AddBlockedCollectionAsync("c");
+        var (d, fileD) = await AddBlockedCollectionAsync("d");
+        _service.Start(a, b, c);
+        await WaitAsync(_blocking.ReadOf(fileA));
+
+        // act
+        _service.Start(d);
+        var running = _service.Current?.CollectionId;
+        var waiting = _service.Waiting;
+        _blocking.Release.SetResult();
+        await IdleAsync();
+
+        // assert
+        Assert.Equal(a, running);
+        Assert.Equal([b, c, d], waiting);
+        Assert.Equal([fileA, fileB, fileC, fileD], _blocking.Reads.Select(read => read.Path));
+        Assert.Null(_service.Current);
+        Assert.Empty(_service.Waiting);
+        Assert.All([a, b, c, d], id => Assert.Equal(new IndexingResult(id) { Indexed = 1 }, _service.Results[id]));
+    }
+
+    [Fact]
+    public async Task WhenACollectionIsStartedAgainWhileItRunsOrWaits_ThenItRunsOnce() {
+        // arrange
+        var (a, fileA) = await AddBlockedCollectionAsync("a");
+        var (b, fileB) = await AddBlockedCollectionAsync("b");
+        var (e, fileE) = await AddBlockedCollectionAsync("e");
+        _service.Start(a, b);
+        await WaitAsync(_blocking.ReadOf(fileA));
+
+        // act
+        _service.Start(a);
+        _service.Start(b);
+        _service.Start(e, e);
+        var waiting = _service.Waiting;
+        _blocking.Release.SetResult();
+        await IdleAsync();
+
+        // assert
+        Assert.Equal([b, e], waiting);
+        Assert.Equal([fileA, fileB, fileE], _blocking.Reads.Select(read => read.Path));
+    }
+
+    [Fact]
+    public async Task WhenTheRunningOneIsStopped_ThenItKeepsWhatItReadAndTheNextOneRuns() {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        Write(folderA, "1.txt", "abacaxi");
+        var blocked = Write(folderA, "2.block", "banana");
+        var (b, fileB) = await AddBlockedCollectionAsync("b");
+        _service.Start(a, b);
+        await WaitAsync(_blocking.ReadOf(blocked));
+
+        // act
+        await WaitAsync(_service.StopAsync(a));
+        await WaitAsync(_blocking.ReadOf(fileB));
+        var running = _service.Current?.CollectionId;
+        var stopping = _service.IsStopping;
+        _blocking.ReleaseFile(fileB);
+        await IdleAsync();
+
+        // assert
+        Assert.Equal(b, running);
+        Assert.False(stopping);
+        Assert.Equal(new IndexingResult(a) { Cancelled = true, Indexed = 1 }, _service.Results[a]);
+        Assert.Equal("abacaxi", Assert.Single(DiskEntries(a)).Text);
+        Assert.Null(await LastIndexedAtAsync(a));
+        Assert.Equal(new IndexingResult(b) { Indexed = 1 }, _service.Results[b]);
+        Assert.NotNull(await LastIndexedAtAsync(b));
+    }
+
+    [Fact]
+    public async Task WhenAWaitingOneIsStopped_ThenItNeverRunsAndTheOthersDo() {
+        // arrange
+        var (a, fileA) = await AddBlockedCollectionAsync("a");
+        var (b, _) = await AddBlockedCollectionAsync("b");
+        var (c, fileC) = await AddBlockedCollectionAsync("c");
+        _service.Start(a, b, c);
+        await WaitAsync(_blocking.ReadOf(fileA));
+
+        // act
+        var stop = _service.StopAsync(b);
+        var stopped = stop.IsCompleted;
+        var waiting = _service.Waiting;
+        var stopping = _service.IsStopping;
+        _blocking.Release.SetResult();
+        await IdleAsync();
+
+        // assert
+        Assert.True(stopped);
+        Assert.False(stopping);
+        Assert.Equal([c], waiting);
+        Assert.Equal([fileA, fileC], _blocking.Reads.Select(read => read.Path));
+        Assert.Equal(new[] { a, c }.Order(), _service.Results.Keys.Order());
+    }
+
+    [Fact]
+    public async Task WhenAnIdleOrFinishedOneIsStopped_ThenNothingChanges() {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, _) = await AddCollectionAsync("b");
+        Write(folderA, "um.txt", "abacaxi");
+        await RunAsync(a);
+        var running = _service.Running;
+
+        // act
+        await WaitAsync(_service.StopAsync(a));
+        await WaitAsync(_service.StopAsync(b));
+
+        // assert
+        Assert.Same(running, _service.Running);
+        Assert.Null(_service.Current);
+        Assert.Empty(_service.Waiting);
+        Assert.Equal(new IndexingResult(a) { Indexed = 1 }, Assert.Single(_service.Results).Value);
+    }
+
+    [Fact]
+    public async Task WhenAFolderInTheMiddleIsGone_ThenTheOthersRunAndEachHasItsResult() {
+        // arrange
+        var (a, fileA) = await AddBlockedCollectionAsync("a");
+        var (b, folderB) = await AddCollectionAsync("b");
+        var (c, _) = await AddBlockedCollectionAsync("c");
+        Directory.Delete(folderB);
+        _blocking.ReleaseFile(fileA);
+        _blocking.Release.SetResult();
+        _service.Start(a, b, c);
+        await IdleAsync();
+
+        // act
+        var results = _service.Results;
+
+        // assert
+        Assert.Equal(3, results.Count);
+        Assert.Equal(new IndexingResult(a) { Indexed = 1 }, results[a]);
+        Assert.Equal(new IndexingResult(b) { Error = IndexingError.FolderUnavailable }, results[b]);
+        Assert.Equal(new IndexingResult(c) { Indexed = 1 }, results[c]);
+    }
+
+    [Fact]
+    public async Task WhenACollectionIsStartedAgain_ThenOnlyItsResultGoes() {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, _) = await AddCollectionAsync("b");
+        await RunAsync(a);
+        await RunAsync(b);
+        var blocked = Write(folderA, "1.block", "abacaxi");
+
+        // act
+        _service.Start(a);
+        var results = _service.Results;
+        await WaitAsync(_blocking.ReadOf(blocked));
+
+        // assert
+        Assert.Equal([b], results.Keys);
+    }
+
+    // What the page sees when it hears of the end of a run, and what it can do from there.
+    [Fact]
+    public async Task WhenARunEnds_ThenTheNextOneIsAlreadyTheCurrentOne() {
+        // arrange
+        var (a, _) = await AddBlockedCollectionAsync("a");
+        var (b, fileB) = await AddBlockedCollectionAsync("b");
+        var (c, _) = await AddBlockedCollectionAsync("c");
+        var seen = new TaskCompletionSource<(Guid? Current, bool HasResult, Task Stop)>();
+        _service.Changed += ended => {
+            if (ended?.CollectionId == a) {
+                seen.TrySetResult((_service.Current?.CollectionId, _service.Results.ContainsKey(a), _service.StopAsync(b)));
+            }
+        };
+
+        // act
+        _blocking.Release.SetResult();
+        _service.Start(a, b, c);
+        var (current, hasResult, stop) = await WaitAsync(seen.Task);
+        await WaitAsync(stop);
+        await IdleAsync();
+
+        // assert
+        Assert.Equal(b, current);
+        Assert.True(hasResult);
+        Assert.DoesNotContain(_blocking.Reads, read => read.Path == fileB);
+        Assert.Equal(new IndexingResult(b) { Cancelled = true }, _service.Results[b]);
+        Assert.Equal(new IndexingResult(c) { Indexed = 1 }, _service.Results[c]);
+    }
+
+    // Word is one for all runs: closing it must never happen under the next one.
+    [Fact]
+    public async Task WhenTheNextRunReads_ThenTheReadersOfThePreviousOneAreClosed() {
+        // arrange
+        var (a, _) = await AddBlockedCollectionAsync("a");
+        var (b, _) = await AddBlockedCollectionAsync("b");
+        _blocking.Release.SetResult();
+
+        // act
+        _service.Start(a, b);
+        await IdleAsync();
+
+        // assert
+        Assert.Equal([0, 1], _blocking.Reads.Select(read => read.Closed));
+        Assert.Equal(2, _blocking.Closed);
+    }
+
+    [Fact]
+    public async Task WhenTheWebStopsWithOthersWaiting_ThenNoneOfThemStarts() {
+        // arrange
+        var (a, fileA) = await AddBlockedCollectionAsync("a");
+        var (b, _) = await AddBlockedCollectionAsync("b");
+        var (c, _) = await AddBlockedCollectionAsync("c");
+        _service.Start(a, b, c);
+        await WaitAsync(_blocking.ReadOf(fileA));
+
+        // act
+        await WaitAsync(((IHostedService)_service).StopAsync(Ct));
+
+        // assert
+        Assert.Null(_service.Current);
+        Assert.Empty(_service.Waiting);
+        Assert.Equal([fileA], _blocking.Reads.Select(read => read.Path));
+        Assert.Equal(new IndexingResult(a) { Cancelled = true }, Assert.Single(_service.Results).Value);
     }
 
     // The service runs one collection at a time; this proves that the index itself takes several writers.
@@ -770,6 +1052,13 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         return (await AddCollectionForAsync(name, folder), folder);
     }
 
+    // With one file that holds the run until it is released.
+    private async Task<(Guid Id, string File)> AddBlockedCollectionAsync(string name) {
+        var (id, folder) = await AddCollectionAsync(name);
+
+        return (id, Write(folder, "1.block", name));
+    }
+
     private async Task<Guid> AddCollectionForAsync(string name, string folder) {
         var collection = new Collection { Id = Guid.NewGuid(), Name = name, DirectoryPath = folder };
 
@@ -791,15 +1080,24 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     private static Task<T> WaitAsync<T>(Task<T> task) => task.WaitAsync(Limit, Ct);
 
     private async Task<IndexingResult> RunAsync(Guid id, TimeSpan? limit = null) {
-        Assert.Null(_service.Start(id));
-        await _service.Running.WaitAsync(limit ?? Limit, Ct);
+        _service.Start(id);
+        await IdleAsync(limit);
 
-        return _service.LastResult!;
+        return _service.Results[id];
     }
 
     private async Task StartBlockedAsync(Guid id) {
-        Assert.Null(_service.Start(id));
+        _service.Start(id);
         await WaitAsync(_blocking.Started.Task);
+    }
+
+    // Until the queue is empty and the last run has ended, its handlers included.
+    private async Task IdleAsync(TimeSpan? limit = null) {
+        while (_service.Current is not null) {
+            await _service.Running.WaitAsync(limit ?? Limit, Ct);
+        }
+
+        await _service.Running.WaitAsync(limit ?? Limit, Ct);
     }
 
     private async Task<List<(Guid Id, string FilePath, DateTimeOffset FileModifiedAt, DateTimeOffset? LastIndexedAt)>> RowsAsync(Guid id) {
@@ -849,9 +1147,21 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
 
     // Holds the run inside a read until the test releases it or, unless it ignores that, cancels it.
     private sealed class BlockingReader : IDocumentReader {
+        private readonly ConcurrentDictionary<string, TaskCompletionSource> _asked = new();
+        private readonly ConcurrentDictionary<string, TaskCompletionSource> _released = new();
+
+        // The first read of any file.
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        // Ends every read, also the later ones.
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Every read in order, with the number of times the readers had been closed by then.
+        public ConcurrentQueue<(string Path, int Closed)> Reads { get; } = new();
+
+        public Task ReadOf(string path) => Signal(_asked, path).Task;
+
+        public void ReleaseFile(string path) => Signal(_released, path).TrySetResult();
 
         // For the tests that must see a caller wait for the run: a cancel alone does not end the read.
         public bool IgnoresCancellation { get; set; }
@@ -865,11 +1175,17 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         }
 
         public async Task<string> ReadAsync(string path, CancellationToken ct = default) {
+            Reads.Enqueue((path, Closed));
             Started.TrySetResult();
+            Signal(_asked, path).TrySetResult();
             var token = IgnoresCancellation ? CancellationToken.None : ct;
-            await Release.Task.WaitAsync(token);
+            await Task.WhenAny(Release.Task, Signal(_released, path).Task).WaitAsync(token);
 
             return await File.ReadAllTextAsync(path, token);
+        }
+
+        private static TaskCompletionSource Signal(ConcurrentDictionary<string, TaskCompletionSource> signals, string path) {
+            return signals.GetOrAdd(path, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         }
     }
 

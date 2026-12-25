@@ -37,15 +37,17 @@
     private IReadOnlyList<Collection>? _collections;
     private MudDropContainer<Collection>? _container;
     private Guid? _deletingId;
-    private bool _cancelling;
 
     // One fragment for the row so the drag-and-drop list (#9) can reuse it as the item renderer.
     private RenderFragment<Collection> Row => collection => {
-        // Read once: both change on a background thread.
+        // Read once: all change on a background thread.
         var current = Indexing.Current;
         var run = current?.CollectionId == collection.Id ? current : null;
+        var waiting = run is null && Indexing.Waiting.Contains(collection.Id);
+        var busy = run is not null || waiting;
+        var stopping = run is not null && Indexing.IsStopping;
         var deleting = _deletingId == collection.Id;
-        var result = run is null && !deleting && Indexing.LastResult is { } last && last.CollectionId == collection.Id ? last : null;
+        var result = busy || deleting ? null : Indexing.Results.GetValueOrDefault(collection.Id);
 
         return @<MudPaper Class="pa-3 mb-2" Outlined="true">
             <div class="d-flex align-center gap-4">
@@ -63,29 +65,21 @@
                     </MudTooltip>
                 </div>
                 <div style="flex: 0 0 11rem; min-width: 0;">
-                    @if (run is null) {
+                    @if (waiting) {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_LastIndexed"]</MudText>
+                        <MudText>@L["Collections_Index_Waiting"]</MudText>
+                    } else if (run is null) {
                         <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Collections_Column_LastIndexed"]</MudText>
                         <MudText>@(collection.LastIndexedAt?.ToLocalTime().ToString("g") ?? L["Collections_NeverIndexed"].Value)</MudText>
                     } else {
-                        <div class="d-flex align-center gap-2">
-                            <div style="flex: 1 1 0; min-width: 0;">
-                                <MudText Typo="Typo.caption">@(_cancelling ? L["Collections_Index_Cancelling"] : run.Total == 0 ? L["Collections_Index_Preparing"] : L["Collections_Index_Progress", run.Done, run.Total])</MudText>
-                                @* aria-live="off": MudBlazor would have every update announced. *@
-                                <MudProgressLinear Color="Color.Primary" Indeterminate="run.Total == 0" Max="Math.Max(run.Total, 1)" Value="run.Done"
-                                                   aria-label="@L["Collections_Index_ProgressLabel"]" aria-live="off" />
-                            </div>
-                            <MudTooltip Text="@L["Collections_Index_Cancel"]">
-                                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Disabled="_cancelling"
-                                               aria-label="@L["Collections_Index_Cancel"]" OnClick="CancelIndexing" />
-                            </MudTooltip>
-                        </div>
+                        <MudText Typo="Typo.caption">@(stopping ? L["Collections_Index_Stopping"] : run.Total == 0 ? L["Collections_Index_Preparing"] : L["Collections_Index_Progress", run.Done, run.Total])</MudText>
+                        @* aria-live="off": MudBlazor would have every update announced. *@
+                        <MudProgressLinear Color="Color.Primary" Indeterminate="run.Total == 0" Max="Math.Max(run.Total, 1)" Value="run.Done"
+                                           aria-label="@L["Collections_Index_ProgressLabel"]" aria-live="off" />
                     }
                 </div>
-                <MudTooltip Text="@(current is null ? null : L["Collections_Index_Error_AlreadyRunning"].Value)">
-                    @* AlreadyRunning is ignored: the page already shows that run. *@
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Sync"
-                               Disabled="@(current is not null || deleting)" OnClick="() => Indexing.Start(collection.Id)">@L["Collections_Index"]</MudButton>
-                </MudTooltip>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@(busy ? Icons.Material.Filled.Stop : Icons.Material.Filled.Sync)"
+                           Disabled="@(stopping || deleting)" OnClick="args => ToggleIndexingAsync(args, collection.Id, busy)">@L[busy ? "Collections_Index_Stop" : "Collections_Index"]</MudButton>
                 <MudTooltip Text="@L["Collections_Edit"]">
                     <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@L["Collections_Edit"]" Disabled="deleting" OnClick="() => OpenDialogAsync(collection)" />
                 </MudTooltip>
@@ -98,7 +92,7 @@
                 @if (result is not null) {
                     @* The normal text color: the alert's own is below the WCAG AA contrast in our themes. *@
                     <MudAlert Severity="IndexingMessage.GetSeverity(result)" Dense="true" Class="mt-2" Style="color: var(--mud-palette-text-primary);"
-                              ShowCloseIcon="true" CloseIconClicked="DismissResult">@IndexingMessage.Format(result, L)</MudAlert>
+                              ShowCloseIcon="true" CloseIconClicked="() => DismissResult(collection.Id)">@IndexingMessage.Format(result, L)</MudAlert>
                 }
             </div>
         </MudPaper>;
@@ -114,10 +108,9 @@
     public void Dispose() => Indexing.Changed -= OnIndexingChanged;
 
     // Raised on a background thread; the discarded task keeps any failure away from the run.
-    private void OnIndexingChanged() => _ = InvokeAsync(async () => {
-        if (Indexing.Current is null) {
-            _cancelling = false;
-            await RefreshLastIndexedAtAsync();
+    private void OnIndexingChanged(IndexingResult? ended) => _ = InvokeAsync(async () => {
+        if (ended is not null) {
+            await RefreshLastIndexedAtAsync(ended.CollectionId);
         }
 
         // StateHasChanged would not render the cards again: the drop zone keeps them.
@@ -125,14 +118,10 @@
     });
 
     // Changes the existing object: a reload would recreate the cards, dropping the focus and a drag in progress.
-    private async Task RefreshLastIndexedAtAsync() {
-        if (Indexing.LastResult is not { } result) {
-            return;
-        }
-
+    private async Task RefreshLastIndexedAtAsync(Guid collectionId) {
         try {
-            var stored = await Service.GetAsync(result.CollectionId);
-            var shown = _collections?.FirstOrDefault(item => item.Id == result.CollectionId);
+            var stored = await Service.GetAsync(collectionId);
+            var shown = _collections?.FirstOrDefault(item => item.Id == collectionId);
 
             if (shown is not null && stored is not null) {
                 shown.LastIndexedAt = stored.LastIndexedAt;
@@ -142,15 +131,28 @@
         }
     }
 
-    private void CancelIndexing() {
-        Indexing.Cancel();
-        // The run may have ended before the click was handled: a flag left set would disable the cancel of the next one.
-        _cancelling = Indexing.Current is not null;
+    // "busy" is what was on the screen: a "Parar" that comes too late must not start a run.
+    private async Task ToggleIndexingAsync(MouseEventArgs args, Guid collectionId, bool busy) {
+        // "Indexar" becomes "Parar" in the same place: the second click of a double click would stop the run.
+        if (args.Detail > 1) {
+            return;
+        }
+
+        Task stop = Task.CompletedTask;
+
+        if (busy) {
+            stop = Indexing.StopAsync(collectionId);
+        } else {
+            Indexing.Start(collectionId);
+        }
+
+        _container?.Refresh();
+        await stop;
         _container?.Refresh();
     }
 
-    private void DismissResult() {
-        Indexing.DismissLastResult();
+    private void DismissResult(Guid collectionId) {
+        Indexing.Dismiss(collectionId);
         _container?.Refresh();
     }
 
