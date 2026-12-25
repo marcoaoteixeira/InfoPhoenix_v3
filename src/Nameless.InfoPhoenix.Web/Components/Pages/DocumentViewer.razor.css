@@ -72,12 +72,6 @@ mark[aria-current] {
 }
 
 /* Beside a list: no sheet. The text takes the width of the panel, and the zoom changes the size of the letters. */
-/* The text of the panel wraps again when its width changes. The browser then moves the scroll to follow an element, and
-   loses the place when the window crosses 900 px. Without that, the same width again shows the same place. */
-.in-panel .content {
-    overflow-anchor: none;
-}
-
 .in-panel :is(.desk, .page, .sheet) {
     width: auto;
 }

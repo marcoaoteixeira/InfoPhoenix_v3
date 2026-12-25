@@ -13,6 +13,7 @@
 }
 
 .searched .body {
+    position: relative;
     display: flex;
     flex: 1;
     min-height: 0;
@@ -58,16 +59,20 @@
     overflow-y: auto;
 }
 
-/* Hidden and not removed in a narrow window, so that the match and the scroll are there on the way back. */
+/* Hidden but still laid out, so that the browser keeps the place in the text. */
 .panel {
-    display: none;
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
 }
 
 .with-panel .panel {
-    display: flex;
+    position: static;
     flex: 1;
-    flex-direction: column;
     min-width: 0;
+    visibility: visible;
 }
 
 ul {
