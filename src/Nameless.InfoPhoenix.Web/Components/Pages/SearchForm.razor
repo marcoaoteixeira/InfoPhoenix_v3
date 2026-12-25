@@ -102,6 +102,11 @@
         if (!field.TooLong) {
             _text = text;
             _sentence = SearchSentence.Create(_text, L);
+
+            // The room that this one freed may be enough for another that did not fit.
+            if (_fields.FirstOrDefault(other => other.TooLong) is { } waiting) {
+                Write(waiting, waiting.Value);
+            }
         }
     }
 
