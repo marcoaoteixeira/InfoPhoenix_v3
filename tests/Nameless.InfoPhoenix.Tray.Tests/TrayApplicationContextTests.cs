@@ -266,6 +266,7 @@ public sealed partial class TrayApplicationContextTests : IDisposable {
         Assert.Equal(string.Format(CultureInfo.InvariantCulture, SuccessText, path) + PagesReopenText,
                      Assert.Single(_desktop.Messages).Text);
         Assert.Equal(0, openedBeforeTheMessage);
+        PumpUntil(() => _desktop.Opened.Count == 1); // the page opens after the menu is enabled again
         Assert.Equal(["http://127.0.0.1:1"], _desktop.Opened);
         Assert.True(webProcess.IsRunning);
         PumpUntil(() => fake.Starts == 2);
@@ -305,6 +306,7 @@ public sealed partial class TrayApplicationContextTests : IDisposable {
 
         // assert
         Assert.Equal([(FailureText + PagesReopenText, MessageBoxIcon.Error)], _desktop.Messages);
+        PumpUntil(() => _desktop.Opened.Count == 1); // the page opens after the menu is enabled again
         Assert.Equal(["http://127.0.0.1:1"], _desktop.Opened);
         Assert.True(webProcess.IsRunning);
         PumpUntil(() => fake.Starts == 2);
@@ -408,6 +410,7 @@ public sealed partial class TrayApplicationContextTests : IDisposable {
         BackUp(context);
 
         // assert
+        PumpUntil(() => _desktop.Opened.Count == 1); // the page opens after the menu is enabled again
         Assert.Single(_desktop.Opened);
     }
 
