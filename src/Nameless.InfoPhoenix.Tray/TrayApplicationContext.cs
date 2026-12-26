@@ -14,6 +14,9 @@ namespace Nameless.InfoPhoenix.Tray;
 internal sealed class TrayApplicationContext : ApplicationContext {
     private const string IconResourceName = "Nameless.InfoPhoenix.Tray.application.ico";
 
+    // The text of the icon when no operation is running on the database.
+    private const string IdleText = "InfoPhoenix";
+
     private readonly IDesktop _desktop;
     private readonly ILogger _logger;
     private readonly NotifyIcon _notifyIcon;
@@ -41,7 +44,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
 
         _notifyIcon = new NotifyIcon {
             Icon = LoadIcon(),
-            Text = "InfoPhoenix",
+            Text = IdleText,
             ContextMenuStrip = menu,
             Visible = true
         };
@@ -156,7 +159,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         }
         finally {
             menu.Enabled = true;
-            _notifyIcon.Text = "InfoPhoenix";
+            _notifyIcon.Text = IdleText;
         }
 
         // The pages that were open point to the port of the Web that was stopped.
@@ -175,8 +178,9 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         try {
             var url = await _webProcess.GetUrlAsync();
 
-            // "Fechar" was clicked while the Web was starting: it is about to stop.
-            if (!_notifyIcon.Visible) {
+            // "Fechar" or a backup was chosen while the Web was starting: it is about to stop. The text of the icon, not
+            // the menu: the menu is also disabled while the folder is asked, and after "Cancelar" the page must open.
+            if (!_notifyIcon.Visible || _notifyIcon.Text != IdleText) {
                 return;
             }
 
