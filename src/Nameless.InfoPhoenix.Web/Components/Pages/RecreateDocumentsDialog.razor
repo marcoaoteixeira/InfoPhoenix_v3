@@ -1,0 +1,35 @@
+@using Nameless.InfoPhoenix.Web.Indexing
+
+<MudDialog DefaultFocus="DefaultFocus.FirstChild">
+    <DialogContent>
+        <MudText GutterBottom="true">@L["Collections_Recreate_Message"]</MudText>
+        <MudText GutterBottom="true" Style="overflow-wrap: anywhere;">@L["Collections_Recreate_Folder", Preview.DirectoryPath]</MudText>
+        <MudText>@Count("Delete", Preview.ToDelete)</MudText>
+        @if (Preview.ToDelete > 0) {
+            <MudText>@Count("WithoutCopy", Preview.WithoutCopy)</MudText>
+            <MudText GutterBottom="true">@Count("Changed", Preview.Changed)</MudText>
+            if (Preview.UsesRecycleBin) {
+                <MudText>@L["Collections_Recreate_RecycleBin"]</MudText>
+            } else {
+                @* The normal text color: the alert's own is below the WCAG AA contrast in our themes. *@
+                <MudAlert Severity="Severity.Warning" Dense="true" Style="color: var(--mud-palette-text-primary);">@L["Collections_Recreate_ForGood"]</MudAlert>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">@L["Common_Cancel"]</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="() => MudDialog.Close()">@L["Collections_Recreate"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public RecreationPreview Preview { get; set; } = default!;
+
+    private string Count(string key, int count) {
+        var form = count switch { 0 => "Zero", 1 => "One", _ => "Many" };
+
+        return L[$"Collections_Recreate_{key}_{form}", count];
+    }
+}

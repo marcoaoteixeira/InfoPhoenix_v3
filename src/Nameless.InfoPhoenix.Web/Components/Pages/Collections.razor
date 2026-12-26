@@ -6,6 +6,7 @@
 @using Nameless.InfoPhoenix.Web.Indexing
 @inject CollectionService Service
 @inject IndexingService Indexing
+@inject DocumentRecreation Recreation
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject ILogger<Collections> Logger
@@ -51,10 +52,12 @@
                     var current = Indexing.Current;
                     var run = current?.CollectionId == collection.Id ? current : null;
                     var waiting = run is null && Indexing.Waiting.Contains(collection.Id);
-                    var busy = run is not null || waiting;
+                    // A recreation cannot be stopped, and its row takes no other action.
+                    var recreating = run is { IsRecreation: true };
+                    var busy = !recreating && (run is not null || waiting);
                     var stopping = run is not null && Indexing.IsStopping;
                     var deleting = _deleting.Contains(collection.Id);
-                    var result = busy || deleting ? null : Indexing.Results.GetValueOrDefault(collection.Id);
+                    var result = busy || recreating || deleting ? null : Indexing.Results.GetValueOrDefault(collection.Id);
                     var path = collection.DirectoryPath;
                     var folder = FolderBrowser.GetName(path) is { Length: > 0 } name ? name : path;
 
@@ -79,10 +82,10 @@
                             </td>
                             <td>
                                 @if (run is not null) {
-                                    <MudText Typo="Typo.caption">@(stopping ? L["Collections_Index_Stopping"] : run.Total == 0 ? L["Collections_Index_Preparing"] : L["Collections_Index_Progress", run.Done, run.Total])</MudText>
+                                    <MudText Typo="Typo.caption">@ProgressText(run, stopping)</MudText>
                                     @* aria-live="off": MudBlazor would have every update announced. *@
                                     <MudProgressLinear Color="Color.Primary" Indeterminate="run.Total == 0" Max="Math.Max(run.Total, 1)" Value="run.Done"
-                                                       aria-label="@L["Collections_Index_ProgressLabel"]" aria-live="off" />
+                                                       aria-label="@L[recreating ? "Collections_Recreate_ProgressLabel" : "Collections_Index_ProgressLabel"]" aria-live="off" />
                                 } else if (waiting) {
                                     @L["Collections_Index_Waiting"]
                                 } else {
@@ -91,16 +94,21 @@
                             </td>
                             <td>
                                 <div class="d-flex align-center justify-end">
-                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Style="min-width: 104px;" Disabled="deleting"
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Style="min-width: 104px;" Disabled="deleting || recreating"
                                                aria-label="@(busy ? L["Collections_Index_StopLabel", collection.Name] : L["Collections_Index_Label", collection.Name])"
                                                OnClick="args => ToggleIndexingAsync(args, collection.Id, busy)">@(busy ? L["Collections_Index_Stop"] : L["Collections_Index"])</MudButton>
                                     <MudTooltip Text="@L["Collections_Edit"]">
                                         <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@L["Collections_EditLabel", collection.Name]"
-                                                       Disabled="deleting" OnClick="() => OpenDialogAsync(collection)" />
+                                                       Disabled="deleting || recreating" OnClick="() => OpenDialogAsync(collection)" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="@L["Collections_Recreate"]">
+                                        @* Not while anything runs or waits: what the dialog says must still be true when it starts. *@
+                                        <MudIconButton Icon="@Icons.Material.Filled.SettingsBackupRestore" aria-label="@L["Collections_Recreate_Label", collection.Name]"
+                                                       Disabled="deleting || current is not null || !Indexing.Waiting.IsEmpty" OnClick="() => RecreateAsync(collection)" />
                                     </MudTooltip>
                                     <MudTooltip Text="@L["Collections_Delete"]">
                                         <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@L["Collections_DeleteLabel", collection.Name]"
-                                                       Disabled="deleting" OnClick="() => DeleteAsync(collection)" />
+                                                       Disabled="deleting || recreating" OnClick="() => DeleteAsync(collection)" />
                                     </MudTooltip>
                                 </div>
                             </td>
@@ -197,6 +205,52 @@
         } else {
             _announcement = null; // as in IndexAll
             Indexing.Start(collectionId);
+        }
+    }
+
+    private string ProgressText(IndexingProgress run, bool stopping) {
+        if (stopping) {
+            return L["Collections_Index_Stopping"];
+        }
+
+        var (preparing, progress) = run.IsRecreation
+            ? ("Collections_Recreate_Preparing", "Collections_Recreate_Progress")
+            : ("Collections_Index_Preparing", "Collections_Index_Progress");
+
+        return run.Total == 0 ? L[preparing] : L[progress, run.Done, run.Total];
+    }
+
+    private async Task RecreateAsync(Collection collection) {
+        RecreationPreview preview;
+
+        // It reads the folder and the database: a failure must not break the circuit.
+        try {
+            preview = await Recreation.PreviewAsync(collection.Id);
+        } catch (Exception ex) {
+            Logger.LogPreviewFailure(ex, collection.Id);
+            Snackbar.Add(L["Collections_Recreate_Error_Unexpected"], Severity.Error);
+
+            return;
+        }
+
+        if (preview.Error is { } error) {
+            Snackbar.Add(L[$"Collections_Recreate_Error_{error}"], Severity.Error);
+
+            return;
+        }
+
+        var parameters = new DialogParameters<RecreateDocumentsDialog> { { x => x.Preview, preview } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var dialog = await Dialogs.ShowAsync<RecreateDocumentsDialog>(L["Collections_Recreate_Title", collection.Name], parameters, options);
+
+        if (await dialog.Result is not { Canceled: false }) {
+            return;
+        }
+
+        _announcement = null; // as in IndexAll
+
+        if (!Indexing.Recreate(collection.Id, preview)) {
+            Snackbar.Add(L["Collections_Recreate_Busy"], Severity.Warning);
         }
     }
 
