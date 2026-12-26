@@ -7,7 +7,7 @@
         <MudText Typo="Typo.body2" Color="Color.Secondary" Class="cut" title="@Details">@Details</MudText>
     </div>
     <div class="actions">
-        <OpenFileButton File="Document.File" @bind-Status="_fileStatus" />
+        <OpenFileButton Document="Document" @bind-Status="_fileStatus" />
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" EndIcon="@Icons.Material.Filled.OpenInNew" Href="@Address" Target="_blank"
                    title="@L["Search_ExpandTitle"]">@L["Search_Expand"]</MudButton>
     </div>
@@ -30,7 +30,7 @@
     [Parameter, EditorRequired]
     public required string Address { get; set; }
 
-    private string FileName => Path.GetFileName(Document.File.FilePath);
+    private string FileName => Document.File.FileName;
 
     private string Details => L["Document_Details", Document.CollectionName, Document.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy")];
 }

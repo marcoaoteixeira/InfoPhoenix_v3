@@ -17,17 +17,18 @@ public sealed class DocumentStore(IDbContextFactory<InfoPhoenixDbContext> dbFact
     }
 
     /// <summary>
-    ///     The document with this id and the name of its collection; <see langword="null" /> when there is no row.
+    ///     The document with this id, the name of its collection and the full path of its file; <see langword="null" />
+    ///     when there is no row.
     /// </summary>
-    public async Task<(DocumentFile File, string CollectionName)?> FindAsync(Guid id, CancellationToken cancellationToken = default) {
+    public async Task<(DocumentFile File, string CollectionName, string FilePath)?> FindAsync(Guid id, CancellationToken cancellationToken = default) {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var row = await db.Documents.AsNoTracking().Where(document => document.Id == id)
                           .Join(db.Collections, document => document.CollectionId, collection => collection.Id,
-                                (document, collection) => new { File = document, collection.Name })
+                                (document, collection) => new { File = document, collection.Name, collection.DirectoryPath })
                           .SingleOrDefaultAsync(cancellationToken);
 
-        return row is null ? null : (row.File, row.Name);
+        return row is null ? null : (row.File, row.Name, Path.Combine(row.DirectoryPath, row.File.FileName));
     }
 
     /// <summary>

@@ -8,10 +8,10 @@ public sealed class OriginalFileTests : IDisposable {
     [Fact]
     public void GetStatus_WhenTheFileIsAsIndexed_ThenUnchanged() {
         // arrange
-        var document = IndexedNow();
+        var indexedAt = IndexedNow();
 
         // act & assert
-        Assert.Equal(OriginalFileStatus.Unchanged, OriginalFile.GetStatus(document));
+        Assert.Equal(OriginalFileStatus.Unchanged, OriginalFile.GetStatus(_path, indexedAt));
     }
 
     [Theory]
@@ -19,32 +19,32 @@ public sealed class OriginalFileTests : IDisposable {
     [InlineData(-1)] // replaced by an older copy
     public void GetStatus_WhenTheWriteTimeDiffers_ThenChanged(int minutes) {
         // arrange
-        var document = IndexedNow();
+        var indexedAt = IndexedNow();
         File.SetLastWriteTimeUtc(_path, File.GetLastWriteTimeUtc(_path).AddMinutes(minutes));
 
         // act & assert
-        Assert.Equal(OriginalFileStatus.Changed, OriginalFile.GetStatus(document));
+        Assert.Equal(OriginalFileStatus.Changed, OriginalFile.GetStatus(_path, indexedAt));
     }
 
     [Fact]
     public void GetStatus_WhenTheFileIsGone_ThenMissing() {
         // arrange
-        var document = IndexedNow();
+        var indexedAt = IndexedNow();
         File.Delete(_path);
 
         // act & assert
-        Assert.Equal(OriginalFileStatus.Missing, OriginalFile.GetStatus(document));
+        Assert.Equal(OriginalFileStatus.Missing, OriginalFile.GetStatus(_path, indexedAt));
     }
 
     [Fact]
     public void GetStatus_WhenTheFolderIsGone_ThenMissing() {
         // arrange
-        var document = IndexedNow();
-        document.FilePath = Path.Combine(_path + "-gone", "note.txt");
+        var indexedAt = IndexedNow();
+        var path = Path.Combine(_path + "-gone", "note.txt");
 
         // act & assert
-        Assert.Equal(OriginalFileStatus.Missing, OriginalFile.GetStatus(document));
+        Assert.Equal(OriginalFileStatus.Missing, OriginalFile.GetStatus(path, indexedAt));
     }
 
-    private DocumentFile IndexedNow() => new() { FilePath = _path, FileModifiedAt = File.GetLastWriteTimeUtc(_path) };
+    private DateTimeOffset IndexedNow() => File.GetLastWriteTimeUtc(_path);
 }

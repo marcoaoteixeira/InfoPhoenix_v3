@@ -203,12 +203,12 @@ public sealed class IndexingService(
         }
 
         var files = allFiles.Where(file => readers.Find(file.FullName) is not null).ToList();
-        var filesByPath = files.ToDictionary(file => file.FullName, StringComparer.OrdinalIgnoreCase);
+        var filesByName = files.ToDictionary(file => file.Name, StringComparer.OrdinalIgnoreCase);
         var rows = (await documents.ListAsync(collectionId, CancellationToken.None))
-           .ToDictionary(row => row.FilePath, StringComparer.OrdinalIgnoreCase);
+           .ToDictionary(row => row.FileName, StringComparer.OrdinalIgnoreCase);
         var entries = index.ListDocumentIds(collectionId);
 
-        var missing = rows.Values.Where(row => !filesByPath.ContainsKey(row.FilePath)).Select(row => row.Id).ToList();
+        var missing = rows.Values.Where(row => !filesByName.ContainsKey(row.FileName)).Select(row => row.Id).ToList();
         var orphans = entries.Except(rows.Values.Select(row => row.Id));
 
         foreach (var id in missing.Concat(orphans)) {
@@ -218,24 +218,24 @@ public sealed class IndexingService(
         index.Commit();
         await documents.RemoveAsync(missing, CancellationToken.None);
 
-        var added = files.Where(file => !rows.ContainsKey(file.FullName))
+        var added = files.Where(file => !rows.ContainsKey(file.Name))
                          .Select(file => new DocumentFile {
                              Id = Guid.NewGuid(),
                              CollectionId = collectionId,
-                             FilePath = file.FullName,
+                             FileName = file.Name,
                              FileModifiedAt = file.LastWriteTimeUtc
                          })
                          .ToList();
         await documents.AddAsync(added, CancellationToken.None);
 
         foreach (var row in added) {
-            rows.Add(row.FilePath, row);
+            rows.Add(row.FileName, row);
         }
 
         // In the order of the folder listing.
-        var pending = files.Select(file => rows[file.FullName])
+        var pending = files.Select(file => rows[file.Name])
                            .Where(row => row.LastIndexedAt is null
-                                         || row.FileModifiedAt != filesByPath[row.FilePath].LastWriteTimeUtc
+                                         || row.FileModifiedAt != filesByName[row.FileName].LastWriteTimeUtc
                                          || !entries.Contains(row.Id))
                            .ToList();
 
@@ -247,11 +247,12 @@ public sealed class IndexingService(
         var (done, indexed, failed, cancelled) = (0, 0, 0, false);
 
         foreach (var row in pending) {
+            var path = filesByName[row.FileName].FullName;
             string? text = null;
 
             try {
                 cancellationToken.ThrowIfCancellationRequested(); // some readers cannot be cancelled
-                text = await readers.Find(row.FilePath)!.ReadAsync(row.FilePath, cancellationToken);
+                text = await readers.Find(path)!.ReadAsync(path, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 cancelled = true;
@@ -259,15 +260,15 @@ public sealed class IndexingService(
                 break;
             }
             catch (Exception ex) {
-                logger.LogUnreadableFile(ex, row.FilePath);
+                logger.LogUnreadableFile(ex, path);
                 failed++;
             }
 
             // Outside the try: a failure of the index ends the run, it is not the file's fault.
             if (text is not null) {
-                index.Save(row.Id, collectionId, Path.GetFileName(row.FilePath), text);
+                index.Save(row.Id, collectionId, row.FileName, text);
                 // Set in memory only; the row is saved after the commit.
-                row.FileModifiedAt = filesByPath[row.FilePath].LastWriteTimeUtc;
+                row.FileModifiedAt = filesByName[row.FileName].LastWriteTimeUtc;
                 row.LastIndexedAt = DateTimeOffset.UtcNow;
                 batch.Add(row);
                 indexed++;

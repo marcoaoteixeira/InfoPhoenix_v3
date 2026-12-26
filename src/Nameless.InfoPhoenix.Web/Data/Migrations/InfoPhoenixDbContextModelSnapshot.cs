@@ -15,7 +15,7 @@ partial class InfoPhoenixDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222210230_AddDocuments";
+    public override string LastMigrationId => "20261226133244_StoreDocumentFiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -57,11 +57,11 @@ partial class InfoPhoenixDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("FileModifiedAt")
                     .HasColumnType("TEXT");
 
-                b.Property<string>("FilePath")
+                b.Property<string>("FileName")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
-                b.Property<string>("FilePathKey")
+                b.Property<string>("FileNameKey")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
@@ -70,10 +70,27 @@ partial class InfoPhoenixDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("CollectionId", "FilePathKey")
+                b.HasIndex("CollectionId", "FileNameKey")
                     .IsUnique();
 
                 b.ToTable("Documents");
+            });
+
+        modelBuilder.Entity("Nameless.InfoPhoenix.Web.Documents.RawDocumentFile", b =>
+            {
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("TEXT");
+
+                b.Property<byte[]>("Content")
+                    .IsRequired()
+                    .HasColumnType("BLOB");
+
+                b.Property<DateTimeOffset>("FileModifiedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("DocumentId");
+
+                b.ToTable("RawDocuments");
             });
 
         modelBuilder.Entity("Nameless.InfoPhoenix.Web.Documents.DocumentFile", b =>
@@ -81,6 +98,15 @@ partial class InfoPhoenixDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Nameless.InfoPhoenix.Web.Collections.Collection", null)
                     .WithMany()
                     .HasForeignKey("CollectionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Nameless.InfoPhoenix.Web.Documents.RawDocumentFile", b =>
+            {
+                b.HasOne("Nameless.InfoPhoenix.Web.Documents.DocumentFile", null)
+                    .WithOne()
+                    .HasForeignKey("Nameless.InfoPhoenix.Web.Documents.RawDocumentFile", "DocumentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

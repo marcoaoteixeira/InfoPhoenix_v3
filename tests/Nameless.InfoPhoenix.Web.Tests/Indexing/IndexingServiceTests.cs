@@ -76,7 +76,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var (id, folder) = await AddCollectionAsync("a");
         var changed = Write(folder, "um.txt", "abacaxi");
         var removed = Write(folder, "dois.txt", "banana");
-        var untouched = Write(folder, "tres.txt", "caqui");
+        Write(folder, "tres.txt", "caqui");
         Write(folder, "arquivo.zip", "damasco");
         await RunAsync(id);
         var before = await RowsAsync(id);
@@ -94,8 +94,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var entries = DiskEntries();
         Assert.Equal(["caqui", "embauba", "figo"], entries.Select(entry => entry.Text).Order());
         Assert.Equal(rows.Select(row => row.Id).Order(), entries.Select(entry => entry.DocumentId).Order());
-        Assert.Equal(before.Single(row => row.FilePath == changed).Id, entries.Single(entry => entry.Text == "figo").DocumentId);
-        Assert.Equal(before.Single(row => row.FilePath == untouched), rows.Single(row => row.FilePath == untouched));
+        Assert.Equal(before.Single(row => row.FileName == "um.txt").Id, entries.Single(entry => entry.Text == "figo").DocumentId);
+        Assert.Equal(before.Single(row => row.FileName == "tres.txt"), rows.Single(row => row.FileName == "tres.txt"));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var a = Write(folder, "a.txt", "abacaxi");
         Write(folder, "y.txt", "banana");
         await RunAsync(id);
-        var oldA = (await RowsAsync(id)).Single(row => row.FilePath == a);
+        var oldA = (await RowsAsync(id)).Single(row => row.FileName == "a.txt");
         Write(folder, "a.txt", "caqui");
         File.SetLastWriteTimeUtc(a, new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc));
         var b = Write(folder, "b.txt", "damasco");
@@ -125,8 +125,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
 
         // assert
         Assert.Equal(new IndexingResult(id) { Indexed = 1, Skipped = 1, Failed = 2 }, locked);
-        Assert.Equal(oldA, rows.Single(row => row.FilePath == a));
-        Assert.Null(rows.Single(row => row.FilePath == b).LastIndexedAt);
+        Assert.Equal(oldA, rows.Single(row => row.FileName == "a.txt"));
+        Assert.Null(rows.Single(row => row.FileName == "b.txt").LastIndexedAt);
         Assert.Equal(["abacaxi", "banana", "embauba"], entries.Select(entry => entry.Text).Order());
         Assert.All([a, b], path => Assert.Single(_logger.Problems, message => message.Contains(path, StringComparison.Ordinal)));
         Assert.NotNull(date);
@@ -196,7 +196,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Null(dateWhileRunning);
         Assert.Equal(new IndexingResult(id) { Cancelled = true, Indexed = 1 }, cancelled);
         Assert.Equal("abacaxi", Assert.Single(entries).Text);
-        Assert.Equal("1.txt", Path.GetFileName(Assert.Single(rows, row => row.LastIndexedAt is not null).FilePath));
+        Assert.Equal("1.txt", Assert.Single(rows, row => row.LastIndexedAt is not null).FileName);
         Assert.Null(date);
         Assert.Equal(new IndexingResult(id) { Indexed = 2, Skipped = 1 }, next);
         Assert.Equal((await RowsAsync(id)).Select(row => row.Id).Order(), DiskEntries().Select(entry => entry.DocumentId).Order());
@@ -240,7 +240,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
                   .Select(path => new DocumentFile {
                       Id = Guid.NewGuid(),
                       CollectionId = id,
-                      FilePath = path,
+                      FileName = Path.GetFileName(path),
                       FileModifiedAt = File.GetLastWriteTimeUtc(path)
                   })
                   .ToList();
@@ -758,7 +758,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         foreach (var (id, folder, texts) in collections) {
             var rows = await RowsAsync(id);
             var entries = DiskEntries(id);
-            Assert.Equal(Directory.GetFiles(folder).Order(), rows.Select(row => row.FilePath).Order());
+            Assert.Equal(Directory.GetFiles(folder).Select(Path.GetFileName).Order(), rows.Select(row => row.FileName).Order());
             Assert.Equal(rows.Select(row => row.Id).Order(), entries.Select(entry => entry.DocumentId).Order());
             Assert.Equal(texts.Order(), entries.Select(entry => entry.Text).Order());
         }
@@ -1100,10 +1100,10 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         await _service.Running.WaitAsync(limit ?? Limit, Ct);
     }
 
-    private async Task<List<(Guid Id, string FilePath, DateTimeOffset FileModifiedAt, DateTimeOffset? LastIndexedAt)>> RowsAsync(Guid id) {
+    private async Task<List<(Guid Id, string FileName, DateTimeOffset FileModifiedAt, DateTimeOffset? LastIndexedAt)>> RowsAsync(Guid id) {
         return (await _documents.ListAsync(id, Ct))
-              .Select(row => (row.Id, row.FilePath, row.FileModifiedAt, row.LastIndexedAt))
-              .OrderBy(row => row.FilePath)
+              .Select(row => (row.Id, row.FileName, row.FileModifiedAt, row.LastIndexedAt))
+              .OrderBy(row => row.FileName)
               .ToList();
     }
 
