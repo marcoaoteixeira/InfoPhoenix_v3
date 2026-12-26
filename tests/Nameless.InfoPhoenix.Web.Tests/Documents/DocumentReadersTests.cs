@@ -32,6 +32,23 @@ public sealed class DocumentReadersTests {
         Assert.Null(actual);
     }
 
+    // A name from a restored database must not reach outside the folder.
+    [Theory]
+    [InlineData("a.txt", true)]
+    [InlineData("Relatório 2.TXT", true)]
+    [InlineData("a.exe", false)]
+    [InlineData("..\\a.txt", false)]
+    [InlineData("sub/a.txt", false)]
+    [InlineData("a.txt:b", false)]
+    [InlineData("C:a.txt", false)]
+    public void IsDocumentName_ThenOnlyAPlainNameOfAKnownTypeIsOne(string fileName, bool expected) {
+        // arrange
+        var sut = new DocumentReaders([new TxtDocumentReader()]);
+
+        // act & assert
+        Assert.Equal(expected, sut.IsDocumentName(fileName));
+    }
+
     [Fact]
     public void WhenThereAreSeveralReaders_ThenEachExtensionFindsItsOwn() {
         // arrange

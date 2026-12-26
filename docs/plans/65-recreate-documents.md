@@ -11,9 +11,11 @@ Ticket: [#65](https://github.com/marcoaoteixeira/InfoPhoenix/issues/65) (epic #6
 1. **Prepare**: write every copy as `~$InfoPhoenix-<document id>.tmp` in the folder, with its bytes and date. Then open every file that will be deleted with
    `FileShare.None`. A bad copy, a full disk, no permission or a file open in Word all stop the run here, **with nothing deleted**.
 2. **Replace**, one document at a time: old file to the Recycle Bin, then rename the temporary file. About 30 ms for each file (verified).
-3. **Clean**: delete the files without a copy, then any temporary file that is left (of a document that no longer exists).
+3. **Clean**: delete the files without a copy.
 
-**The temporary files are the mark of an unfinished run.** While one is in the folder, "Indexar" refuses that collection and asks for "Recriar documentos" again.
+**The temporary files are the mark of an unfinished run.** While the folder has one **of a document of this collection**, "Indexar" refuses the collection and asks for
+"Recriar documentos" again. A temporary file of another id (of a collection that was deleted) does not count and is never deleted: it can be the only visible copy of
+that document.
 A stored document that is missing from the folder still has its temporary file, so its copy cannot be removed. This covers the moment between the Recycle Bin and
 the rename, a closed or killed Web, and also files that were already missing before the run.
 
@@ -76,7 +78,7 @@ public sealed record RecreationPreview(string DirectoryPath, int ToDelete, int W
 public sealed record RecreationResult(int Recreated) { public RecreationError? Error { get; init; } public string? FileName { get; init; } }
 
 public sealed class DocumentRecreation(CollectionStore, DocumentStore, DocumentReaders, RecycleBin, ILogger<…>) {
-    public static bool IsUnfinished(string directoryPath);            // any "~$InfoPhoenix-*.tmp"
+    public static bool IsUnfinished(string directoryPath, IEnumerable<Guid> documentIds);   // "~$InfoPhoenix-<id>.tmp" of one of them
     public Task<RecreationPreview> PreviewAsync(Guid collectionId, …);
     public Task<RecreationResult> RunAsync(Guid collectionId, RecreationPreview confirmed, Action<int, int> report, CancellationToken);
 }
@@ -89,7 +91,7 @@ IndexingError:    RecreationUnfinished
 
 - `Recreate` works inside the lock and removes the old result of the collection. It shares with `StartNext` the code that sets `Current`, `_cancellation` and `Running`; the end of the run starts the queue, as today.
 - `RunAsync` of the service: an exception of a recreation becomes `Recreation = new(0) { Error = Unexpected }`, and not "A indexação falhou".
-- `IndexAsync` checks `IsUnfinished` before anything else, inside the `try` that lists the folder.
+- `IndexAsync` checks `IsUnfinished` after it loaded the rows of the collection, before it removes anything.
 - The comparison in step 0 is the `==` of the records. It covers a new file, a new folder, another "Indexar", and a drive that was off when the dialog opened.
 - A missing folder is a preview with zero files, not an error. `FolderUnavailable` is a folder that cannot be listed or created.
 - The token is checked before each file in step 1 (result `Outdated`), step 2 (`Unfinished`) and step 3 (`NotDeleted`), never between the Recycle Bin and the rename. The host stop waits for one file, far below the 15 s of the Tray.
@@ -168,6 +170,8 @@ collection in `\\localhost\C$\…` says "para sempre". For the owner, as it chan
 
 - **Recycle Bin off, or file too large**: if Windows gave the flag and still deleted for good, the dialog would be wrong. Only the hand check answers that.
 - **Size of the Recycle Bin**: when it is full, Windows removes its oldest items. A very large collection can push out other files of the user.
+- **A change of folder after an unfinished run**: "Indexar" runs in the new folder and removes the copies of the missing documents. Accepted: the files that were not replaced
+  are still in the old folder, the others are there as temporary files (and in the Recycle Bin, if it was used).
 - **FAT and some network drives** keep dates with less precision: the next "Indexar" may read those files again. Nothing is lost.
 - **The user deletes the temporary files by hand**: "Indexar" is allowed again, and removes the copies of the missing files.
 - A truncated GZip is read without an error (verified); a changed byte is found. SQLite saves a copy whole or not at all, so there is no extra check.
