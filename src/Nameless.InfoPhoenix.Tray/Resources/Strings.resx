@@ -47,7 +47,7 @@ Indexe as coleções de novo: até lá, a pesquisa não encontra os documentos.<
 {0}
 
 Antes de indexar cada uma delas, corrija a pasta e clique em "Recriar documentos". Só depois clique em "Indexar": indexar antes remove do banco de dados os documentos que faltam na pasta.</value></data>
-  <data name="Restore_WithoutCopy" xml:space="preserve"><value>Estas coleções têm documentos que faltam na pasta e não têm cópia no backup:
+  <data name="Restore_WithoutCopy" xml:space="preserve"><value>Estas coleções têm documentos que não têm cópia no backup:
 {0}
 
 Se você ainda tiver esses arquivos, coloque-os na pasta logo antes de clicar em "Indexar".</value></data>

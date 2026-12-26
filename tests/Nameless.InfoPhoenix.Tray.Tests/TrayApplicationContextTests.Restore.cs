@@ -16,7 +16,7 @@ public sealed partial class TrayApplicationContextTests {
         "remove do banco de dados os documentos que faltam na pasta.";
 
     private const string WithoutCopyText =
-        "\n\nEstas coleções têm documentos que faltam na pasta e não têm cópia no backup:\n{0}\n\nSe você ainda tiver " +
+        "\n\nEstas coleções têm documentos que não têm cópia no backup:\n{0}\n\nSe você ainda tiver " +
         "esses arquivos, coloque-os na pasta logo antes de clicar em \"Indexar\".";
 
     private const string InBothListsText =

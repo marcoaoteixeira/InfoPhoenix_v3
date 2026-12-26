@@ -95,6 +95,8 @@ internal sealed record RestoredFiles(IReadOnlyList<string> NotRecreated, IReadOn
 - `CreateMissingAsync`: refuse a `DirectoryPath` that is not `Path.IsPathFullyQualified`; list the names in the folder once; first, for **every** missing document, no copy or a refused name → `HasMissingCopy`
   (also when the folder cannot be used: a collection in both lists must be told apart); then for the others
   `CreateDirectory`, `WriteToAsync`, `File.Move`. `InvalidDataException` → `HasMissingCopy` and go on. `IOException` or `UnauthorizedAccessException` → log, `IsFailed`, stop. Delete the temporary file in `finally`.
+  When `IsFailed`, **any** document without a copy sets `HasMissingCopy`, also one whose file is there: "Recriar documentos" refuses that collection, so it must be in both lists.
+  A collection that was recreated lists only missing documents.
 - Handler: check the version, `CreateMissingAsync` for each collection, `ClearLastIndexedAtAsync`, `Clear`, `Commit`, 200. Any other exception goes up (500), and the Tray undoes.
 - `Prepare` creates the `data` folder, which does not exist on a new computer. A `SqliteException` of the check becomes `InvalidDataException`.
 - `WebProcess`: `StopAsync` and `RestoreFilesAsync` share the code that makes the client with the key.
@@ -120,7 +122,7 @@ If `Undo` fails, the Web does not start and the message is `Restore_UndoFailed`;
 | `Restore_InProgressIcon` | InfoPhoenix – restaurando backup |
 | `Restore_Succeeded` | Restauração concluída. As coleções e os documentos são os do backup.⏎⏎Indexe as coleções de novo: até lá, a pesquisa não encontra os documentos. |
 | `Restore_NotRecreated` | Não foi possível criar todos os documentos na pasta destas coleções:⏎{0}⏎⏎Antes de indexar cada uma delas, corrija a pasta e clique em "Recriar documentos". Só depois clique em "Indexar": indexar antes remove do banco de dados os documentos que faltam na pasta. |
-| `Restore_WithoutCopy` | Estas coleções têm documentos que faltam na pasta e não têm cópia no backup:⏎{0}⏎⏎Se você ainda tiver esses arquivos, coloque-os na pasta logo antes de clicar em "Indexar". |
+| `Restore_WithoutCopy` | Estas coleções têm documentos que não têm cópia no backup:⏎{0}⏎⏎Se você ainda tiver esses arquivos, coloque-os na pasta logo antes de clicar em "Indexar". |
 | `Restore_InBothLists` (end of `Restore_WithoutCopy`, only when a collection is in both lists) | As que estão nas duas listas não aceitam "Recriar documentos": corrija a pasta delas e restaure este backup outra vez, antes de indexar. |
 | `Restore_More` | e mais {0} |
 | `Restore_NotUsable` | O arquivo escolhido não é um banco de dados do InfoPhoenix ou está danificado. Nada foi alterado. |
@@ -170,8 +172,8 @@ hundreds of documents, then open it; cancel; double-click meanwhile; "Indexar to
 - **Start limit of 30 s** in `WebProcess`: a future migration that rewrites a large database would end as `Restore_Failed`. Nothing is lost.
 - **"Indexar todas" right after a restore with failures**: in a folder that exists but could not be written, it removes the copies of the missing documents. The message says so, and the `.bkp` still has them.
 - **A document without a copy blocks "Recriar documentos" of its whole collection** (#65), whose message says to index first. After a restore with a folder to correct, that would remove the copies of all the others.
-  The owner keeps #65 as in its ticket, so for a collection in both lists the message says to restore the same backup again (`Restore_InBothLists`). A document without a copy whose file is there is not
-  listed, although "Recriar documentos" refuses its collection too; the copies are still in the `.bkp`.
+  The owner keeps #65 as in its ticket, so for a collection in both lists the message says to restore the same backup again (`Restore_InBothLists`). A document without a copy whose file is there counts only
+  when the collection could not be recreated; in a recreated collection nothing sends the user to "Recriar documentos".
 - Each restore leaves one more `.bkp` in `backups`. Automatic removal is out of the scope of the epic.
 
 ## Decisions of the owner and of QA

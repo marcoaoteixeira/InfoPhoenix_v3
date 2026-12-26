@@ -153,6 +153,23 @@ public sealed class RestoreFilesTests : IAsyncDisposable {
         }
     }
 
+    // "Recriar documentos" refuses such a collection, so the message must not only send the user to it.
+    [Fact]
+    public async Task WhenACollectionFails_ThenADocumentWithoutACopyCountsAlsoWithItsFileThere() {
+        // arrange
+        var (_, folder) = await AddCollectionAsync("a");
+        Directory.CreateDirectory(Path.Combine(folder, "um.txt")); // a folder has the name of the file
+        File.WriteAllText(Path.Combine(folder, "presente.txt"), "figo");
+        await AddDocumentAsync("a", "um.txt", "abacaxi");
+        await AddDocumentAsync("a", "presente.txt", text: null);
+
+        // act
+        var result = await RestoreAsync();
+
+        // assert
+        Assert.Equal(("a", "a"), result);
+    }
+
     [Fact]
     public async Task ThenTheSearchIsEmptyUntilTheCollectionsAreIndexedAgain() {
         // arrange

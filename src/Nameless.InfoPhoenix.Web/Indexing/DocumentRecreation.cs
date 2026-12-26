@@ -71,7 +71,8 @@ public sealed class DocumentRecreation(
     ///     never changed, and the folder is created only when there is something to write.
     /// </summary>
     /// <returns>
-    ///     Whether a file or the folder could not be created, and whether a missing document has no usable copy.
+    ///     Whether a file or the folder could not be created, and whether a missing document has no usable copy. When
+    ///     something could not be created, also a document whose file is there counts.
     /// </returns>
     public async Task<(bool IsFailed, bool HasMissingCopy)> CreateMissingAsync(Collection collection) {
         ArgumentNullException.ThrowIfNull(collection);
@@ -103,8 +104,7 @@ public sealed class DocumentRecreation(
 
         var copyDates = await documents.ListCopyDatesAsync(collection.Id);
         var missing = rows.Where(row => !present.Contains(row.FileName)).ToList();
-        // A name can come from a restored database.
-        var usable = missing.Where(row => copyDates.ContainsKey(row.Id) && readers.IsDocumentName(row.FileName)).ToList();
+        var usable = missing.Where(HasUsableCopy).ToList();
         // Known before anything is written: the user is told also when the writing stops early.
         var hasMissingCopy = usable.Count < missing.Count;
 
@@ -138,7 +138,15 @@ public sealed class DocumentRecreation(
             }
         }
 
+        // "Recriar documentos" refuses a collection with any document without a copy, also with its file there.
+        if (isFailed) {
+            hasMissingCopy |= !rows.All(HasUsableCopy);
+        }
+
         return (isFailed, hasMissingCopy);
+
+        // A name can come from a restored database.
+        bool HasUsableCopy(DocumentFile row) => copyDates.ContainsKey(row.Id) && readers.IsDocumentName(row.FileName);
     }
 
     /// <summary>
