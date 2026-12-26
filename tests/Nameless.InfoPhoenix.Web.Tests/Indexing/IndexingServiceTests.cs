@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Data;
 using Nameless.InfoPhoenix.Web.Documents;
@@ -17,7 +18,7 @@ using FSDirectory = Lucene.Net.Store.FSDirectory;
 namespace Nameless.InfoPhoenix.Web.Indexing;
 
 // Everything that opens the index is created here: a second DocumentIndex (the factory's) could not open it.
-public sealed class IndexingServiceTests : IAsyncDisposable {
+public sealed partial class IndexingServiceTests : IAsyncDisposable {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan LargeLimit = TimeSpan.FromSeconds(180);
 
@@ -32,6 +33,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     private CollectionService _collectionService;
 
     public IndexingServiceTests() {
+        _bin = new FakeRecycleBin(Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "bin")).FullName);
         _collections = _factory.Services.GetRequiredService<CollectionStore>();
         _documents = _factory.Services.GetRequiredService<DocumentStore>();
         _paths = _factory.Services.GetRequiredService<AppPaths>();
@@ -1356,8 +1358,10 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
 
     private (DocumentIndex, IndexingService, CollectionService) Create(DocumentStore? documents = null) {
         var index = new DocumentIndex(_paths);
-        var service = new IndexingService(_collections, documents ?? _documents, index,
-                                          new DocumentReaders([new TxtDocumentReader(), new PdfDocumentReader(), new DocxDocumentReader(), new XpsDocumentReader(), _blocking]), _logger);
+        var readers = new DocumentReaders([new TxtDocumentReader(), new PdfDocumentReader(), new DocxDocumentReader(), new XpsDocumentReader(), _blocking]);
+        _recreation = new DocumentRecreation(_collections, documents ?? _documents, readers, _bin,
+                                             NullLogger<DocumentRecreation>.Instance);
+        var service = new IndexingService(_collections, documents ?? _documents, index, readers, _recreation, _logger);
 
         return (index, service, new CollectionService(_collections, service));
     }

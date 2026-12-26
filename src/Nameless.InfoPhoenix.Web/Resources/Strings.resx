@@ -124,6 +124,39 @@
   <data name="Collections_Reorder_Failed" xml:space="preserve"><value>Não foi possível salvar a nova ordem. A lista foi recarregada.</value></data>
   <data name="Collections_Deleted" xml:space="preserve"><value>Coleção excluída.</value></data>
   <data name="Collections_Index" xml:space="preserve"><value>Indexar</value></data>
+  <data name="Collections_Index_Error_RecreationUnfinished" xml:space="preserve"><value>A última recriação dos documentos não terminou. Clique em "Recriar documentos" de novo e só depois em "Indexar". Nada foi removido da pesquisa.</value></data>
+  <data name="Collections_Recreate" xml:space="preserve"><value>Recriar documentos</value></data>
+  <data name="Collections_Recreate_Label" xml:space="preserve"><value>Recriar os documentos de {0}</value></data>
+  <data name="Collections_Recreate_Title" xml:space="preserve"><value>Recriar os documentos de “{0}”?</value></data>
+  <data name="Collections_Recreate_Message" xml:space="preserve"><value>Os documentos da pasta serão excluídos e, no lugar deles, serão gravadas as cópias guardadas no banco de dados. Subpastas e arquivos de outros tipos não mudam.</value></data>
+  <data name="Collections_Recreate_Folder" xml:space="preserve"><value>Pasta: {0}</value></data>
+  <data name="Collections_Recreate_Delete_Zero" xml:space="preserve"><value>Nenhum arquivo será excluído.</value></data>
+  <data name="Collections_Recreate_Delete_One" xml:space="preserve"><value>{0} arquivo será excluído.</value></data>
+  <data name="Collections_Recreate_Delete_Many" xml:space="preserve"><value>{0} arquivos serão excluídos.</value></data>
+  <data name="Collections_Recreate_WithoutCopy_Zero" xml:space="preserve"><value>Nenhum arquivo está sem cópia no banco de dados.</value></data>
+  <data name="Collections_Recreate_WithoutCopy_One" xml:space="preserve"><value>{0} arquivo não tem cópia no banco de dados e não será recriado.</value></data>
+  <data name="Collections_Recreate_WithoutCopy_Many" xml:space="preserve"><value>{0} arquivos não têm cópia no banco de dados e não serão recriados.</value></data>
+  <data name="Collections_Recreate_Changed_Zero" xml:space="preserve"><value>Nenhum arquivo mudou desde a última indexação.</value></data>
+  <data name="Collections_Recreate_Changed_One" xml:space="preserve"><value>{0} arquivo mudou desde a última indexação e voltará à versão guardada.</value></data>
+  <data name="Collections_Recreate_Changed_Many" xml:space="preserve"><value>{0} arquivos mudaram desde a última indexação e voltarão à versão guardada.</value></data>
+  <data name="Collections_Recreate_RecycleBin" xml:space="preserve"><value>Os arquivos excluídos vão para a Lixeira do Windows.</value></data>
+  <data name="Collections_Recreate_ForGood" xml:space="preserve"><value>A Lixeira do Windows não aceita estes arquivos: eles serão excluídos para sempre.</value></data>
+  <data name="Collections_Recreate_Preparing" xml:space="preserve"><value>Preparando os documentos…</value></data>
+  <data name="Collections_Recreate_Progress" xml:space="preserve"><value>Recriando {0} de {1}</value></data>
+  <data name="Collections_Recreate_ProgressLabel" xml:space="preserve"><value>Progresso da recriação dos documentos</value></data>
+  <data name="Collections_Recreate_Busy" xml:space="preserve"><value>Há uma indexação em andamento. Tente de novo quando ela terminar.</value></data>
+  <data name="Collections_Recreate_Done_One" xml:space="preserve"><value>{0} documento recriado na pasta.</value></data>
+  <data name="Collections_Recreate_Done_Many" xml:space="preserve"><value>{0} documentos recriados na pasta.</value></data>
+  <data name="Collections_Recreate_Error_CollectionNotFound" xml:space="preserve"><value>A coleção não foi encontrada. Ela pode ter sido removida.</value></data>
+  <data name="Collections_Recreate_Error_NotIndexed" xml:space="preserve"><value>Há documentos sem cópia no banco de dados, ou a coleção ainda não foi indexada. Clique em "Indexar" primeiro. Nada foi excluído.</value></data>
+  <data name="Collections_Recreate_Error_FolderUnavailable" xml:space="preserve"><value>Não foi possível abrir ou criar a pasta. Verifique se a unidade está conectada e se você tem acesso. Nada foi excluído.</value></data>
+  <data name="Collections_Recreate_Error_Outdated" xml:space="preserve"><value>A pasta ou a coleção mudou depois da confirmação. Nada foi excluído. Tente de novo.</value></data>
+  <data name="Collections_Recreate_Error_CopyUnusable" xml:space="preserve"><value>A cópia de “{0}” no banco de dados não pode ser usada. Nada foi excluído.</value></data>
+  <data name="Collections_Recreate_Error_NotWritten" xml:space="preserve"><value>Não foi possível gravar “{0}” na pasta. Verifique se há espaço no disco e se você tem permissão. Nada foi excluído.</value></data>
+  <data name="Collections_Recreate_Error_FileInUse" xml:space="preserve"><value>Não foi possível usar “{0}”. Se ele estiver aberto em outro programa, feche-o e tente de novo. Nada foi excluído.</value></data>
+  <data name="Collections_Recreate_Error_Unfinished" xml:space="preserve"><value>A recriação parou em “{0}” e pode haver documentos faltando na pasta. As cópias continuam no banco de dados. Feche o arquivo, se estiver aberto, e clique em "Recriar documentos" de novo antes de indexar.</value></data>
+  <data name="Collections_Recreate_Error_NotDeleted" xml:space="preserve"><value>Os documentos foram recriados, mas não foi possível excluir “{0}”, que não tem cópia no banco de dados. Clique em "Recriar documentos" de novo ou exclua o arquivo você mesmo.</value></data>
+  <data name="Collections_Recreate_Error_Unexpected" xml:space="preserve"><value>A recriação dos documentos falhou. As cópias continuam no banco de dados. Tente de novo; os detalhes estão em "Ver logs da aplicação" &gt; "Web".</value></data>
   <data name="Collections_Index_Preparing" xml:space="preserve"><value>Verificando a pasta…</value></data>
   <data name="Collections_Index_Progress" xml:space="preserve"><value>Indexando {0} de {1}</value></data>
   <data name="Collections_Index_ProgressLabel" xml:space="preserve"><value>Progresso da indexação</value></data>

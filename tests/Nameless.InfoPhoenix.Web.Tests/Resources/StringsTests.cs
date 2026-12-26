@@ -83,6 +83,18 @@ public partial class StringsTests {
         Assert.True(missing.Length == 0, $"Indexing error keys missing from Strings.resx: {string.Join(", ", missing)}");
     }
 
+    [Fact]
+    public void WhenListingRecreationErrors_ThenEachHasATranslatedMessage() {
+        // arrange
+        var defined = ReadResources().Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+
+        // act
+        var missing = Enum.GetValues<RecreationError>().Select(error => $"Collections_Recreate_Error_{error}").Where(key => !defined.Contains(key)).ToArray();
+
+        // assert
+        Assert.True(missing.Length == 0, $"Recreation error keys missing from Strings.resx: {string.Join(", ", missing)}");
+    }
+
     [Theory]
     [InlineData("Search_Advanced", "Pesquisa avançada")]
     [InlineData("Search_Expression", "Expressão exata")]

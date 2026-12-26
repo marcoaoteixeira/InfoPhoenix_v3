@@ -8,7 +8,7 @@
 
 table {
     width: 100%;
-    min-width: 780px;
+    min-width: 832px;
     table-layout: fixed;
     border-collapse: collapse;
 }
@@ -38,7 +38,7 @@ tbody {
 }
 
 .actions-column {
-    width: 220px;
+    width: 272px;
     text-align: right;
 }
 

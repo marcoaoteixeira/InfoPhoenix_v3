@@ -36,4 +36,17 @@ public sealed class RawDocumentFile {
 
         return new RawDocumentFile { DocumentId = documentId, FileModifiedAt = modifiedAt, Content = content.ToArray() };
     }
+
+    /// <summary>
+    ///     Writes the file back, with the bytes and the modified date that were copied. Replaces a file that is there.
+    /// </summary>
+    public async Task WriteToAsync(string path, CancellationToken cancellationToken) {
+        await using (var target = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+        await using (var compressed = new GZipStream(new MemoryStream(Content), CompressionMode.Decompress)) {
+            await compressed.CopyToAsync(target, cancellationToken);
+        }
+
+        // After the close, or the write would set the date of now.
+        File.SetLastWriteTimeUtc(path, FileModifiedAt.UtcDateTime);
+    }
 }

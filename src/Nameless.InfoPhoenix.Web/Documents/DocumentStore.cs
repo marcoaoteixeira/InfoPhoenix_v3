@@ -45,6 +45,15 @@ public sealed class DocumentStore(IDbContextFactory<InfoPhoenixDbContext> dbFact
     }
 
     /// <summary>
+    ///     The stored copy of a document; <see langword="null" /> when there is none.
+    /// </summary>
+    public async Task<RawDocumentFile?> FindCopyAsync(Guid documentId, CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        return await db.RawDocuments.AsNoTracking().SingleOrDefaultAsync(copy => copy.DocumentId == documentId, cancellationToken);
+    }
+
+    /// <summary>
     ///     Adds the copy of a document, or replaces the one there.
     /// </summary>
     public async Task SaveCopyAsync(RawDocumentFile copy, CancellationToken cancellationToken = default) {

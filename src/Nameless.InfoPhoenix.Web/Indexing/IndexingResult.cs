@@ -9,6 +9,11 @@ public sealed record IndexingResult(Guid CollectionId) {
     public bool Cancelled { get; init; }
 
     /// <summary>
+    ///     Set when the run was "Recriar documentos"; the rest is then empty.
+    /// </summary>
+    public RecreationResult? Recreation { get; init; }
+
+    /// <summary>
     ///     Files whose text was read and copy stored.
     /// </summary>
     public int Indexed { get; init; }
