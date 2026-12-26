@@ -26,20 +26,21 @@ foreach ($file in Get-ChildItem artifacts/tray -File) {
 }
 Copy-Item artifacts/tray/* artifacts/app -Recurse -Force
 
-# --packId is the folder in %LOCALAPPDATA% that is deleted on uninstall: never "InfoPhoenix", where the data is.
-dotnet vpk pack --packId Nameless.InfoPhoenix --packTitle InfoPhoenix --packAuthors 'Marco Teixeira' `
-    --packVersion $Version --packDir artifacts/app --mainExe Nameless.InfoPhoenix.Tray.exe --runtime win-x64 `
-    --icon resources/icons/application.ico --noPortable `
-    --msi --instLocation PerUser --instConclusion resources/installer/conclusion.txt `
-    --outputDir artifacts/releases
-Assert-Success
-
 # Velopack 1.2.161 writes the title in "RustAppId", and the .msi deletes %LOCALAPPDATA%\<RustAppId> on uninstall and on
 # upgrade: that is the data folder. It also deletes [INSTALLFOLDER], which is only set on installation: on uninstall it
 # would be <drive>:\InfoPhoenix, whatever is in it. The shortcuts would show "[MsiDesktopShortcutDescription]" as their
 # description.
+# The packing is inside the "try": vpk can fail after it has written the .msi, which then has none of these corrections.
 $msi = "$PWD\artifacts\releases\Nameless.InfoPhoenix-win.msi"
 try {
+    # --packId is the folder in %LOCALAPPDATA% that is deleted on uninstall: never "InfoPhoenix", where the data is.
+    dotnet vpk pack --packId Nameless.InfoPhoenix --packTitle InfoPhoenix --packAuthors 'Marco Teixeira' `
+        --packVersion $Version --packDir artifacts/app --mainExe Nameless.InfoPhoenix.Tray.exe --runtime win-x64 `
+        --icon resources/icons/application.ico --noPortable `
+        --msi --instLocation PerUser --instConclusion resources/installer/conclusion.txt `
+        --outputDir artifacts/releases
+    Assert-Success
+
     $installer = New-Object -ComObject WindowsInstaller.Installer
     $database = $installer.OpenDatabase($msi, 1)
     $database.OpenView("UPDATE ``Property`` SET ``Value`` = 'Nameless.InfoPhoenix' WHERE ``Property`` = 'RustAppId'").Execute()
@@ -61,6 +62,6 @@ catch {
     $row = $view = $database = $installer = $null
     [GC]::Collect()
     [GC]::WaitForPendingFinalizers()
-    Remove-Item $msi -Force
+    if (Test-Path $msi) { Remove-Item $msi -Force }
     throw
 }

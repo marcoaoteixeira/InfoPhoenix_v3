@@ -17,7 +17,8 @@ code of Velopack 1.2.161 or of the GitHub CLI. Nothing was installed, and no wor
 instead of the package id (source). With the title `InfoPhoenix`, the generated `.msi` has `RustAppId = InfoPhoenix` (verified): the folder with the
 database and the backups. An upgrade first removes the previous version, so it runs the same action. Velopack has already changed this for a later
 version, but 1.2.161 is the latest stable one.
-`pack.ps1` corrects the value in the `.msi`, reads it back, and, if it is wrong, deletes the `.msi` and fails (verified).
+`pack.ps1` corrects the value in the `.msi` and reads it back. If the value is wrong, or if `vpk pack` fails, it deletes the `.msi` and fails
+(verified): `vpk` moves its files one by one, so it can fail after the uncorrected `.msi` is already in `artifacts/releases`.
 **Never install an `.msi` with the title `InfoPhoenix` that was not made by `pack.ps1`.**
 
 **2. The same `.msi` deletes `<drive>:\InfoPhoenix`.** The cleanup action also deletes `[INSTALLFOLDER]`, which the `.msi` only sets when it
@@ -89,20 +90,21 @@ foreach ($file in Get-ChildItem artifacts/tray -File) {
 }
 Copy-Item artifacts/tray/* artifacts/app -Recurse -Force
 
-# --packId is the folder in %LOCALAPPDATA% that is deleted on uninstall: never "InfoPhoenix", where the data is.
-dotnet vpk pack --packId Nameless.InfoPhoenix --packTitle InfoPhoenix --packAuthors 'Marco Teixeira' `
-    --packVersion $Version --packDir artifacts/app --mainExe Nameless.InfoPhoenix.Tray.exe --runtime win-x64 `
-    --icon resources/icons/application.ico --noPortable `
-    --msi --instLocation PerUser --instConclusion resources/installer/conclusion.txt `
-    --outputDir artifacts/releases
-Assert-Success
-
 # Velopack 1.2.161 writes the title in "RustAppId", and the .msi deletes %LOCALAPPDATA%\<RustAppId> on uninstall and on
 # upgrade: that is the data folder. It also deletes [INSTALLFOLDER], which is only set on installation: on uninstall it
 # would be <drive>:\InfoPhoenix, whatever is in it. The shortcuts would show "[MsiDesktopShortcutDescription]" as their
 # description.
+# The packing is inside the "try": vpk can fail after it has written the .msi, which then has none of these corrections.
 $msi = "$PWD\artifacts\releases\Nameless.InfoPhoenix-win.msi"
 try {
+    # --packId is the folder in %LOCALAPPDATA% that is deleted on uninstall: never "InfoPhoenix", where the data is.
+    dotnet vpk pack --packId Nameless.InfoPhoenix --packTitle InfoPhoenix --packAuthors 'Marco Teixeira' `
+        --packVersion $Version --packDir artifacts/app --mainExe Nameless.InfoPhoenix.Tray.exe --runtime win-x64 `
+        --icon resources/icons/application.ico --noPortable `
+        --msi --instLocation PerUser --instConclusion resources/installer/conclusion.txt `
+        --outputDir artifacts/releases
+    Assert-Success
+
     $installer = New-Object -ComObject WindowsInstaller.Installer
     $database = $installer.OpenDatabase($msi, 1)
     $database.OpenView("UPDATE ``Property`` SET ``Value`` = 'Nameless.InfoPhoenix' WHERE ``Property`` = 'RustAppId'").Execute()
@@ -124,7 +126,7 @@ catch {
     $row = $view = $database = $installer = $null
     [GC]::Collect()
     [GC]::WaitForPendingFinalizers()
-    Remove-Item $msi -Force
+    if (Test-Path $msi) { Remove-Item $msi -Force }
     throw
 }
 ```
@@ -274,7 +276,7 @@ On this machine, without installing:
 | 1 | AC6, AC10 | Build and tests, as in `ci.yml`. | Pass. A different `vpk` version makes the test fail. |
 | 2 | AC1, AC4 | With no `artifacts/releases`: `./build/pack.ps1 -Version 0.1.0`, then `0.2.0`. | `.msi`, full and delta. `Nameless.InfoPhoenix.Web.exe` and the Tray have the version. |
 | 3 | AC7 | The property `RustAppId` in the `.msi`. Change the `UPDATE` in the script to another value, delete `artifacts/releases` (else `vpk` fails first, on the repeated version) and run it again. The same with the condition of `SetQuietDefaultInstallFolder`. | `Nameless.InfoPhoenix`. The script fails with "Uninstalling with this .msi would delete the data of the user." and leaves no `.msi`. |
-| 4 | AC3 | `./build/pack.ps1 -Version 0.1.0` after 0.2.0 (in a console, `vpk` asks; answer no). | Fails. |
+| 4 | AC3 | `./build/pack.ps1 -Version 0.1.0` after 0.2.0 (in a console, `vpk` asks; answer no). | Fails, and leaves no `.msi`: the one of 0.2.0 is removed too, and can be made again. |
 | 5 | AC2 | The script of "Check the tag" with `v1.2.3`, `1.2.3`, `V1.2.3`, `v1.2`, `v01.2.3`, `v1.2.3-beta`, and with a commit outside `main`. | Only the first passes. |
 | 6 | AC9 | `actionlint`. | No errors. |
 
@@ -286,14 +288,22 @@ After the merge, by the owner, with the tags `v0.1.0` and `v0.1.1` and a VM with
 |---|---|---|---|
 | 7 | AC1, AC3, AC4, AC8, AC9 | The run of the workflow, and the page of the release. | One release with the `.msi`, one `.nupkg` and `releases.win.json`; the notes list the pull requests. |
 | 8 | AC5, AC6 | Install the `.msi`, finish with the box ticked, open from the Start menu, then from the tray icon. | The last page shows our text. The pages have styles and working buttons. "Configurações" shows 0.1.0. |
-| 9 | AC7 | Create a collection. **Copy `%LOCALAPPDATA%\InfoPhoenix` to another folder.** With the Web open, uninstall in the Windows settings. | Windows offers to close InfoPhoenix and does it in seconds. The applications are gone; `data`, `logs` and `backups` are still there. |
+| 9 | AC7 | Create a collection. **Copy `%LOCALAPPDATA%\InfoPhoenix` to another folder.** With the Web open, uninstall in the Windows settings. | Windows offers to close InfoPhoenix and does it in about half a minute. The applications are gone; `data`, `logs` and `backups` are still there. |
 | 10 | AC7 | Install again. | The same collection. |
 | 11 | AC4 | In the same VM session, with a second tag such as `v0.1.1`: install it over `v0.1.0`, with InfoPhoenix open. | One entry in the installed programs, the same collections, and the release has a delta. |
 | 12 | AC2 | Optional: a tag `teste`; delete it after. | The run fails and there is no release. |
 
+Measured with a silent test `.msi` of another identity, corrected by the same script: the installation took 5 s, an upgrade over a running
+InfoPhoenix 41 s, and an uninstall with it running 33 s. About 26 s of these two is the Restart Manager looking for the files in use; the
+applications close in about 2 s. All test files in `%LOCALAPPDATA%\<title>\` and `<drive>:\<title>\` survived both, and nothing was left behind
+(folder, shortcuts, uninstall entry, processes).
+
 ## Risks and accepted behaviour
 
-- **Not known until check 9**: what the uninstall shows while InfoPhoenix is open. The clean exit was tried with the Restart Manager, not with an `.msi`.
+- **Not known until check 9**: what the uninstall shows with windows while InfoPhoenix is open. Only silent runs were measured.
+- Accepted: Windows asks the Tray and the Web to close at the same time, so the Tray may log "Could not ask the Web to stop; it was killed."
+  although the Web closed by itself.
+- Accepted: if another program cancels a Windows sign-out, the Tray is already closed and must be opened again.
 - With Velopack 1.2.161, installing a newer `.msi` over an older one can leave a ghost entry in the installed programs after a later uninstall
   (velopack#1004). velopack#1012 corrects it, but only in the pre-release 1.3.39. Check 11 looks for it.
 - Unsigned: Windows warns when the `.msi` is opened.
