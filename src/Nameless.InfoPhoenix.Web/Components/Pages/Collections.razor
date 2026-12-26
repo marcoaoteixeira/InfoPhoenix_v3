@@ -104,7 +104,7 @@
                                     <MudTooltip Text="@L["Collections_Recreate"]">
                                         @* Not while anything runs or waits: what the dialog says must still be true when it starts. *@
                                         <MudIconButton Icon="@Icons.Material.Filled.SettingsBackupRestore" aria-label="@L["Collections_Recreate_Label", collection.Name]"
-                                                       Disabled="deleting || current is not null || !Indexing.Waiting.IsEmpty" OnClick="() => RecreateAsync(collection)" />
+                                                       Disabled="deleting || current is not null" OnClick="args => RecreateAsync(args, collection)" />
                                     </MudTooltip>
                                     <MudTooltip Text="@L["Collections_Delete"]">
                                         <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@L["Collections_DeleteLabel", collection.Name]"
@@ -220,7 +220,12 @@
         return run.Total == 0 ? L[preparing] : L[progress, run.Done, run.Total];
     }
 
-    private async Task RecreateAsync(Collection collection) {
+    private async Task RecreateAsync(MouseEventArgs args, Collection collection) {
+        // The dialog opens only after the preview: the second click of a double click would open another one.
+        if (args.Detail > 1) {
+            return;
+        }
+
         RecreationPreview preview;
 
         // It reads the folder and the database: a failure must not break the circuit.

@@ -45,8 +45,12 @@ the rename, a closed or killed Web, and also files that were already missing bef
 
 - Flags: `FOF_SILENT | FOF_NOCONFIRMATION | FOF_ALLOWUNDO | FOF_NOERRORUI | FOF_NO_CONNECTED_ELEMENTS | FOFX_RECYCLEONDELETE` (`0x82454`). No window or prompt with normal,
   read-only, hidden, system and locked files. Works in an MTA thread, so in the thread pool.
-- `PreDeleteItem` gets `TSF_DELETE_RECYCLE_IF_POSSIBLE` (`0x80`) only when the file goes to the Recycle Bin. It was missing for a `\\localhost\C$` path and for a path above 260 characters,
+- `PreDeleteItem` gets `TSF_DELETE_RECYCLE_IF_POSSIBLE` (`0x80`) only when the file goes to the Recycle Bin. On Windows 11 it was missing for a `\\localhost\C$` path and for a path above 260 characters,
   which Windows then deletes for good **without telling**. Returning `E_ABORT` leaves the file there.
+- **The flag depends on the Windows.** On the CI runner (Windows Server 2025) `Accepts` was true for a path above 260 characters.
+- **What happened is checked too.** `PostDeleteItem` gets the item made in the Recycle Bin, and null when the file was deleted for good (documented; tried on Windows 11
+  with a normal file, a long path and a share path). Without `allowForGood`, `Delete` also throws when the file is gone and there is no item: that one file is deleted,
+  but the run stops there (`Unfinished`, also for a file without a copy, as "could not delete" would not be true). The test looks for the deleted file in the Recycle Bin.
 - So one call serves both needs. `Accepts` always returns `E_ABORT`: a dry run, about 20 ms. `Delete` returns it only when the file would be lost and the user did not confirm that.
 - Any error from `PreDeleteItem` ends the whole operation, and success codes do not skip the file: **one operation for each file**.
 - The preview asks for two files, the largest and the one with the longest name. If one is not accepted, the dialog says "para sempre".
@@ -101,7 +105,7 @@ IndexingError:    RecreationUnfinished
 
 ## Page
 
-- `MudIconButton` with `Icons.Material.Filled.SettingsBackupRestore` and a tooltip, between edit and delete. Disabled when `deleting`, or when `Current` or `Waiting` is not empty.
+- `MudIconButton` with `Icons.Material.Filled.SettingsBackupRestore` and a tooltip, between edit and delete. Disabled when `deleting`, or while a run is in progress (`Current`; collections wait only then).
 - Click → `PreviewAsync` → snackbar for an error, or `RecreateDocumentsDialog` (like `DeleteCollectionDialog`: the focus and Esc are "Cancelar") → `Recreate`. If it returns `false`, a snackbar.
 - `IndexingMessage` formats and rates the new result (`Error` or `Success`). `_announcement` works as it is.
 
@@ -169,7 +173,8 @@ collection in `\\localhost\C$\…` says "para sempre". For the owner, as it chan
 
 ## Risks
 
-- **Recycle Bin off, or file too large**: if Windows gave the flag and still deleted for good, the dialog would be wrong. Only the hand check answers that.
+- **Recycle Bin off, or file too large**: if Windows gave the flag and still deleted for good, the dialog would be wrong. The check after the deletion then stops the
+  run at the first such file; each new run can lose one more in the same way. Only the hand check answers whether that happens.
 - **Size of the Recycle Bin**: when it is full, Windows removes its oldest items. A very large collection can push out other files of the user.
 - **A change of folder after an unfinished run**: "Indexar" runs in the new folder and removes the copies of the missing documents. Accepted: the files that were not replaced
   are still in the old folder, the others are there as temporary files (and in the Recycle Bin, if it was used).

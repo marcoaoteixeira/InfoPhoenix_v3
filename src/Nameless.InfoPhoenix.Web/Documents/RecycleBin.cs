@@ -8,7 +8,7 @@ namespace Nameless.InfoPhoenix.Web.Documents;
 /// <remarks>
 ///     Windows deletes for good, without a word, a file that the Recycle Bin does not take (for example on a network
 ///     path, or above 260 characters). Only <c>IFileOperation</c> tells that before it happens, and lets it be
-///     cancelled.
+///     cancelled. It is Windows that says it, so what it says after the deletion is checked too.
 /// </remarks>
 public class RecycleBin {
     /// <summary>
@@ -18,17 +18,24 @@ public class RecycleBin {
 
     /// <summary>
     ///     Deletes the file, to the Recycle Bin when it takes it, and for good only with
-    ///     <paramref name="allowForGood" />. Throws <see cref="IOException" /> when the file is still there.
+    ///     <paramref name="allowForGood" />. Throws <see cref="IOException" /> when the file is still there, and without
+    ///     <paramref name="allowForGood" /> also when it is gone but not in the Recycle Bin.
     /// </summary>
     public virtual void Delete(string path, bool allowForGood) {
         if (!File.Exists(path)) {
             return;
         }
 
-        Run(path, new Sink(dryRun: false, allowForGood));
+        var sink = Run(path, new Sink(dryRun: false, allowForGood));
 
         if (File.Exists(path)) {
             throw new IOException($"Windows did not delete '{path}'.");
+        }
+
+        // Too late for this file, but the caller stops before the next one.
+        if (!allowForGood && !sink.Recycled) {
+            throw new IOException($"Windows deleted '{path}' for good: PostDeleteItem gave 0x{sink.Result:X8} and no item "
+                                  + "in the Recycle Bin.");
         }
     }
 
@@ -132,6 +139,11 @@ public class RecycleBin {
 
         public bool Recycles { get; private set; }
 
+        // Known after the deletion: whether there is an item in the Recycle Bin, and the HRESULT.
+        public bool Recycled { get; private set; }
+
+        public int Result { get; private set; }
+
         public int PreDeleteItem(uint flags, IntPtr item) {
             Recycles = (flags & RecycleIfPossible) != 0;
 
@@ -146,7 +158,14 @@ public class RecycleBin {
         public int PostMoveItem(uint flags, IntPtr item, IntPtr folder, IntPtr newName, int result, IntPtr created) => Ok;
         public int PreCopyItem(uint flags, IntPtr item, IntPtr folder, IntPtr newName) => Ok;
         public int PostCopyItem(uint flags, IntPtr item, IntPtr folder, IntPtr newName, int result, IntPtr created) => Ok;
-        public int PostDeleteItem(uint flags, IntPtr item, int result, IntPtr created) => Ok;
+
+        // "created" is the item in the Recycle Bin, and null when the file was deleted for good.
+        public int PostDeleteItem(uint flags, IntPtr item, int result, IntPtr created) {
+            (Recycled, Result) = (created != IntPtr.Zero, result);
+
+            return Ok;
+        }
+
         public int PreNewItem(uint flags, IntPtr folder, IntPtr newName) => Ok;
         public int PostNewItem(uint flags, IntPtr folder, IntPtr newName, IntPtr template, uint attributes, int result, IntPtr created) => Ok;
         public int UpdateProgress(uint total, uint done) => Ok;

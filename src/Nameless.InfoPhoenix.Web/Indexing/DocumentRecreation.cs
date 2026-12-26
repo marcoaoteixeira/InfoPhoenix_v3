@@ -230,7 +230,10 @@ public sealed class DocumentRecreation(
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
                 logger.LogNotDeleted(ex, file.FullName);
 
-                return new RecreationResult(done) { Error = RecreationError.NotDeleted, FileName = file.Name };
+                // Gone all the same: Windows deleted it for good, and "could not delete it" would not be true.
+                var problem = File.Exists(file.FullName) ? RecreationError.NotDeleted : RecreationError.Unfinished;
+
+                return new RecreationResult(done) { Error = problem, FileName = file.Name };
             }
         }
 
