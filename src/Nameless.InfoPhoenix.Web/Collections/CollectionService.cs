@@ -51,8 +51,12 @@ public sealed class CollectionService(CollectionStore store, IndexingService ind
 
         // Another folder has other documents. Windows paths ignore case, so a change only in case is the same folder.
         if (!string.Equals(current.DirectoryPath, fullPath, StringComparison.OrdinalIgnoreCase)) {
-            await indexing.RemoveCollectionAsync(id);
-            current.LastIndexedAt = null;
+            // The documents stay until the next run, which matches them to the new folder. Only the run and its
+            // message are about the old one.
+            await indexing.StopAsync(id);
+            indexing.Dismiss(id);
+            // A run that ended while being stopped has just saved it.
+            current.LastIndexedAt = (await store.GetAsync(id, cancellationToken))?.LastIndexedAt;
         }
 
         // Position is kept as loaded.
