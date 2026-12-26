@@ -22,6 +22,7 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Data.Sqlite" />
 		<PackageReference Include="Serilog.Sinks.File" />
+		<PackageReference Include="Velopack" />
 	</ItemGroup>
 
 	<ItemGroup>

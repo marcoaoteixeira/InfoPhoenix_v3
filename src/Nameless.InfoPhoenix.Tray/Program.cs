@@ -1,5 +1,6 @@
 using Nameless.InfoPhoenix.Tray.Logging;
 using Nameless.InfoPhoenix.Tray.Resources;
+using Velopack;
 
 namespace Nameless.InfoPhoenix.Tray;
 
@@ -12,6 +13,9 @@ internal static class Program {
     /// </summary>
     [STAThread]
     private static void Main() {
+        // First: the installer also runs the Tray with "--veloapp-*" arguments, and then this call ends the process.
+        VelopackApp.Build().Run();
+
         ApplicationConfiguration.Initialize();
 
         using var mutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var isFirstInstance);
