@@ -50,7 +50,11 @@ the rename, a closed or killed Web, and also files that were already missing bef
 - **The flag depends on the Windows.** On the CI runner (Windows Server 2025) `Accepts` was true for a path above 260 characters.
 - **What happened is checked too.** `PostDeleteItem` gets the item made in the Recycle Bin, and null when the file was deleted for good (documented; tried on Windows 11
   with a normal file, a long path and a share path). Without `allowForGood`, `Delete` also throws when the file is gone and there is no item: that one file is deleted,
-  but the run stops there (`Unfinished`, also for a file without a copy, as "could not delete" would not be true). The test looks for the deleted file in the Recycle Bin.
+  but the run stops there: `Unfinished` for a document, `DeletedForGood` for a file without a copy (all documents are back, and there is no mark). The test looks
+  for the deleted file in the Recycle Bin.
+- **After such a deletion Windows is not believed again**: `Accepts` returns false until the Web starts again (one field of the singleton `RecycleBin`; tried with a
+  copy that lets Windows delete without the flag). The next dialog says "para sempre", and with that consent the run ends. Without this, each new run would stop at
+  the next file and delete again what the run before wrote.
 - So one call serves both needs. `Accepts` always returns `E_ABORT`: a dry run, about 20 ms. `Delete` returns it only when the file would be lost and the user did not confirm that.
 - Any error from `PreDeleteItem` ends the whole operation, and success codes do not skip the file: **one operation for each file**.
 - The preview asks for two files, the largest and the one with the longest name. If one is not accepted, the dialog says "para sempre".
@@ -78,7 +82,7 @@ DocumentStore:   Task<RawDocumentFile?> FindCopyAsync(Guid documentId, …);
 DocumentReaders: bool IsDocumentName(string fileName);                // no Path.GetInvalidFileNameChars(), and Find(fileName) is not null
 
 // Indexing
-public enum RecreationError { CollectionNotFound, NotIndexed, FolderUnavailable, Outdated, CopyUnusable, NotWritten, FileInUse, Unfinished, NotDeleted, Unexpected }
+public enum RecreationError { CollectionNotFound, NotIndexed, FolderUnavailable, Outdated, CopyUnusable, NotWritten, FileInUse, Unfinished, NotDeleted, DeletedForGood, Unexpected }
 public sealed record RecreationPreview(string DirectoryPath, int ToDelete, int WithoutCopy, int Changed, bool UsesRecycleBin) { public RecreationError? Error { get; init; } }
 public sealed record RecreationResult(int Recreated) { public RecreationError? Error { get; init; } public string? FileName { get; init; } }
 
@@ -142,6 +146,7 @@ IndexingError:    RecreationUnfinished
 | `Collections_Recreate_Error_FileInUse` | Não foi possível usar “{0}”. Se ele estiver aberto em outro programa, feche-o e tente de novo. Nada foi excluído. |
 | `Collections_Recreate_Error_Unfinished` | A recriação parou em “{0}” e pode haver documentos faltando na pasta. As cópias continuam no banco de dados. Feche o arquivo, se estiver aberto, e clique em "Recriar documentos" de novo antes de indexar. |
 | `Collections_Recreate_Error_NotDeleted` | Os documentos foram recriados, mas não foi possível excluir “{0}”, que não tem cópia no banco de dados. Clique em "Recriar documentos" de novo ou exclua o arquivo você mesmo. |
+| `Collections_Recreate_Error_DeletedForGood` | Os documentos foram recriados, mas o Windows excluiu “{0}” para sempre, e não há cópia dele no banco de dados. Para guardar uma cópia dos outros arquivos, clique em "Indexar". |
 | `Collections_Recreate_Error_Unexpected` | A recriação dos documentos falhou. As cópias continuam no banco de dados. Tente de novo; os detalhes estão em "Ver logs da aplicação" > "Web". |
 | `Collections_Index_Error_RecreationUnfinished` | A última recriação dos documentos não terminou. Clique em "Recriar documentos" de novo e só depois em "Indexar". Nada foi removido da pesquisa. |
 
@@ -174,7 +179,7 @@ collection in `\\localhost\C$\…` says "para sempre". For the owner, as it chan
 ## Risks
 
 - **Recycle Bin off, or file too large**: if Windows gave the flag and still deleted for good, the dialog would be wrong. The check after the deletion then stops the
-  run at the first such file; each new run can lose one more in the same way. Only the hand check answers whether that happens.
+  run at the first such file, and the next dialog says "para sempre": one file for each start of the Web. Only the hand check answers whether that happens.
 - **Size of the Recycle Bin**: when it is full, Windows removes its oldest items. A very large collection can push out other files of the user.
 - **A change of folder after an unfinished run**: "Indexar" runs in the new folder and removes the copies of the missing documents. Accepted: the files that were not replaced
   are still in the old folder, the others are there as temporary files (and in the Recycle Bin, if it was used).

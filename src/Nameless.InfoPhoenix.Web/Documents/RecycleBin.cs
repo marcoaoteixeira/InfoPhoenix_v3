@@ -11,10 +11,15 @@ namespace Nameless.InfoPhoenix.Web.Documents;
 ///     cancelled. It is Windows that says it, so what it says after the deletion is checked too.
 /// </remarks>
 public class RecycleBin {
+    // Windows said that a file would be recycled and deleted it for good: from then on it is not believed, until the
+    // Web starts again. Volatile: a run writes it, and a preview reads it on another thread.
+    private volatile bool _isUnreliable;
+
     /// <summary>
-    ///     Whether the file would go to the Recycle Bin. Deletes nothing.
+    ///     Whether the file would go to the Recycle Bin. Deletes nothing. Always <see langword="false" /> after a
+    ///     <see cref="Delete" /> that lost a file.
     /// </summary>
-    public virtual bool Accepts(string path) => Run(path, new Sink(dryRun: true, allowForGood: false)).Recycles;
+    public virtual bool Accepts(string path) => !_isUnreliable && Run(path, new Sink(dryRun: true, allowForGood: false)).Recycles;
 
     /// <summary>
     ///     Deletes the file, to the Recycle Bin when it takes it, and for good only with
@@ -34,6 +39,8 @@ public class RecycleBin {
 
         // Too late for this file, but the caller stops before the next one.
         if (!allowForGood && !sink.Recycled) {
+            _isUnreliable = true;
+
             throw new IOException($"Windows deleted '{path}' for good: PostDeleteItem gave 0x{sink.Result:X8} and no item "
                                   + "in the Recycle Bin.");
         }

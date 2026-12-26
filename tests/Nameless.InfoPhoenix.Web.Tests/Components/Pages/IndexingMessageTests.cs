@@ -106,6 +106,8 @@ public class IndexingMessageTests(InfoPhoenixWebFactory factory) : IClassFixture
                 "A recriação parou em “um.txt” e pode haver documentos faltando na pasta. As cópias continuam no banco de dados. Feche o arquivo, se estiver aberto, e clique em \"Recriar documentos\" de novo antes de indexar.")]
     [InlineData(3, RecreationError.NotDeleted, Severity.Error,
                 "Os documentos foram recriados, mas não foi possível excluir “um.txt”, que não tem cópia no banco de dados. Clique em \"Recriar documentos\" de novo ou exclua o arquivo você mesmo.")]
+    [InlineData(3, RecreationError.DeletedForGood, Severity.Error,
+                "Os documentos foram recriados, mas o Windows excluiu “um.txt” para sempre, e não há cópia dele no banco de dados. Para guardar uma cópia dos outros arquivos, clique em \"Indexar\".")]
     [InlineData(0, RecreationError.Unexpected, Severity.Error,
                 "A recriação dos documentos falhou. As cópias continuam no banco de dados. Tente de novo; os detalhes estão em \"Ver logs da aplicação\" > \"Web\".")]
     public void WhenARecreationEnds_ThenTheMessageSaysHow(int recreated, RecreationError? error, Severity severity, string text) {

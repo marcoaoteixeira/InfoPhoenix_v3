@@ -15,11 +15,11 @@ public sealed class RecycleBinTests : IDisposable {
     [Fact]
     public void WhenDeletingWithoutForGood_ThenTheFileStaysOrIsInTheRecycleBin() {
         // arrange
-        var normal = Write(_folder, "infophoenix-teste-lixeira.ipt");
-        var locked = Write(_folder, "infophoenix-teste-em-uso.ipt");
+        var normal = Write(_folder, "infophoenix-teste-lixeira.infophoenix-teste");
+        var locked = Write(_folder, "infophoenix-teste-em-uso.infophoenix-teste");
         // Above 260 characters some versions of Windows have no Recycle Bin, and delete for good without a word.
         var deep = Directory.CreateDirectory(Path.Combine(_folder, new string('a', 130), new string('b', 130))).FullName;
-        var tooLong = Write(deep, "infophoenix-teste-caminho-longo.ipt");
+        var tooLong = Write(deep, "infophoenix-teste-caminho-longo.infophoenix-teste");
 
         // act & assert
         using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None)) {
@@ -50,7 +50,7 @@ public sealed class RecycleBinTests : IDisposable {
         _sut.Delete(path, allowForGood: false);
 
         Assert.False(File.Exists(path));
-        Assert.True(Directory.GetFiles(recycleBin, "$R*.ipt").Any(file => File.ReadAllText(file) == text),
+        Assert.True(Directory.GetFiles(recycleBin, "$R*.infophoenix-teste").Any(file => File.ReadAllText(file) == text),
                     $"'{path}' is not in the Recycle Bin, though Delete did not say so.");
     }
 
