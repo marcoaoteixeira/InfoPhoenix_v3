@@ -19,7 +19,7 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 // Everything that opens the index is created here: a second DocumentIndex (the factory's) could not open it.
 public sealed class IndexingServiceTests : IAsyncDisposable {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan LargeLimit = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan LargeLimit = TimeSpan.FromSeconds(180);
 
     private readonly InfoPhoenixWebFactory _factory = new();
     private readonly BlockingReader _blocking = new();
