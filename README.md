@@ -5,7 +5,9 @@ Esse é o repositório de código do InfoPhoenix, uma nova implementação do an
 
 ## Release Atual :floppy_disk:
 
-* TBD
+* [Releases](https://github.com/marcoaoteixeira/InfoPhoenix/releases)
+
+O instalador `.msi` não exige permissão de administrador nem o .NET instalado.
 
 ## Tecnologia :computer:
 
@@ -25,6 +27,7 @@ Principais tecnologias utilizadas:
 * PdfPig para leitura de arquivos `.pdf`
 * Microsoft Word instalado, para leitura de arquivos `.doc` e `.rtf`
 * Serilog para os logs
+* Velopack para o instalador
 * xUnit para testes
 
 ## Contribuições :raising_hand:

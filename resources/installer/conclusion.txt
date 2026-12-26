@@ -1,0 +1,3 @@
+O InfoPhoenix foi instalado.
+
+Ele fica na área de notificação do Windows, perto do relógio. Clique duas vezes no ícone para abrir.

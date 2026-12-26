@@ -18,7 +18,6 @@
 
 	<!-- All projects must include these properties. -->
 	<PropertyGroup>
-		<AssemblyVersion>1.0.0</AssemblyVersion>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<IsPackable>False</IsPackable>
 		<LangVersion>latest</LangVersion>

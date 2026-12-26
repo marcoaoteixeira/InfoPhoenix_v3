@@ -17,7 +17,7 @@ internal sealed record RestoredFiles(IReadOnlyList<string> NotRecreated, IReadOn
 /// </summary>
 internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout = null, TimeSpan? stopTimeout = null)
     : IDisposable {
-    // Contract with the Web: an older Tray may drive a newer Web, so this must not change.
+    // Contract with the Web, which writes this line.
     private const string UrlPrefix = "INFOPHOENIX_URL=";
 
     private readonly TimeSpan _startupTimeout = startupTimeout ?? TimeSpan.FromSeconds(30);

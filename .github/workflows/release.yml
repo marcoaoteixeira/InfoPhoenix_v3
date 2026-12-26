@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags: ['**'] # every tag, so that a wrong one fails instead of doing nothing
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: Build, test and pack
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the history of main, to look for the commit of the tag
+          persist-credentials: false
+
+      - name: Check the tag
+        id: tag
+        run: |
+          if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$') {
+            throw 'The tag is not v<major>.<minor>.<patch>.'
+          }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'The commit of the tag is not in main.' }
+          "version=$($env:GITHUB_REF_NAME.Substring(1))" >> $env:GITHUB_OUTPUT
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore InfoPhoenix.slnx
+
+      - name: Build
+        run: dotnet build InfoPhoenix.slnx -c Release --no-restore
+
+      - name: Test
+        run: dotnet test --solution InfoPhoenix.slnx -c Release --no-build
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      # For the delta package. The first release has no previous one: the command only warns.
+      - name: Download the previous release
+        run: dotnet vpk download github --repoUrl "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" --outputDir artifacts/releases
+        env:
+          VPK_TOKEN: ${{ github.token }}
+
+      - name: Pack
+        shell: powershell # as on a developer machine
+        run: ./build/pack.ps1 -Version ${{ steps.tag.outputs.version }}
+
+      - name: Upload the files of the release
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          # No Setup.exe, and no package of the previous release.
+          path: |
+            artifacts/releases/*.msi
+            artifacts/releases/*-${{ steps.tag.outputs.version }}-*.nupkg
+            artifacts/releases/releases.win.json
+
+  # Runs only when everything above worked, and it is the only job that can write.
+  release:
+    name: Create the release
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the files of the release
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      # The release stays a draft until every file is uploaded.
+      - name: Create the release
+        run: >
+          gh release create "$GITHUB_REF_NAME" *.msi *.nupkg releases.win.json
+          --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

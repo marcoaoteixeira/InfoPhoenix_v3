@@ -33,6 +33,11 @@
 		<PackageVersion Include="Lucene.Net.QueryParser" Version="4.8.0-beta00018" />
 	</ItemGroup>
 
+	<!-- Installer: keep the "vpk" tool on the same version -->
+	<ItemGroup>
+		<PackageVersion Include="Velopack" Version="1.2.161" />
+	</ItemGroup>
+
 	<!-- Testing -->
 	<ItemGroup>
 		<PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />

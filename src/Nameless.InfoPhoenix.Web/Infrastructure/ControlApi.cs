@@ -8,7 +8,7 @@ using Nameless.InfoPhoenix.Web.Indexing;
 namespace Nameless.InfoPhoenix.Web.Infrastructure;
 
 /// <summary>
-///     Control channel of the Tray. It must stay backward compatible: an older Tray may drive a newer Web.
+///     Control channel of the Tray.
 /// </summary>
 internal static class ControlApi {
     /// <summary>

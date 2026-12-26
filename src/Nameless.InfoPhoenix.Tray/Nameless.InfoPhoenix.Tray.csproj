@@ -7,6 +7,7 @@
 		<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
 		<RootNamespace>Nameless.InfoPhoenix.Tray</RootNamespace>
 		<NeutralLanguage>pt-BR</NeutralLanguage>
+		<SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
 		<ApplicationIcon>..\..\resources\icons\application.ico</ApplicationIcon>
 	</PropertyGroup>
 
@@ -22,6 +23,7 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Data.Sqlite" />
 		<PackageReference Include="Serilog.Sinks.File" />
+		<PackageReference Include="Velopack" />
 	</ItemGroup>
 
 	<ItemGroup>
