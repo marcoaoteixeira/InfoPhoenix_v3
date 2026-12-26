@@ -32,6 +32,7 @@ jobs:
         id: files
         run: |
           files=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+            .config \
             .github/workflows \
             resources/icons \
             resources/libs \
