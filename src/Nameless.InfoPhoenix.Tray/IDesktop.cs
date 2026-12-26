@@ -10,6 +10,16 @@ internal interface IDesktop {
     string? ChooseFolder(string title, string initialFolder);
 
     /// <summary>
+    ///     Asks for a file that exists; <c>null</c> when the user cancels.
+    /// </summary>
+    string? ChooseFile(string title, string filter, string initialFolder);
+
+    /// <summary>
+    ///     Asks before something that replaces data; <c>false</c> unless the user chooses "OK".
+    /// </summary>
+    bool Confirm(string text);
+
+    /// <summary>
     ///     Shows a message in front of the other windows and waits until it is closed.
     /// </summary>
     void ShowMessage(string text, MessageBoxIcon icon);

@@ -103,6 +103,7 @@ internal sealed record RestoredFiles(IReadOnlyList<string> NotRecreated, IReadOn
 
 - `RunAlone(operation, failedText)`: disables the menu, calls `Undo`, runs the operation, shows its message, enables the menu, restores the icon, opens the page when the operation says so. The general `catch` is here.
 - `RestartWebAsync(...)`: starts the Web if it was running, and adds `Backup_PagesReopen` or `Backup_WebNotRestarted` to the message.
+- "Abrir InfoPhoenix" also disables the menu while the message of `Undo` is open: without that, a restore chosen there would have the Web started in the middle of it.
 
 After a success the page always opens, and `Backup_PagesReopen` is added only if the Web was running before. After a failure in step 1 nothing opens: the pages still work.
 If `Undo` fails, the Web does not start and the message is `Restore_UndoFailed`; the next "Abrir InfoPhoenix" tries again.

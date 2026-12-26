@@ -28,4 +28,48 @@ Verifique se há espaço livre e se você tem permissão para gravar na pasta es
   <data name="Backup_NothingToBackUp" xml:space="preserve"><value>Ainda não há banco de dados para fazer backup.</value></data>
   <data name="Backup_PagesReopen" xml:space="preserve"><value>As páginas do InfoPhoenix que estavam abertas pararam de funcionar. Uma nova página será aberta ao fechar esta mensagem.</value></data>
   <data name="Backup_WebNotRestarted" xml:space="preserve"><value>O InfoPhoenix não pôde ser iniciado novamente. Use "Abrir InfoPhoenix" para tentar de novo.</value></data>
+  <data name="Tray_Restore" xml:space="preserve"><value>Restaurar banco de dados</value></data>
+  <data name="Restore_ChooseFile" xml:space="preserve"><value>Escolha o backup para restaurar</value></data>
+  <data name="Restore_FileFilter" xml:space="preserve"><value>Backup do InfoPhoenix (*.bkp)|*.bkp</value></data>
+  <data name="Restore_Confirm" xml:space="preserve"><value>Restaurar este backup?
+
+{0}
+
+As coleções e os documentos atuais do InfoPhoenix serão substituídos pelos do backup. Antes disso, uma cópia dos dados atuais será salva na pasta "backups".
+
+Os documentos que faltarem nas pastas das coleções serão criados. Arquivos que já existem não mudam.</value></data>
+  <data name="Restore_InProgress" xml:space="preserve"><value>Restaurando o banco de dados. Isto pode levar alguns minutos. Uma mensagem avisará quando terminar.</value></data>
+  <data name="Restore_InProgressIcon" xml:space="preserve"><value>InfoPhoenix – restaurando backup</value></data>
+  <data name="Restore_Succeeded" xml:space="preserve"><value>Restauração concluída. As coleções e os documentos são os do backup.
+
+Indexe as coleções de novo: até lá, a pesquisa não encontra os documentos.</value></data>
+  <data name="Restore_NotRecreated" xml:space="preserve"><value>Não foi possível criar todos os documentos na pasta destas coleções:
+{0}
+
+Antes de indexar cada uma delas, corrija a pasta e clique em "Recriar documentos". Só depois clique em "Indexar": indexar antes remove do banco de dados os documentos que faltam na pasta.</value></data>
+  <data name="Restore_WithoutCopy" xml:space="preserve"><value>Estas coleções têm documentos que faltam na pasta e não têm cópia no backup:
+{0}
+
+Se você ainda tiver esses arquivos, coloque-os na pasta logo antes de clicar em "Indexar".</value></data>
+  <data name="Restore_InBothLists" xml:space="preserve"><value>As que estão nas duas listas não aceitam "Recriar documentos": corrija a pasta delas e restaure este backup outra vez, antes de indexar.</value></data>
+  <data name="Restore_More" xml:space="preserve"><value>e mais {0}</value></data>
+  <data name="Restore_NotUsable" xml:space="preserve"><value>O arquivo escolhido não é um banco de dados do InfoPhoenix ou está danificado. Nada foi alterado.</value></data>
+  <data name="Restore_NotCopied" xml:space="preserve"><value>Não foi possível copiar o backup escolhido. Nada foi alterado.
+
+Verifique se há espaço livre e se você tem acesso ao arquivo. Os detalhes estão em "Ver logs da aplicação", "Tray".</value></data>
+  <data name="Restore_NotSaved" xml:space="preserve"><value>O backup não foi restaurado, porque não foi possível salvar antes uma cópia dos dados atuais na pasta "backups". Nada foi alterado.
+
+Verifique se há espaço livre. Os detalhes estão em "Ver logs da aplicação", "Tray".</value></data>
+  <data name="Restore_NewerVersion" xml:space="preserve"><value>Este backup foi feito por uma versão mais nova do InfoPhoenix. Atualize o InfoPhoenix e tente de novo.
+
+O InfoPhoenix voltou ao estado de antes da restauração.</value></data>
+  <data name="Restore_Failed" xml:space="preserve"><value>Não foi possível restaurar o backup: o InfoPhoenix não funcionou com ele.
+
+O InfoPhoenix voltou ao estado de antes da restauração. Os detalhes estão em "Ver logs da aplicação".</value></data>
+  <data name="Restore_Undone" xml:space="preserve"><value>A última restauração foi interrompida e desfeita: o InfoPhoenix voltou ao estado de antes dela. Os documentos que ela já tinha criado nas pastas continuam lá.
+
+Para restaurar, use "Restaurar banco de dados" outra vez. Se a pesquisa não encontrar documentos, indexe as coleções de novo.</value></data>
+  <data name="Restore_UndoFailed" xml:space="preserve"><value>A restauração falhou, e ainda não foi possível voltar aos dados de antes dela. O InfoPhoenix tentará de novo quando você clicar em "Abrir InfoPhoenix".
+
+Os detalhes estão em "Ver logs da aplicação", "Tray".</value></data>
 </root>

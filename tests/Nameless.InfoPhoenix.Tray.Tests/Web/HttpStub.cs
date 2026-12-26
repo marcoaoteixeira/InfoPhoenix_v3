@@ -37,6 +37,44 @@ internal sealed class HttpStub : IDisposable {
         return string.Join('\n', request);
     }
 
+    /// <summary>
+    ///     Answers every request, one at a time, with what <paramref name="answer"/> says for its request line, until
+    ///     this stub is disposed.
+    /// </summary>
+    public async Task ServeAsync(Func<string, Task<(string Status, string Body)>> answer) {
+        while (true) {
+            TcpClient client;
+
+            try {
+                client = await _listener.AcceptTcpClientAsync();
+            }
+            catch (Exception exception) when (exception is SocketException or ObjectDisposedException or InvalidOperationException) {
+                return;
+            }
+
+            using (client) {
+                await using var stream = client.GetStream();
+                using var reader = new StreamReader(stream, leaveOpen: true);
+                var line = await reader.ReadLineAsync();
+
+                while (await reader.ReadLineAsync() is { Length: > 0 }) {
+                }
+
+                var (status, body) = await answer(line!);
+
+                try {
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                        $"HTTP/1.1 {status}\r\nContent-Type: application/json\r\n" +
+                        $"Content-Length: {Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n\r\n"));
+                    await stream.WriteAsync(Encoding.UTF8.GetBytes(body));
+                }
+                catch (IOException) {
+                    // The caller is gone.
+                }
+            }
+        }
+    }
+
     public void Dispose() {
         _listener.Dispose();
     }

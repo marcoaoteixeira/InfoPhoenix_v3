@@ -43,4 +43,40 @@ internal static class Strings {
     public static string BackupPagesReopen => Manager.GetString("Backup_PagesReopen")!;
 
     public static string BackupWebNotRestarted => Manager.GetString("Backup_WebNotRestarted")!;
+
+    public static string TrayRestore => Manager.GetString("Tray_Restore")!;
+
+    public static string RestoreChooseFile => Manager.GetString("Restore_ChooseFile")!;
+
+    public static string RestoreFileFilter => Manager.GetString("Restore_FileFilter")!;
+
+    public static string RestoreConfirm => Manager.GetString("Restore_Confirm")!;
+
+    public static string RestoreInProgress => Manager.GetString("Restore_InProgress")!;
+
+    public static string RestoreInProgressIcon => Manager.GetString("Restore_InProgressIcon")!;
+
+    public static string RestoreSucceeded => Manager.GetString("Restore_Succeeded")!;
+
+    public static string RestoreNotRecreated => Manager.GetString("Restore_NotRecreated")!;
+
+    public static string RestoreWithoutCopy => Manager.GetString("Restore_WithoutCopy")!;
+
+    public static string RestoreInBothLists => Manager.GetString("Restore_InBothLists")!;
+
+    public static string RestoreMore => Manager.GetString("Restore_More")!;
+
+    public static string RestoreNotUsable => Manager.GetString("Restore_NotUsable")!;
+
+    public static string RestoreNotCopied => Manager.GetString("Restore_NotCopied")!;
+
+    public static string RestoreNotSaved => Manager.GetString("Restore_NotSaved")!;
+
+    public static string RestoreNewerVersion => Manager.GetString("Restore_NewerVersion")!;
+
+    public static string RestoreFailed => Manager.GetString("Restore_Failed")!;
+
+    public static string RestoreUndone => Manager.GetString("Restore_Undone")!;
+
+    public static string RestoreUndoFailed => Manager.GetString("Restore_UndoFailed")!;
 }

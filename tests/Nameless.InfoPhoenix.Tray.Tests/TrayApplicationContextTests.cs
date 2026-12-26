@@ -8,7 +8,7 @@ using Serilog.Core;
 
 namespace Nameless.InfoPhoenix.Tray;
 
-public sealed class TrayApplicationContextTests : IDisposable {
+public sealed partial class TrayApplicationContextTests : IDisposable {
     // Never the folders of the user, and never the real desktop.
     private const string NothingListens = "echo INFOPHOENIX_URL=http://127.0.0.1:1";
 
@@ -41,6 +41,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
     }
 
     public void Dispose() {
+        _stub.Dispose();
         _logger.Dispose();
 
         if (Directory.Exists(_directory)) {
@@ -77,6 +78,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
                           },
                           item => Assert.IsType<ToolStripSeparator>(item),
                           item => Assert.Equal("Fazer backup do banco de dados", item.Text),
+                          item => Assert.Equal("Restaurar banco de dados", item.Text),
                           item => Assert.IsType<ToolStripSeparator>(item),
                           item => Assert.Equal("Fechar", item.Text));
     }
