@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Globalization;
 using System.Net;
+using Microsoft.Win32;
 using Nameless.InfoPhoenix.Tray.Data;
 using Nameless.InfoPhoenix.Tray.Logging;
 using Nameless.InfoPhoenix.Tray.Resources;
@@ -58,6 +59,8 @@ internal sealed class TrayApplicationContext : ApplicationContext {
                 OpenWeb();
             }
         };
+
+        SystemEvents.SessionEnding += OnSessionEnding;
     }
 
     protected override void ExitThreadCore() {
@@ -68,6 +71,8 @@ internal sealed class TrayApplicationContext : ApplicationContext {
 
     protected override void Dispose(bool disposing) {
         if (disposing) {
+            // The event is static: without this, it would keep the context alive.
+            SystemEvents.SessionEnding -= OnSessionEnding;
             _notifyIcon.ContextMenuStrip?.Dispose();
             _notifyIcon.Dispose();
             _webProcess.Dispose();
@@ -81,6 +86,11 @@ internal sealed class TrayApplicationContext : ApplicationContext {
                            ?? throw new InvalidOperationException($"Embedded resource '{IconResourceName}' not found.");
 
         return new Icon(stream);
+    }
+
+    // Also raised when the installer asks the Tray to close: without it, Windows waits 30 seconds for the Tray.
+    private void OnSessionEnding(object sender, SessionEndingEventArgs e) {
+        Close();
     }
 
     // Event handler: nothing awaits it, and the Tray must end whatever happens to the Web.
