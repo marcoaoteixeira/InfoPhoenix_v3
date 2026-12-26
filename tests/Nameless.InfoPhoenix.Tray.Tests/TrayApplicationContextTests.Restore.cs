@@ -12,8 +12,10 @@ public sealed partial class TrayApplicationContextTests {
 
     private const string NotRecreatedText =
         "\n\nNão foi possível criar todos os documentos na pasta destas coleções:\n{0}\n\nAntes de indexar cada uma " +
-        "delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Indexar " +
-        "antes remove do banco de dados os documentos que faltam na pasta.";
+        "delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Se essa " +
+        "pasta não puder mais ser usada neste computador, mude a pasta da coleção para uma pasta vazia e clique em " +
+        "\"Recriar documentos\" (isso não vale para as coleções que também estão na lista de documentos sem cópia). " +
+        "Indexar antes remove do banco de dados os documentos que faltam na pasta.";
 
     private const string WithoutCopyText =
         "\n\nEstas coleções têm documentos que faltam na pasta e não têm cópia no backup:\n{0}\n\nSe você ainda tiver " +

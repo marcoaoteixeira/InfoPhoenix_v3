@@ -123,7 +123,7 @@ If `Undo` fails, the Web does not start and the message is `Restore_UndoFailed`;
 | `Restore_InProgress` (balloon) | Restaurando o banco de dados. Isto pode levar alguns minutos. Uma mensagem avisará quando terminar. |
 | `Restore_InProgressIcon` | InfoPhoenix – restaurando backup |
 | `Restore_Succeeded` | Restauração concluída. As coleções e os documentos são os do backup.⏎⏎Indexe as coleções de novo: até lá, a pesquisa não encontra os documentos. |
-| `Restore_NotRecreated` | Não foi possível criar todos os documentos na pasta destas coleções:⏎{0}⏎⏎Antes de indexar cada uma delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Indexar antes remove do banco de dados os documentos que faltam na pasta. |
+| `Restore_NotRecreated` | Não foi possível criar todos os documentos na pasta destas coleções:⏎{0}⏎⏎Antes de indexar cada uma delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Se essa pasta não puder mais ser usada neste computador, mude a pasta da coleção para uma pasta vazia e clique em "Recriar documentos" (isso não vale para as coleções que também estão na lista de documentos sem cópia). Indexar antes remove do banco de dados os documentos que faltam na pasta. |
 | `Restore_WithoutCopy` | Estas coleções têm documentos que faltam na pasta e não têm cópia no backup:⏎{0}⏎⏎Se você ainda tiver esses arquivos, coloque-os na pasta logo antes de clicar em "Indexar". |
 | `Restore_More` | e mais {0} |
 | `Restore_NotUsable` | O arquivo escolhido não é um banco de dados do InfoPhoenix ou está danificado. Nada foi alterado. |
@@ -174,7 +174,9 @@ hundreds of documents, then open it; cancel; double-click meanwhile; "Indexar to
 - **Start limit of 30 s** in `WebProcess`: a future migration that rewrites a large database would end as `Restore_Failed`. Nothing is lost.
 - **"Indexar todas" right after a restore with failures**: in a folder that exists but could not be written, it removes the copies of the missing documents. The message says so, and the `.bkp` still has them.
 - **"Recriar documentos" after a restore with failures**: when the folder comes back with its files, it would replace those changed since the backup and delete those that are not in it. So the message does not
-  send the user there; it says to restore the same backup again, which only creates the missing files.
+  send the user there for a folder that can be corrected; it says to restore the same backup again, which only creates the missing files.
+  For a folder that cannot be used on this computer (a new one without that drive), restoring again brings back the same path. There the message says to choose an empty folder and use "Recriar documentos",
+  which deletes nothing in it. It excludes the collections of the second list, which "Recriar documentos" refuses.
 - Each restore leaves one more `.bkp` in `backups`. Automatic removal is out of the scope of the epic.
 
 ## Decisions of the owner and of QA
@@ -182,5 +184,6 @@ hundreds of documents, then open it; cancel; double-click meanwhile; "Indexar to
 - "Recriar documentos" (#65) does not change: a document that has neither a copy nor a file still makes it refuse the collection.
 - The message for the collections that could not be recreated says to correct the folder and restore the same backup again, before indexing. This replaces the acceptance criterion of the ticket, "click
   Recriar documentos and only then Indexar".
+  A folder that cannot be used again on this computer is the exception: change it to an empty one and use "Recriar documentos".
 
 No ADR: no new package, schema or external system. The project records its decisions in the plans.

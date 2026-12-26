@@ -46,7 +46,7 @@ Indexe as coleções de novo: até lá, a pesquisa não encontra os documentos.<
   <data name="Restore_NotRecreated" xml:space="preserve"><value>Não foi possível criar todos os documentos na pasta destas coleções:
 {0}
 
-Antes de indexar cada uma delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Indexar antes remove do banco de dados os documentos que faltam na pasta.</value></data>
+Antes de indexar cada uma delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Se essa pasta não puder mais ser usada neste computador, mude a pasta da coleção para uma pasta vazia e clique em "Recriar documentos" (isso não vale para as coleções que também estão na lista de documentos sem cópia). Indexar antes remove do banco de dados os documentos que faltam na pasta.</value></data>
   <data name="Restore_WithoutCopy" xml:space="preserve"><value>Estas coleções têm documentos que faltam na pasta e não têm cópia no backup:
 {0}
 

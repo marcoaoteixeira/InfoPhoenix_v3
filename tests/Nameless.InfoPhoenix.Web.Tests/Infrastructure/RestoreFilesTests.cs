@@ -218,6 +218,34 @@ public sealed class RestoreFilesTests : IAsyncDisposable {
         Assert.Null(indexing.Results[id].Error);
     }
 
+    // What the message says for a folder that this computer cannot have, such as one on a drive that is not there.
+    [Fact]
+    public async Task WhenTheFolderCannotBeUsedAgain_ThenAnEmptyOneAndRecriarDocumentosBringEverythingBack() {
+        // arrange
+        Assert.False(Directory.Exists(@"Q:\"), "This test needs a drive that does not exist.");
+        var (id, _) = await AddCollectionAsync("a", @"Q:\InfoPhoenix.Tests");
+        var documents = new[] { await AddDocumentAsync("a", "um.txt", "abacaxi"), await AddDocumentAsync("a", "dois.txt", "banana") };
+        var restored = await RestoreAsync();
+        var folder = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "new")).FullName;
+        var indexing = _web.Services.GetRequiredService<IndexingService>();
+
+        // act: as the dialog of the collection and the page do
+        Assert.True((await _web.Services.GetRequiredService<CollectionService>().UpdateAsync(id, "a", folder, Ct)).Succeeded);
+        var preview = await _web.Services.GetRequiredService<DocumentRecreation>().PreviewAsync(id, Ct);
+        Assert.True(indexing.Recreate(id, preview));
+        var recreated = (await WaitForAsync(indexing, id)).Recreation;
+        indexing.Start(id);
+        var indexed = await WaitForAsync(indexing, id);
+
+        // assert
+        Assert.Equal(("a", ""), restored);
+        Assert.Equal(0, preview.ToDelete);
+        Assert.Equal(new RecreationResult(2), recreated);
+        Assert.Null(indexed.Error);
+        Assert.Equal(documents.Order(), (await _documents.ListAsync(id, Ct)).Select(row => row.Id).Order());
+        Assert.Equal("abacaxi", File.ReadAllText(Path.Combine(folder, "um.txt")));
+    }
+
     [Fact]
     public async Task ThenTheSearchIsEmptyUntilTheCollectionsAreIndexedAgain() {
         // arrange
@@ -285,6 +313,16 @@ public sealed class RestoreFilesTests : IAsyncDisposable {
         Assert.False(Directory.Exists(folder));
         Assert.Single(_index.Search("abacaxi", 10)!);
         Assert.Equal(Date, (await _collections.GetAsync(id, Ct))!.LastIndexedAt);
+    }
+
+    private static async Task<IndexingResult> WaitForAsync(IndexingService indexing, Guid id) {
+        IndexingResult? result;
+
+        while (!indexing.Results.TryGetValue(id, out result) || indexing.Current is not null) {
+            await Task.Delay(20, Ct);
+        }
+
+        return result;
     }
 
     private async Task<(string NotRecreated, string WithoutCopy)> RestoreAsync() {
