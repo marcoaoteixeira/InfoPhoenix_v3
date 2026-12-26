@@ -12,6 +12,8 @@ public sealed class TrayApplicationContextTests : IDisposable {
     // Never the folders of the user, and never the real desktop.
     private const string NothingListens = "echo INFOPHOENIX_URL=http://127.0.0.1:1";
 
+    private const string SlowStart = "ping -n 3 127.0.0.1 >nul";
+
     private const string SuccessText =
         "Backup concluído.\n\n{0}\n\nEste arquivo contém os seus documentos, sem proteção: quem tiver acesso a ele " +
         "pode ler todos. Guarde-o em um lugar seguro.";
@@ -89,6 +91,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
 
         // assert
         Assert.Contains("Win32Exception", ReadTrayLog(), StringComparison.Ordinal);
+        Assert.Equal([("Não foi possível abrir o InfoPhoenix.", ToolTipIcon.Error)], _desktop.Balloons);
     }
 
     [Theory]
@@ -105,6 +108,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
 
         // assert
         Assert.Contains($"No log file with prefix {prefix} to open.", ReadTrayLog(), StringComparison.Ordinal);
+        Assert.Equal([("Ainda não há arquivo de log.", ToolTipIcon.Info)], _desktop.Balloons);
     }
 
     [Fact]
@@ -234,6 +238,8 @@ public sealed class TrayApplicationContextTests : IDisposable {
                      _desktop.Messages);
         Assert.Equal(0, fake.Starts);
         Assert.Empty(_desktop.Opened);
+        Assert.Equal([("Fazendo backup do banco de dados. Uma mensagem avisará quando terminar.", ToolTipIcon.Info)],
+                     _desktop.Balloons);
         Assert.Contains($"Database backed up to {path}", ReadTrayLog(), StringComparison.Ordinal);
         AssertIdle(context);
     }
@@ -385,6 +391,43 @@ public sealed class TrayApplicationContextTests : IDisposable {
         Assert.Empty(_desktop.Opened);
         Assert.False(exited);
         Assert.True(NotifyIconOf(context).Visible);
+    }
+
+    [Fact]
+    public void BackUp_WhileTheWebIsStarting_ThenOnlyTheNewPageOpens() {
+        // arrange
+        CreateDatabase();
+        using var fake = new FakeWeb(SlowStart, NothingListens, FakeWeb.Wait);
+        using var context = CreateContext(fake.ExecutablePath);
+        _desktop.ChooseFolderResult = folder => folder;
+        Click(context, "Abrir InfoPhoenix");
+
+        // act
+        BackUp(context);
+
+        // assert
+        Assert.Single(_desktop.Opened);
+    }
+
+    [Fact]
+    public void BackUp_WhenCancelledAfterTheWebFinishedStarting_ThenItsPageOpens() {
+        // arrange: the Web finishes starting while the dialog is open
+        CreateDatabase();
+        using var fake = new FakeWeb(SlowStart, NothingListens, FakeWeb.Wait);
+        using var context = CreateContext(fake.ExecutablePath);
+        _desktop.ChooseFolderResult = _ => {
+            PumpUntil(() => _desktop.Opened.Count == 1);
+
+            return null;
+        };
+        Click(context, "Abrir InfoPhoenix");
+
+        // act
+        Click(context, "Fazer backup do banco de dados");
+
+        // assert
+        Assert.Single(_desktop.Opened);
+        Assert.Empty(_desktop.Messages);
     }
 
     // The test thread has no message loop: this runs what was posted to it, such as the code after an await.
