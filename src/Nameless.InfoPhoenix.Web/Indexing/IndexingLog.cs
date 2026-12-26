@@ -4,8 +4,11 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 ///     Source-generated log messages of <see cref="IndexingService" />. Paths are logged, document text never.
 /// </summary>
 internal static partial class IndexingLog {
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read {FilePath}.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the text of {FilePath}.")]
     public static partial void LogUnreadableFile(this ILogger logger, Exception exception, string filePath);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not store a copy of {FilePath}.")]
+    public static partial void LogUncopiedFile(this ILogger logger, Exception exception, string filePath);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not list the folder {DirectoryPath}.")]
     public static partial void LogFolderUnavailable(this ILogger logger, Exception exception, string directoryPath);

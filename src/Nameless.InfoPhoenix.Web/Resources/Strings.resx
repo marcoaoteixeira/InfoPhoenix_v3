@@ -143,8 +143,8 @@
   <data name="Collections_Index_Removed_Many" xml:space="preserve"><value>{0} arquivos removidos da pesquisa</value></data>
   <data name="Collections_Index_Skipped_One" xml:space="preserve"><value>{0} arquivo sem alterações</value></data>
   <data name="Collections_Index_Skipped_Many" xml:space="preserve"><value>{0} arquivos sem alterações</value></data>
-  <data name="Collections_Index_Failed_One" xml:space="preserve"><value>{0} arquivo não pôde ser lido. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver o nome, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" &gt; "Web".</value></data>
-  <data name="Collections_Index_Failed_Many" xml:space="preserve"><value>{0} arquivos não puderam ser lidos. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver os nomes, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" &gt; "Web".</value></data>
+  <data name="Collections_Index_Failed_One" xml:space="preserve"><value>{0} arquivo não pôde ser lido ou copiado para o banco de dados. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver o nome, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" &gt; "Web".</value></data>
+  <data name="Collections_Index_Failed_Many" xml:space="preserve"><value>{0} arquivos não puderam ser lidos ou copiados para o banco de dados. O InfoPhoenix vai tentar de novo na próxima indexação. Para ver os nomes, clique no ícone do InfoPhoenix perto do relógio e escolha "Ver logs da aplicação" &gt; "Web".</value></data>
   <data name="Collections_Index_Unsupported_One" xml:space="preserve"><value>{0} arquivo foi ignorado porque este tipo ainda não é aceito.</value></data>
   <data name="Collections_Index_Unsupported_Many" xml:space="preserve"><value>{0} arquivos foram ignorados porque estes tipos ainda não são aceitos.</value></data>
   <data name="Collections_Index_Error_CollectionNotFound" xml:space="preserve"><value>A coleção não foi encontrada. Ela pode ter sido removida.</value></data>

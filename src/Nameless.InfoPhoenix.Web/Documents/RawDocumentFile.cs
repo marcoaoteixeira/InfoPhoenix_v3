@@ -1,3 +1,5 @@
+using System.IO.Compression;
+
 namespace Nameless.InfoPhoenix.Web.Documents;
 
 /// <summary>
@@ -16,4 +18,22 @@ public sealed class RawDocumentFile {
     ///     content to reach a column after it.
     /// </summary>
     public required byte[] Content { get; set; }
+
+    /// <summary>
+    ///     Makes a copy of a file, also of one that another program holds open to write. The date is the one
+    ///     <paramref name="file" /> already has, so a file that changes meanwhile is copied again.
+    /// </summary>
+    public static async Task<RawDocumentFile> ReadAsync(Guid documentId, FileInfo file, CancellationToken cancellationToken) {
+        ArgumentNullException.ThrowIfNull(file);
+
+        var modifiedAt = file.LastWriteTimeUtc;
+        using var content = new MemoryStream();
+
+        await using (var source = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        await using (var compressed = new GZipStream(content, CompressionLevel.Optimal, leaveOpen: true)) {
+            await source.CopyToAsync(compressed, cancellationToken);
+        }
+
+        return new RawDocumentFile { DocumentId = documentId, FileModifiedAt = modifiedAt, Content = content.ToArray() };
+    }
 }
