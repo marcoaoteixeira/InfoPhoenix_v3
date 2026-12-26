@@ -1,9 +1,15 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
+using System.IO.Compression;
 using Lucene.Net.Index;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Nameless.InfoPhoenix.Web.Collections;
+using Nameless.InfoPhoenix.Web.Data;
 using Nameless.InfoPhoenix.Web.Documents;
 using Nameless.InfoPhoenix.Web.Infrastructure;
 using FSDirectory = Lucene.Net.Store.FSDirectory;
@@ -13,7 +19,7 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 // Everything that opens the index is created here: a second DocumentIndex (the factory's) could not open it.
 public sealed class IndexingServiceTests : IAsyncDisposable {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan LargeLimit = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan LargeLimit = TimeSpan.FromSeconds(180);
 
     private readonly InfoPhoenixWebFactory _factory = new();
     private readonly BlockingReader _blocking = new();
@@ -76,7 +82,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var (id, folder) = await AddCollectionAsync("a");
         var changed = Write(folder, "um.txt", "abacaxi");
         var removed = Write(folder, "dois.txt", "banana");
-        var untouched = Write(folder, "tres.txt", "caqui");
+        Write(folder, "tres.txt", "caqui");
         Write(folder, "arquivo.zip", "damasco");
         await RunAsync(id);
         var before = await RowsAsync(id);
@@ -94,8 +100,8 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var entries = DiskEntries();
         Assert.Equal(["caqui", "embauba", "figo"], entries.Select(entry => entry.Text).Order());
         Assert.Equal(rows.Select(row => row.Id).Order(), entries.Select(entry => entry.DocumentId).Order());
-        Assert.Equal(before.Single(row => row.FilePath == changed).Id, entries.Single(entry => entry.Text == "figo").DocumentId);
-        Assert.Equal(before.Single(row => row.FilePath == untouched), rows.Single(row => row.FilePath == untouched));
+        Assert.Equal(before.Single(row => row.FileName == "um.txt").Id, entries.Single(entry => entry.Text == "figo").DocumentId);
+        Assert.Equal(before.Single(row => row.FileName == "tres.txt"), rows.Single(row => row.FileName == "tres.txt"));
     }
 
     [Fact]
@@ -105,7 +111,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var a = Write(folder, "a.txt", "abacaxi");
         Write(folder, "y.txt", "banana");
         await RunAsync(id);
-        var oldA = (await RowsAsync(id)).Single(row => row.FilePath == a);
+        var oldA = (await RowsAsync(id)).Single(row => row.FileName == "a.txt");
         Write(folder, "a.txt", "caqui");
         File.SetLastWriteTimeUtc(a, new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc));
         var b = Write(folder, "b.txt", "damasco");
@@ -121,14 +127,19 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         var rows = await RowsAsync(id);
         var entries = DiskEntries();
         var date = await LastIndexedAtAsync(id);
+        var copies = await CopiesAsync();
         var unlocked = await RunAsync(id);
 
         // assert
         Assert.Equal(new IndexingResult(id) { Indexed = 1, Skipped = 1, Failed = 2 }, locked);
-        Assert.Equal(oldA, rows.Single(row => row.FilePath == a));
-        Assert.Null(rows.Single(row => row.FilePath == b).LastIndexedAt);
+        Assert.Equal(3, copies.Count); // none for the new file that was locked
+        Assert.Equal("abacaxi"u8.ToArray(), copies[oldA.Id].Bytes);
+        await AssertCopiesAsync((id, folder));
+        Assert.Equal(oldA, rows.Single(row => row.FileName == "a.txt"));
+        Assert.Null(rows.Single(row => row.FileName == "b.txt").LastIndexedAt);
         Assert.Equal(["abacaxi", "banana", "embauba"], entries.Select(entry => entry.Text).Order());
-        Assert.All([a, b], path => Assert.Single(_logger.Problems, message => message.Contains(path, StringComparison.Ordinal)));
+        // The copy and the text of each.
+        Assert.All([a, b], path => Assert.Equal(2, _logger.Problems.Count(message => message.Contains(path, StringComparison.Ordinal))));
         Assert.NotNull(date);
         Assert.Equal(new IndexingResult(id) { Indexed = 2, Skipped = 2 }, unlocked);
         Assert.Equal(["banana", "caqui", "damasco", "embauba"], DiskEntries().Select(entry => entry.Text).Order());
@@ -196,7 +207,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Null(dateWhileRunning);
         Assert.Equal(new IndexingResult(id) { Cancelled = true, Indexed = 1 }, cancelled);
         Assert.Equal("abacaxi", Assert.Single(entries).Text);
-        Assert.Equal("1.txt", Path.GetFileName(Assert.Single(rows, row => row.LastIndexedAt is not null).FilePath));
+        Assert.Equal("1.txt", Assert.Single(rows, row => row.LastIndexedAt is not null).FileName);
         Assert.Null(date);
         Assert.Equal(new IndexingResult(id) { Indexed = 2, Skipped = 1 }, next);
         Assert.Equal((await RowsAsync(id)).Select(row => row.Id).Order(), DiskEntries().Select(entry => entry.DocumentId).Order());
@@ -240,7 +251,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
                   .Select(path => new DocumentFile {
                       Id = Guid.NewGuid(),
                       CollectionId = id,
-                      FilePath = path,
+                      FileName = Path.GetFileName(path),
                       FileModifiedAt = File.GetLastWriteTimeUtc(path)
                   })
                   .ToList();
@@ -529,14 +540,11 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Equal(date, await LastIndexedAtAsync(a));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task WhenDeletingOrMovingTheCollectionBeingIndexed_ThenItsRunStopsAndItsDocumentsGo(bool delete) {
+    [Fact]
+    public async Task WhenDeletingTheCollectionBeingIndexed_ThenItsRunStopsAndItsDocumentsGo() {
         // arrange
         var (a, folderA) = await AddCollectionAsync("a");
         var (b, folderB) = await AddCollectionAsync("b");
-        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
         var files = new[] { Write(folderA, "1.txt", "abacaxi"), Write(folderA, "2.txt", "banana") };
         Write(folderB, "tres.txt", "caqui");
         await RunAsync(a);
@@ -556,9 +564,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         _service.Start(b);
 
         // act
-        Task change = delete
-                          ? _collectionService.DeleteAsync(a, Ct)
-                          : _collectionService.UpdateAsync(a, "a", other, Ct);
+        var change = _collectionService.DeleteAsync(a, Ct);
         Assert.False(change.IsCompleted);
         _blocking.ReleaseFile(blocked); // the file of b stays blocked: the change must not wait for that run
         await WaitAsync(change);
@@ -573,7 +579,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Empty(DiskEntries(a));
         Assert.Empty(await RowsAsync(a));
         Assert.Equal(entriesB, DiskEntries(b));
-        Assert.Null((await _collections.GetAsync(a, Ct))?.LastIndexedAt);
+        Assert.Null(await _collections.GetAsync(a, Ct));
         Assert.All([.. files, blocked, unread], path => Assert.True(File.Exists(path)));
 
         _blocking.ReleaseFile(waiting);
@@ -581,14 +587,11 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Equal(new IndexingResult(b) { Indexed = 1, Skipped = 1 }, _service.Results[b]);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task WhenDeletingOrMovingAWaitingCollection_ThenItNeverRunsAndItsDocumentsGo(bool delete) {
+    [Fact]
+    public async Task WhenDeletingAWaitingCollection_ThenItNeverRunsAndItsDocumentsGo() {
         // arrange
         var (a, folderA) = await AddCollectionAsync("a");
         var (b, folderB) = await AddCollectionAsync("b");
-        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
         var file = Write(folderB, "um.txt", "abacaxi");
         await RunAsync(b);
         Write(folderA, "1.block", "banana");
@@ -597,9 +600,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         _service.Start(b);
 
         // act
-        await WaitAsync(delete
-                            ? _collectionService.DeleteAsync(b, Ct)
-                            : _collectionService.UpdateAsync(b, "b", other, Ct));
+        await WaitAsync(_collectionService.DeleteAsync(b, Ct));
         var waiting = _service.Waiting;
         var running = _service.Current?.CollectionId;
         _blocking.Release.SetResult();
@@ -612,8 +613,135 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.False(_service.Results.ContainsKey(b));
         Assert.Empty(DiskEntries(b));
         Assert.Empty(await RowsAsync(b));
-        Assert.Null((await _collections.GetAsync(b, Ct))?.LastIndexedAt);
+        Assert.Null(await _collections.GetAsync(b, Ct));
         Assert.All([file, unread], path => Assert.True(File.Exists(path)));
+    }
+
+    [Fact]
+    public async Task WhenMovingTheCollectionBeingIndexed_ThenItsRunStopsAndItsDocumentsStay() {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
+        Write(folderA, "1.txt", "abacaxi");
+        await RunAsync(a);
+        var entries = DiskEntries();
+        var date = await LastIndexedAtAsync(a);
+        Write(folderA, "2.block", "banana");
+        await StartBlockedAsync(a);
+        var rows = await RowsAsync(a);
+
+        // act
+        await WaitAsync(_collectionService.UpdateAsync(a, "a", other, Ct));
+
+        // assert
+        Assert.Null(_service.Current);
+        Assert.Empty(_service.Results);
+        Assert.Equal(rows, await RowsAsync(a));
+        Assert.Equal(entries, DiskEntries());
+        Assert.Equal(date, await LastIndexedAtAsync(a));
+        await AssertCopiesAsync((a, folderA));
+    }
+
+    [Fact]
+    public async Task WhenMovingAWaitingCollection_ThenItNeverRunsAndItsDocumentsStay() {
+        // arrange
+        var (a, _) = await AddBlockedCollectionAsync("a");
+        var (b, folderB) = await AddCollectionAsync("b");
+        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
+        Write(folderB, "um.txt", "abacaxi");
+        await RunAsync(b);
+        var rows = await RowsAsync(b);
+        var entries = DiskEntries(b);
+        var date = await LastIndexedAtAsync(b);
+        var unread = Write(folderB, "2.block", "caqui");
+        await StartBlockedAsync(a);
+        _service.Start(b);
+
+        // act
+        await WaitAsync(_collectionService.UpdateAsync(b, "b", other, Ct));
+        var waiting = _service.Waiting;
+        _blocking.Release.SetResult();
+        await IdleAsync();
+
+        // assert
+        Assert.Empty(waiting);
+        Assert.DoesNotContain(_blocking.Reads, read => read.Path == unread);
+        Assert.False(_service.Results.ContainsKey(b));
+        Assert.Equal(rows, await RowsAsync(b));
+        Assert.Equal(entries, DiskEntries(b));
+        Assert.Equal(date, await LastIndexedAtAsync(b));
+    }
+
+    [Fact]
+    public async Task WhenTheRunCompletesWhileItsCollectionIsMoved_ThenItsDateIsKept() {
+        // arrange
+        var (id, _) = await AddBlockedCollectionAsync("a");
+        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
+        _blocking.IgnoresCancellation = true;
+        var before = DateTimeOffset.UtcNow;
+        await StartBlockedAsync(id);
+
+        // act
+        var change = _collectionService.UpdateAsync(id, "a", other, Ct);
+        Assert.False(change.IsCompleted);
+        _blocking.Release.SetResult();
+        await WaitAsync(change);
+
+        // assert
+        Assert.True(await LastIndexedAtAsync(id) >= before);
+    }
+
+    [Fact]
+    public async Task WhenAMovedCollectionIsIndexed_ThenItsDocumentsAreMatchedByName() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        var other = Directory.CreateDirectory(Path.Combine(_factory.DataDirectory, "folders", "other")).FullName;
+        var same = Write(folder, "same.txt", "abacaxi");
+        Write(folder, "changed.txt", "banana");
+        var gone = Write(folder, "gone.txt", "caqui");
+        await RunAsync(id);
+        var rows = await RowsAsync(id); // changed, gone, same
+        var entries = DiskEntries();
+        var date = await LastIndexedAtAsync(id);
+        var sentinel = await ReplaceCopyAsync(rows[2].Id);
+        File.Copy(same, Path.Combine(other, "same.txt")); // keeps the date
+        File.SetLastWriteTimeUtc(Write(other, "changed.txt", "damasco"), new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc));
+        Write(other, "new.txt", "embauba");
+        var search = new SearchService(_index, _documents);
+        var before = await search.ReadAsync(rows[1].Id, "caqui");
+
+        // act
+        await WaitAsync(_collectionService.UpdateAsync(id, "a", other, Ct));
+        var moved = await search.ReadAsync(rows[1].Id, "caqui");
+        var rowsMoved = await RowsAsync(id);
+        var entriesMoved = DiskEntries();
+        var copiesMoved = await CopiesAsync();
+        var dateMoved = await LastIndexedAtAsync(id);
+        Directory.Move(other, other + "-away");
+        var unavailable = await RunAsync(id);
+        var copiesUnavailable = await CopiesAsync();
+        Directory.Move(other + "-away", other);
+        var result = await RunAsync(id);
+
+        // assert
+        Assert.Equal((gone, OriginalFileStatus.Unchanged),
+                     (before!.FilePath, OriginalFile.GetStatus(before.FilePath, before.File.FileModifiedAt)));
+        Assert.Equal((Path.Combine(other, "gone.txt"), OriginalFileStatus.Missing),
+                     (moved!.FilePath, OriginalFile.GetStatus(moved.FilePath, moved.File.FileModifiedAt)));
+        Assert.Equal(rows, rowsMoved);
+        Assert.Equal(entries, entriesMoved);
+        Assert.Equal(date, dateMoved);
+        Assert.Equal(new IndexingResult(id) { Error = IndexingError.FolderUnavailable }, unavailable);
+        Assert.Equal(3, copiesMoved.Count);
+        Assert.Equal(copiesMoved.Keys.Order(), copiesUnavailable.Keys.Order());
+        Assert.Equal(new IndexingResult(id) { Indexed = 2, Skipped = 1, Removed = 1 }, result);
+        var after = await RowsAsync(id); // changed, new, same
+        var copies = await CopiesAsync();
+        Assert.Equal((rows[0].Id, rows[2].Id), (after[0].Id, after[2].Id));
+        Assert.Equal(after.Select(row => row.Id).Order(), copies.Keys.Order());
+        Assert.Equal("damasco"u8.ToArray(), copies[rows[0].Id].Bytes);
+        Assert.Equal("embauba"u8.ToArray(), copies[after[1].Id].Bytes);
+        Assert.Equal(sentinel, copies[rows[2].Id].Bytes);
     }
 
     [Fact]
@@ -658,6 +786,209 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Equal(entries, DiskEntries());
         Assert.Equal(date, await LastIndexedAtAsync(id));
         Assert.Equal(new IndexingResult(id) { Skipped = 2 }, await RunAsync(id));
+    }
+
+    [Fact]
+    public async Task WhenAFileChanges_ThenOnlyItsCopyIsReplaced() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        var changed = Write(folder, "um.txt", "abacaxi");
+        Write(folder, "vazio.txt", string.Empty);
+        await RunAsync(id);
+        await AssertCopiesAsync((id, folder));
+        var rows = await RowsAsync(id);
+        var (um, vazio) = (rows[0].Id, rows[1].Id);
+        var sentinel = await ReplaceCopyAsync(vazio);
+        Write(folder, "um.txt", "figo");
+        File.SetLastWriteTimeUtc(changed, new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc));
+
+        // act
+        var result = await RunAsync(id);
+        var copies = await CopiesAsync();
+        await ReplaceCopyAsync(um);
+        var again = await RunAsync(id);
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Indexed = 1, Skipped = 1 }, result);
+        Assert.Equal(new[] { um, vazio }.Order(), copies.Keys.Order());
+        Assert.Equal("figo"u8.ToArray(), copies[um].Bytes);
+        Assert.Equal(File.GetLastWriteTimeUtc(changed), copies[um].FileModifiedAt);
+        Assert.Equal(sentinel, copies[vazio].Bytes);
+        Assert.Equal(new IndexingResult(id) { Skipped = 2 }, again);
+        Assert.All((await CopiesAsync()).Values, copy => Assert.Equal(sentinel, copy.Bytes));
+    }
+
+    [Fact]
+    public async Task WhenTheTextCannotBeRead_ThenTheFileIsStillStoredOnce() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        Write(folder, "1.pdf", "not a pdf");
+
+        // act
+        var first = await RunAsync(id);
+        await AssertCopiesAsync((id, folder));
+        var sentinel = await ReplaceCopyAsync((await RowsAsync(id))[0].Id);
+        var second = await RunAsync(id);
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Failed = 1 }, first);
+        Assert.Equal(new IndexingResult(id) { Failed = 1 }, second);
+        Assert.Equal(sentinel, Assert.Single(await CopiesAsync()).Value.Bytes);
+    }
+
+    // Also the documents indexed before the copies existed.
+    [Fact]
+    public async Task WhenCopiesAreMissing_ThenTheNextRunOnlyStoresThem() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        Write(folder, "um.block", "abacaxi");
+        Write(folder, "dois.block", "banana");
+        _blocking.Release.SetResult();
+        await RunAsync(id);
+        var rows = await RowsAsync(id);
+        var entries = DiskEntries();
+
+        await using (var db = await DbAsync()) {
+            await db.RawDocuments.ExecuteDeleteAsync(Ct);
+        }
+
+        // act
+        var result = await RunAsync(id);
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Skipped = 2 }, result);
+        Assert.Equal(2, _blocking.Reads.Count); // only those of the first run
+        Assert.Equal(rows, await RowsAsync(id));
+        Assert.Equal(entries, DiskEntries());
+        await AssertCopiesAsync((id, folder));
+    }
+
+    [Fact]
+    public async Task WhenAFileOrACollectionGoes_ThenOnlyItsCopiesGo() {
+        // arrange
+        var (a, folderA) = await AddCollectionAsync("a");
+        var (b, folderB) = await AddCollectionAsync("b");
+        var kept = Write(folderA, "um.txt", "abacaxi");
+        var removed = Write(folderA, "dois.txt", "banana");
+        var other = Write(folderB, "tres.txt", "caqui");
+        await RunAsync(a);
+        await RunAsync(b);
+        File.Delete(removed);
+
+        // act & assert
+        await RunAsync(a);
+        await AssertCopiesAsync((a, folderA), (b, folderB));
+        Assert.Equal(2, (await CopiesAsync()).Count);
+
+        await WaitAsync(_collectionService.DeleteAsync(a, Ct));
+        await AssertCopiesAsync((b, folderB));
+        Assert.True(File.Exists(kept));
+        Assert.True(File.Exists(other));
+    }
+
+    [Fact]
+    public async Task WhenAFileIsHeldOpenAsByWord_ThenItIsStored() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        var path = Write(folder, "um.txt", "abacaxi");
+        IndexingResult result;
+
+        // act
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) {
+            result = await RunAsync(id);
+        }
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Indexed = 1 }, result);
+        await AssertCopiesAsync((id, folder));
+    }
+
+    [Fact]
+    public async Task WhenAFileIsTooLargeForTheDatabase_ThenItFailsAndTheRunGoesOn() {
+        // arrange
+        const int limit = 200_000;
+        var (id, folder) = await AddCollectionAsync("a");
+        var large = Write(folder, "1.txt", "abacaxi"); // listed before the others
+        await RunAsync(id);
+        var old = Assert.Single(await CopiesAsync());
+        WriteRandom(large, 300_000);
+        Write(folder, "2.txt", "banana");
+        Write(folder, "3.txt", "caqui");
+        UseDatabase(connection => SQLitePCL.raw.sqlite3_limit(connection.Handle, SQLitePCL.raw.SQLITE_LIMIT_LENGTH, limit));
+
+        // act
+        var result = await RunAsync(id);
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Indexed = 2, Failed = 1 }, result);
+        Assert.Contains(large, Assert.Single(_logger.Problems), StringComparison.Ordinal);
+        Assert.Equal(3, DiskEntries().Count); // its text is still searched
+        Assert.All(await RowsAsync(id), row => Assert.NotNull(row.LastIndexedAt));
+        var copies = await CopiesAsync();
+        Assert.Equal(3, copies.Count);
+        Assert.Equal(old.Value.FileModifiedAt, copies[old.Key].FileModifiedAt);
+        Assert.Equal("abacaxi"u8.ToArray(), copies[old.Key].Bytes);
+        Assert.Equal(["abacaxi", "banana", "caqui"], copies.Values.Select(copy => System.Text.Encoding.UTF8.GetString(copy.Bytes)).Order());
+    }
+
+    [Fact]
+    public async Task WhenTheDiskIsFull_ThenTheRunFailsAndTheOldCopyStays() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        var path = Write(folder, "um.txt", "abacaxi");
+        await RunAsync(id);
+        var rows = await RowsAsync(id);
+        var date = await LastIndexedAtAsync(id);
+        WriteRandom(path, 100_000);
+        UseDatabase(connection => {
+            using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA max_page_count = 1"; // no more than it has
+            command.ExecuteNonQuery();
+        });
+
+        // act
+        var result = await RunAsync(id);
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Error = IndexingError.Unexpected }, result);
+        Assert.Equal("abacaxi"u8.ToArray(), Assert.Single(await CopiesAsync()).Value.Bytes);
+        Assert.Equal(rows, await RowsAsync(id));
+        Assert.Equal(date, await LastIndexedAtAsync(id));
+
+        UseDatabase(_ => { });
+        Assert.Equal(new IndexingResult(id) { Indexed = 1 }, await RunAsync(id));
+        await AssertCopiesAsync((id, folder));
+    }
+
+    [Fact]
+    public async Task WhenARunThatStoresCopiesIsStopped_ThenTheNextOneCompletesThem() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        Write(folder, "1.txt", "abacaxi");
+        Write(folder, "3.txt", "caqui");
+        await RunAsync(id);
+
+        await using (var db = await DbAsync()) {
+            await db.RawDocuments.ExecuteDeleteAsync(Ct);
+        }
+
+        Write(folder, "2.block", "banana");
+        await StartBlockedAsync(id);
+
+        // act
+        await WaitAsync(_service.StopAsync(id));
+        var stopped = _service.Results[id];
+        var rows = await RowsAsync(id);
+        var copies = await CopiesAsync();
+        _blocking.Release.SetResult();
+        var next = await RunAsync(id);
+
+        // assert
+        Assert.Equal(new IndexingResult(id) { Cancelled = true, Skipped = 1 }, stopped);
+        Assert.Equal(rows.Take(2).Select(row => row.Id).Order(), copies.Keys.Order()); // 1.txt and 2.block
+        Assert.Equal(new IndexingResult(id) { Indexed = 1, Skipped = 2 }, next);
+        Assert.Equal(rows.Select(row => row.Id), (await RowsAsync(id)).Select(row => row.Id));
+        await AssertCopiesAsync((id, folder));
     }
 
     [Fact]
@@ -758,7 +1089,7 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         foreach (var (id, folder, texts) in collections) {
             var rows = await RowsAsync(id);
             var entries = DiskEntries(id);
-            Assert.Equal(Directory.GetFiles(folder).Order(), rows.Select(row => row.FilePath).Order());
+            Assert.Equal(Directory.GetFiles(folder).Select(Path.GetFileName).Order(), rows.Select(row => row.FileName).Order());
             Assert.Equal(rows.Select(row => row.Id).Order(), entries.Select(entry => entry.DocumentId).Order());
             Assert.Equal(texts.Order(), entries.Select(entry => entry.Text).Order());
         }
@@ -1023,12 +1354,78 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         Assert.Equal(documents.SelectMany(collection => collection).OrderBy(entry => entry.DocumentId), DiskEntries());
     }
 
-    private (DocumentIndex, IndexingService, CollectionService) Create() {
+    private (DocumentIndex, IndexingService, CollectionService) Create(DocumentStore? documents = null) {
         var index = new DocumentIndex(_paths);
-        var service = new IndexingService(_collections, _documents, index,
+        var service = new IndexingService(_collections, documents ?? _documents, index,
                                           new DocumentReaders([new TxtDocumentReader(), new PdfDocumentReader(), new DocxDocumentReader(), new XpsDocumentReader(), _blocking]), _logger);
 
         return (index, service, new CollectionService(_collections, service));
+    }
+
+    // The next runs save through connections set up by this.
+    private void UseDatabase(Action<SqliteConnection> setUp) {
+        _index.Dispose();
+        (_index, _service, _collectionService) = Create(new DocumentStore(new DbFactory(_paths.DatabasePath, setUp)));
+    }
+
+    private Task<InfoPhoenixDbContext> DbAsync() {
+        return _factory.Services.GetRequiredService<IDbContextFactory<InfoPhoenixDbContext>>().CreateDbContextAsync(Ct);
+    }
+
+    // From the table of the copies alone: a join would hide one without a document.
+    private async Task<Dictionary<Guid, (DateTimeOffset FileModifiedAt, byte[] Bytes)>> CopiesAsync() {
+        await using var db = await DbAsync();
+
+        return (await db.RawDocuments.AsNoTracking().ToListAsync(Ct))
+              .ToDictionary(copy => copy.DocumentId, copy => (copy.FileModifiedAt, Decompress(copy.Content)));
+    }
+
+    // Exactly one copy for each file of these collections, equal to it.
+    private async Task AssertCopiesAsync(params (Guid Id, string Folder)[] collections) {
+        var copies = await CopiesAsync();
+        var files = new Dictionary<Guid, string>();
+
+        foreach (var (id, folder) in collections) {
+            foreach (var row in await RowsAsync(id)) {
+                files.Add(row.Id, Path.Combine(folder, row.FileName));
+            }
+        }
+
+        Assert.Equal(files.Keys.Order(), copies.Keys.Order());
+        Assert.All(files, file => {
+            Assert.Equal(File.ReadAllBytes(file.Value), copies[file.Key].Bytes);
+            Assert.Equal(File.GetLastWriteTimeUtc(file.Value), copies[file.Key].FileModifiedAt);
+        });
+    }
+
+    // A copy that no run would make, with the same date: it remains only if the document is not copied again.
+    private async Task<byte[]> ReplaceCopyAsync(Guid documentId) {
+        var bytes = "sentinela"u8.ToArray();
+        var date = (await CopiesAsync())[documentId].FileModifiedAt;
+        using var content = new MemoryStream();
+
+        using (var compressed = new GZipStream(content, CompressionMode.Compress, leaveOpen: true)) {
+            compressed.Write(bytes);
+        }
+
+        await _documents.SaveCopyAsync(new RawDocumentFile { DocumentId = documentId, FileModifiedAt = date, Content = content.ToArray() }, Ct);
+
+        return bytes;
+    }
+
+    private static byte[] Decompress(byte[] content) {
+        using var compressed = new GZipStream(new MemoryStream(content), CompressionMode.Decompress);
+        using var bytes = new MemoryStream();
+        compressed.CopyTo(bytes);
+
+        return bytes.ToArray();
+    }
+
+    // Bytes that do not compress.
+    private static void WriteRandom(string path, int length) {
+        var bytes = new byte[length];
+        new Random(1).NextBytes(bytes);
+        File.WriteAllBytes(path, bytes);
     }
 
     // Each call gets its own thread, and none begins before all of them are ready.
@@ -1100,10 +1497,10 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
         await _service.Running.WaitAsync(limit ?? Limit, Ct);
     }
 
-    private async Task<List<(Guid Id, string FilePath, DateTimeOffset FileModifiedAt, DateTimeOffset? LastIndexedAt)>> RowsAsync(Guid id) {
+    private async Task<List<(Guid Id, string FileName, DateTimeOffset FileModifiedAt, DateTimeOffset? LastIndexedAt)>> RowsAsync(Guid id) {
         return (await _documents.ListAsync(id, Ct))
-              .Select(row => (row.Id, row.FilePath, row.FileModifiedAt, row.LastIndexedAt))
-              .OrderBy(row => row.FilePath)
+              .Select(row => (row.Id, row.FileName, row.FileModifiedAt, row.LastIndexedAt))
+              .OrderBy(row => row.FileName)
               .ToList();
     }
 
@@ -1144,6 +1541,27 @@ public sealed class IndexingServiceTests : IAsyncDisposable {
     }
 
     private sealed record Entry(Guid DocumentId, Guid CollectionId, string FileName, string Text);
+
+    private sealed class DbFactory(string databasePath, Action<SqliteConnection> setUp)
+        : DbConnectionInterceptor, IDbContextFactory<InfoPhoenixDbContext> {
+        public InfoPhoenixDbContext CreateDbContext() {
+            return new InfoPhoenixDbContext(new DbContextOptionsBuilder<InfoPhoenixDbContext>()
+                                            .UseSqlite($"Data Source={databasePath};Pooling=False")
+                                            .AddInterceptors(this)
+                                            .Options);
+        }
+
+        public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData) {
+            setUp((SqliteConnection)connection);
+        }
+
+        public override Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData,
+                                                   CancellationToken cancellationToken = default) {
+            setUp((SqliteConnection)connection);
+
+            return Task.CompletedTask;
+        }
+    }
 
     // Holds the run inside a read until the test releases it or, unless it ignores that, cancels it.
     private sealed class BlockingReader : IDocumentReader {

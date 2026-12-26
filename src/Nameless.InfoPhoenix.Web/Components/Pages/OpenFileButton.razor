@@ -1,4 +1,5 @@
 @using Nameless.InfoPhoenix.Web.Documents
+@using Nameless.InfoPhoenix.Web.Indexing
 @inject ISnackbar Snackbar
 @inject ILogger<OpenFileButton> Logger
 
@@ -11,7 +12,7 @@
     ///     when the button is shown.
     /// </summary>
     [Parameter, EditorRequired]
-    public required DocumentFile File { get; set; }
+    public required IndexedDocument Document { get; set; }
 
     /// <summary>
     ///     How the file compares with its indexed text, as last checked. A missing file disables the button.
@@ -26,7 +27,7 @@
 
     // In the background: a network folder may take long to answer.
     private async Task<OriginalFileStatus> CheckAsync() {
-        var status = await Task.Run(() => OriginalFile.GetStatus(File));
+        var status = await Task.Run(() => OriginalFile.GetStatus(Document.FilePath, Document.File.FileModifiedAt));
         await StatusChanged.InvokeAsync(status);
 
         return status;
@@ -36,11 +37,11 @@
         try {
             // Checked again: the page may have been open for long.
             if (await CheckAsync() != OriginalFileStatus.Missing) {
-                OriginalFile.Open(File.FilePath);
+                OriginalFile.Open(Document.FilePath);
             }
         }
         catch (Exception ex) {
-            Logger.LogOpenFileFailure(ex, File.Id);
+            Logger.LogOpenFileFailure(ex, Document.File.Id);
             Snackbar.Add(L["Document_OpenFileFailed"], Severity.Error);
         }
     }

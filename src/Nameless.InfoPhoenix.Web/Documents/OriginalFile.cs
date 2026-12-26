@@ -7,16 +7,16 @@ namespace Nameless.InfoPhoenix.Web.Documents;
 /// </summary>
 public static class OriginalFile {
     /// <summary>
-    ///     Compares the file on disk with what was indexed.
+    ///     Compares the file on disk with the modified date it had when it was indexed.
     /// </summary>
-    public static OriginalFileStatus GetStatus(DocumentFile document) {
-        var file = new FileInfo(document.FilePath);
+    public static OriginalFileStatus GetStatus(string path, DateTimeOffset indexedModifiedAt) {
+        var file = new FileInfo(path);
 
         if (!file.Exists) {
             return OriginalFileStatus.Missing;
         }
 
-        return document.FileModifiedAt == file.LastWriteTimeUtc ? OriginalFileStatus.Unchanged : OriginalFileStatus.Changed;
+        return indexedModifiedAt == file.LastWriteTimeUtc ? OriginalFileStatus.Unchanged : OriginalFileStatus.Changed;
     }
 
     /// <summary>

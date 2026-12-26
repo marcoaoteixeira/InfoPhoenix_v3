@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Nameless.InfoPhoenix.Web.Collections;
 using Nameless.InfoPhoenix.Web.Documents;
 
@@ -203,12 +205,12 @@ public sealed class IndexingService(
         }
 
         var files = allFiles.Where(file => readers.Find(file.FullName) is not null).ToList();
-        var filesByPath = files.ToDictionary(file => file.FullName, StringComparer.OrdinalIgnoreCase);
+        var filesByName = files.ToDictionary(file => file.Name, StringComparer.OrdinalIgnoreCase);
         var rows = (await documents.ListAsync(collectionId, CancellationToken.None))
-           .ToDictionary(row => row.FilePath, StringComparer.OrdinalIgnoreCase);
+           .ToDictionary(row => row.FileName, StringComparer.OrdinalIgnoreCase);
         var entries = index.ListDocumentIds(collectionId);
 
-        var missing = rows.Values.Where(row => !filesByPath.ContainsKey(row.FilePath)).Select(row => row.Id).ToList();
+        var missing = rows.Values.Where(row => !filesByName.ContainsKey(row.FileName)).Select(row => row.Id).ToList();
         var orphans = entries.Except(rows.Values.Select(row => row.Id));
 
         foreach (var id in missing.Concat(orphans)) {
@@ -218,40 +220,52 @@ public sealed class IndexingService(
         index.Commit();
         await documents.RemoveAsync(missing, CancellationToken.None);
 
-        var added = files.Where(file => !rows.ContainsKey(file.FullName))
+        var added = files.Where(file => !rows.ContainsKey(file.Name))
                          .Select(file => new DocumentFile {
                              Id = Guid.NewGuid(),
                              CollectionId = collectionId,
-                             FilePath = file.FullName,
+                             FileName = file.Name,
                              FileModifiedAt = file.LastWriteTimeUtc
                          })
                          .ToList();
         await documents.AddAsync(added, CancellationToken.None);
 
         foreach (var row in added) {
-            rows.Add(row.FilePath, row);
+            rows.Add(row.FileName, row);
         }
 
+        var copyDates = await documents.ListCopyDatesAsync(collectionId, CancellationToken.None);
+
+        bool NeedsText(DocumentFile row) => row.LastIndexedAt is null
+                                            || row.FileModifiedAt != filesByName[row.FileName].LastWriteTimeUtc
+                                            || !entries.Contains(row.Id);
+
+        bool NeedsCopy(DocumentFile row) => !copyDates.TryGetValue(row.Id, out var date)
+                                            || date != filesByName[row.FileName].LastWriteTimeUtc;
+
         // In the order of the folder listing.
-        var pending = files.Select(file => rows[file.FullName])
-                           .Where(row => row.LastIndexedAt is null
-                                         || row.FileModifiedAt != filesByPath[row.FilePath].LastWriteTimeUtc
-                                         || !entries.Contains(row.Id))
-                           .ToList();
+        var pending = files.Select(file => rows[file.Name]).Where(row => NeedsText(row) || NeedsCopy(row)).ToList();
 
         Current = new IndexingProgress(collectionId, Done: 0, pending.Count);
         Changed?.Invoke(null);
 
         var batch = new List<DocumentFile>();
         var sinceReport = Stopwatch.StartNew();
-        var (done, indexed, failed, cancelled) = (0, 0, 0, false);
+        var (done, indexed, skipped, failed, cancelled) = (0, 0, files.Count - pending.Count, 0, false);
 
         foreach (var row in pending) {
+            var file = filesByName[row.FileName];
+            var needsText = NeedsText(row);
+            // The copy first: a file whose text cannot be read is stored too.
+            var isFailed = NeedsCopy(row) && !await CopyAsync(row.Id, file, cancellationToken);
             string? text = null;
 
             try {
                 cancellationToken.ThrowIfCancellationRequested(); // some readers cannot be cancelled
-                text = await readers.Find(row.FilePath)!.ReadAsync(row.FilePath, cancellationToken);
+
+                if (needsText) {
+                    text = await readers.Find(file.FullName)!.ReadAsync(file.FullName, cancellationToken);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 cancelled = true;
@@ -259,18 +273,26 @@ public sealed class IndexingService(
                 break;
             }
             catch (Exception ex) {
-                logger.LogUnreadableFile(ex, row.FilePath);
-                failed++;
+                logger.LogUnreadableFile(ex, file.FullName);
+                isFailed = true;
             }
 
             // Outside the try: a failure of the index ends the run, it is not the file's fault.
             if (text is not null) {
-                index.Save(row.Id, collectionId, Path.GetFileName(row.FilePath), text);
+                index.Save(row.Id, collectionId, row.FileName, text);
                 // Set in memory only; the row is saved after the commit.
-                row.FileModifiedAt = filesByPath[row.FilePath].LastWriteTimeUtc;
+                row.FileModifiedAt = file.LastWriteTimeUtc;
                 row.LastIndexedAt = DateTimeOffset.UtcNow;
                 batch.Add(row);
+            }
+
+            // Each file is counted once.
+            if (isFailed) {
+                failed++;
+            } else if (needsText) {
                 indexed++;
+            } else {
+                skipped++;
             }
 
             if (batch.Count == BatchSize) {
@@ -295,10 +317,31 @@ public sealed class IndexingService(
             Cancelled = cancelled,
             Indexed = indexed,
             Removed = missing.Count,
-            Skipped = files.Count - pending.Count,
+            Skipped = skipped,
             Failed = failed,
             Unsupported = allFiles.Length - files.Count
         };
+    }
+
+    // False when the file could not be copied, or the run was cancelled. A database that cannot save ends the run.
+    // The token goes to the read, never to the save.
+    private async Task<bool> CopyAsync(Guid documentId, FileInfo file, CancellationToken cancellationToken) {
+        try {
+            var copy = await RawDocumentFile.ReadAsync(documentId, file, cancellationToken);
+            await documents.SaveCopyAsync(copy, CancellationToken.None);
+
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+            return false;
+        }
+        // Only what is the fault of the file, also when it is too large for the database.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OutOfMemoryException
+                                       or DbUpdateException { InnerException: SqliteException { SqliteErrorCode: SQLitePCL.raw.SQLITE_TOOBIG } }) {
+            logger.LogUncopiedFile(ex, file.FullName);
+
+            return false;
+        }
     }
 
     // The index first: a row is dated only when its text is on disk.

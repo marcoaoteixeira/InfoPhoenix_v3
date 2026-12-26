@@ -8,6 +8,9 @@ public sealed record IndexingResult(Guid CollectionId) {
 
     public bool Cancelled { get; init; }
 
+    /// <summary>
+    ///     Files whose text was read and copy stored.
+    /// </summary>
     public int Indexed { get; init; }
 
     /// <summary>
@@ -15,8 +18,14 @@ public sealed record IndexingResult(Guid CollectionId) {
     /// </summary>
     public int Removed { get; init; }
 
+    /// <summary>
+    ///     Files with no new text to read; the run may have stored their copy.
+    /// </summary>
     public int Skipped { get; init; }
 
+    /// <summary>
+    ///     Files whose text could not be read, or whose copy could not be stored.
+    /// </summary>
     public int Failed { get; init; }
 
     /// <summary>

@@ -9,16 +9,16 @@ public sealed class DocumentFile {
     public Guid CollectionId { get; set; }
 
     /// <summary>
-    ///     Full path of the file.
+    ///     Name of the file in the folder of the collection, without the path.
     /// </summary>
-    public required string FilePath { get; set; }
+    public required string FileName { get; set; }
 
     /// <summary>
-    ///     <see cref="FilePath" /> in upper case, so that the database can refuse the same file twice. SQLite itself
+    ///     <see cref="FileName" /> in upper case, so that the database can refuse the same file twice. SQLite itself
     ///     ignores case only in unaccented letters.
     /// </summary>
-    public string FilePathKey {
-        get => FilePath.ToUpperInvariant();
+    public string FileNameKey {
+        get => FileName.ToUpperInvariant();
         private set { } // EF Core maps only properties with a setter.
     }
 

@@ -16,10 +16,10 @@ public class DocumentStoreTests {
         return (result.Collection!, folder);
     }
 
-    private static DocumentFile NewDocument(Guid collectionId, string path) => new() {
+    private static DocumentFile NewDocument(Guid collectionId, string fileName) => new() {
         Id = Guid.NewGuid(),
         CollectionId = collectionId,
-        FilePath = path,
+        FileName = fileName,
         FileModifiedAt = new DateTimeOffset(2026, 5, 17, 10, 30, 0, TimeSpan.Zero).AddTicks(1234567)
     };
 
@@ -29,7 +29,7 @@ public class DocumentStoreTests {
         using var factory = new InfoPhoenixWebFactory();
         var store = GetStore(factory);
         var (collection, _) = await CreateCollectionAsync(factory, "docs");
-        var document = NewDocument(collection.Id, @"C:\Docs\note.txt");
+        var document = NewDocument(collection.Id, "note.txt");
 
         // act
         await store.AddAsync([document], Ct);
@@ -38,26 +38,46 @@ public class DocumentStoreTests {
         // assert
         Assert.Equal(document.Id, loaded.Id);
         Assert.Equal(document.CollectionId, loaded.CollectionId);
-        Assert.Equal(document.FilePath, loaded.FilePath);
+        Assert.Equal(document.FileName, loaded.FileName);
         Assert.Equal(document.FileModifiedAt, loaded.FileModifiedAt);
         Assert.Null(loaded.LastIndexedAt);
     }
 
+    [Theory]
+    [InlineData(@"C:\Docs", @"C:\Docs\note.txt")]
+    [InlineData(@"D:\", @"D:\note.txt")] // the root of a drive keeps its backslash
+    public async Task WhenFindingADocument_ThenGivesTheCollectionNameAndTheFullPath(string folder, string expected) {
+        // arrange
+        using var factory = new InfoPhoenixWebFactory();
+        var store = GetStore(factory);
+        var collection = new Collection { Id = Guid.NewGuid(), Name = "Coleção", DirectoryPath = folder };
+        await factory.Services.GetRequiredService<CollectionStore>().AddAsync(collection, Ct);
+        var document = NewDocument(collection.Id, "note.txt");
+        await store.AddAsync([document], Ct);
+
+        // act
+        var found = await store.FindAsync(document.Id, Ct);
+
+        // assert
+        Assert.NotNull(found);
+        Assert.Equal(("note.txt", "Coleção", expected), (found.Value.File.FileName, found.Value.CollectionName, found.Value.FilePath));
+    }
+
     [Fact]
-    public async Task WhenPathDiffersOnlyByCase_ThenRefusedInTheSameCollectionAndAcceptedInAnother() {
+    public async Task WhenNameDiffersOnlyByCase_ThenRefusedInTheSameCollectionAndAcceptedInAnother() {
         // arrange
         using var factory = new InfoPhoenixWebFactory();
         var store = GetStore(factory);
         var (first, _) = await CreateCollectionAsync(factory, "a");
         var (second, _) = await CreateCollectionAsync(factory, "b");
-        var document = NewDocument(first.Id, @"C:\Docs\AÇÃO.txt");
+        var document = NewDocument(first.Id, "AÇÃO.txt");
         await store.AddAsync([document], Ct);
 
         // act & assert
-        await Assert.ThrowsAsync<DbUpdateException>(() => store.AddAsync([NewDocument(first.Id, @"C:\Docs\ação.txt")], Ct));
+        await Assert.ThrowsAsync<DbUpdateException>(() => store.AddAsync([NewDocument(first.Id, "ação.txt")], Ct));
         Assert.Equal(document.Id, Assert.Single(await store.ListAsync(first.Id, Ct)).Id);
 
-        await store.AddAsync([NewDocument(second.Id, document.FilePath)], Ct);
+        await store.AddAsync([NewDocument(second.Id, document.FileName)], Ct);
         Assert.Single(await store.ListAsync(first.Id, Ct));
         Assert.Single(await store.ListAsync(second.Id, Ct));
     }
@@ -68,11 +88,11 @@ public class DocumentStoreTests {
         using var factory = new InfoPhoenixWebFactory();
         var store = GetStore(factory);
         var (deleted, deletedFolder) = await CreateCollectionAsync(factory, "a");
-        var (kept, keptFolder) = await CreateCollectionAsync(factory, "b");
+        var (kept, _) = await CreateCollectionAsync(factory, "b");
         var file = Path.Combine(deletedFolder, "note.txt");
         await File.WriteAllTextAsync(file, "hello", Ct);
-        var remaining = NewDocument(kept.Id, Path.Combine(keptFolder, "note.txt"));
-        await store.AddAsync([NewDocument(deleted.Id, file), remaining], Ct);
+        var remaining = NewDocument(kept.Id, "note.txt");
+        await store.AddAsync([NewDocument(deleted.Id, "note.txt"), remaining], Ct);
 
         // act
         await factory.Services.GetRequiredService<CollectionService>().DeleteAsync(deleted.Id, Ct);
@@ -90,8 +110,8 @@ public class DocumentStoreTests {
         var store = GetStore(factory);
         var (collection, _) = await CreateCollectionAsync(factory, "docs");
         DocumentFile[] documents = [
-            NewDocument(collection.Id, @"C:\Docs\one.txt"),
-            NewDocument(collection.Id, @"C:\Docs\two.txt")
+            NewDocument(collection.Id, "one.txt"),
+            NewDocument(collection.Id, "two.txt")
         ];
         await store.AddAsync(documents, Ct);
 
@@ -122,9 +142,9 @@ public class DocumentStoreTests {
         var store = GetStore(factory);
         var (collection, _) = await CreateCollectionAsync(factory, "docs");
         var removed = Enumerable.Range(0, sqliteVariableLimit + 1)
-                                .Select(number => NewDocument(collection.Id, $@"C:\Docs\{number}.txt"))
+                                .Select(number => NewDocument(collection.Id, $"{number}.txt"))
                                 .ToList();
-        var remaining = NewDocument(collection.Id, @"C:\Docs\kept.txt");
+        var remaining = NewDocument(collection.Id, "kept.txt");
         await store.AddAsync([.. removed, remaining], Ct);
 
         // act

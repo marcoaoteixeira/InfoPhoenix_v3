@@ -33,7 +33,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         Assert.Equal([100, 86, 60], results.Items.Select(result => result.Relevance));
         Assert.Equal(3, results.Items[0].Snippet.Count(part => part.IsMatch));
         var rows = await _factory.Services.GetRequiredService<DocumentStore>().ListAsync(a, Ct);
-        Assert.Equal(rows.Single(row => row.FilePath == "tres.txt").Id, results.Items[0].DocumentId);
+        Assert.Equal(rows.Single(row => row.FileName == "tres.txt").Id, results.Items[0].DocumentId);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         await _factory.Services.GetRequiredService<DocumentStore>().AddAsync(rows, Ct);
 
         foreach (var row in rows) {
-            Index.Save(row.Id, collectionId, row.FilePath, "contrato");
+            Index.Save(row.Id, collectionId, row.FileName, "contrato");
         }
 
         // act
@@ -150,7 +150,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
         // arrange
         await AddCollectionAsync("A", position: 0);
         var collectionId = await AddCollectionAsync("B", position: 1);
-        var row = Row(collectionId, @"C:\A\um.txt");
+        var row = Row(collectionId, "um.txt");
         var indexedAt = new DateTimeOffset(2026, 1, 15, 1, 30, 0, TimeSpan.Zero);
         row.LastIndexedAt = indexedAt;
         await _factory.Services.GetRequiredService<DocumentStore>().AddAsync([row], Ct);
@@ -161,7 +161,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
 
         // assert
         Assert.NotNull(document);
-        Assert.Equal(@"C:\A\um.txt", document.File.FilePath);
+        Assert.Equal(@"C:\B\um.txt", document.FilePath);
         Assert.Equal("B", document.CollectionName);
         Assert.Equal(indexedAt, document.File.LastIndexedAt);
         Assert.Equal([new SnippetPart("um ", IsMatch: false), new SnippetPart("contrato", IsMatch: true)], document.Text);
@@ -313,7 +313,7 @@ public sealed class SearchServiceTests : IAsyncDisposable {
     private static DocumentFile Row(Guid collectionId, string fileName) => new() {
         Id = Guid.NewGuid(),
         CollectionId = collectionId,
-        FilePath = fileName,
+        FileName = fileName,
         FileModifiedAt = DateTime.UtcNow
     };
 

@@ -15,9 +15,11 @@ public sealed record SearchResult(Guid DocumentId, string FileName, string Colle
 public sealed record SearchResults(IReadOnlyList<SearchResult> Items, bool HasMore);
 
 /// <summary>
-///     An indexed document: its file, the name of its collection and its whole text, with the words searched apart.
+///     An indexed document: its row, the name of its collection, the full path of its file and its whole text, with the
+///     words searched apart.
 /// </summary>
-public sealed record IndexedDocument(DocumentFile File, string CollectionName, IReadOnlyList<SnippetPart> Text) {
+public sealed record IndexedDocument(DocumentFile File, string CollectionName, string FilePath,
+                                     IReadOnlyList<SnippetPart> Text) {
     /// <summary>
     ///     When the document was indexed. A row has no date while its document is being indexed for the first time, and
     ///     then this is the current time.
@@ -73,12 +75,12 @@ public sealed class SearchService(DocumentIndex index, DocumentStore documents) 
     ///     A document with the words of a search apart; <see langword="null" /> when it has no row or is not in the index.
     /// </summary>
     public async Task<IndexedDocument?> ReadAsync(Guid documentId, string searchText) {
-        if (await documents.FindAsync(documentId) is not var (file, collectionName)) {
+        if (await documents.FindAsync(documentId) is not var (file, collectionName, filePath)) {
             return null;
         }
 
         var text = await Task.Run(() => index.Read(documentId, searchText));
 
-        return text is null ? null : new IndexedDocument(file, collectionName, text);
+        return text is null ? null : new IndexedDocument(file, collectionName, filePath, text);
     }
 }

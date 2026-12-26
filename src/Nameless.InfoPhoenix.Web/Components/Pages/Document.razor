@@ -19,7 +19,7 @@
                     <div class="details">
                         <MudText Typo="Typo.body2" Color="Color.Secondary" Class="cut" title="@Details">@Details</MudText>
                         <div class="path">
-                            <span class="mono cut" title="@_document.File.FilePath">@_document.File.FilePath</span>
+                            <span class="mono cut" title="@_document.FilePath">@_document.FilePath</span>
                             <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" aria-label="@L["Document_CopyPath"]"
                                            title="@L["Document_CopyPath"]" OnClick="CopyPathAsync" />
                         </div>
@@ -36,7 +36,7 @@
                 </div>
             }
             @if (_document is not null) {
-                <OpenFileButton File="_document.File" @bind-Status="_fileStatus" />
+                <OpenFileButton Document="_document" @bind-Status="_fileStatus" />
             }
         </div>
     </header>
@@ -61,7 +61,7 @@
     [SupplyParameterFromQuery(Name = "q")]
     private string? SearchText { get; set; }
 
-    private string FileName => _document is null ? L["Document_Title"] : Path.GetFileName(_document.File.FilePath);
+    private string FileName => _document is null ? L["Document_Title"] : _document.File.FileName;
 
     private string Details => L["Document_Details", _document!.CollectionName, _document.IndexedAt.ToLocalTime().ToString("dd/MM/yyyy")];
 
@@ -85,7 +85,7 @@
 
     private async Task CopyPathAsync() {
         try {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", _document!.File.FilePath);
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", _document!.FilePath);
             Snackbar.Add(L["Document_PathCopied"], Severity.Success);
         }
         catch (JSException) {

@@ -17,17 +17,44 @@ public sealed class DocumentStore(IDbContextFactory<InfoPhoenixDbContext> dbFact
     }
 
     /// <summary>
-    ///     The document with this id and the name of its collection; <see langword="null" /> when there is no row.
+    ///     The document with this id, the name of its collection and the full path of its file; <see langword="null" />
+    ///     when there is no row.
     /// </summary>
-    public async Task<(DocumentFile File, string CollectionName)?> FindAsync(Guid id, CancellationToken cancellationToken = default) {
+    public async Task<(DocumentFile File, string CollectionName, string FilePath)?> FindAsync(Guid id, CancellationToken cancellationToken = default) {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
         var row = await db.Documents.AsNoTracking().Where(document => document.Id == id)
                           .Join(db.Collections, document => document.CollectionId, collection => collection.Id,
-                                (document, collection) => new { File = document, collection.Name })
+                                (document, collection) => new { File = document, collection.Name, collection.DirectoryPath })
                           .SingleOrDefaultAsync(cancellationToken);
 
-        return row is null ? null : (row.File, row.Name);
+        return row is null ? null : (row.File, row.Name, Path.Combine(row.DirectoryPath, row.File.FileName));
+    }
+
+    /// <summary>
+    ///     For each document of a collection that has a copy, the modified date of the copied file.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, DateTimeOffset>> ListCopyDatesAsync(Guid collectionId,
+                                                                                  CancellationToken cancellationToken = default) {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        return await db.Documents.Where(document => document.CollectionId == collectionId)
+                       .Join(db.RawDocuments, document => document.Id, copy => copy.DocumentId,
+                             (_, copy) => new { copy.DocumentId, copy.FileModifiedAt })
+                       .ToDictionaryAsync(row => row.DocumentId, row => row.FileModifiedAt, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Adds the copy of a document, or replaces the one there.
+    /// </summary>
+    public async Task SaveCopyAsync(RawDocumentFile copy, CancellationToken cancellationToken = default) {
+        ArgumentNullException.ThrowIfNull(copy);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+
+        var exists = await db.RawDocuments.AnyAsync(other => other.DocumentId == copy.DocumentId, cancellationToken);
+        db.Entry(copy).State = exists ? EntityState.Modified : EntityState.Added;
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
