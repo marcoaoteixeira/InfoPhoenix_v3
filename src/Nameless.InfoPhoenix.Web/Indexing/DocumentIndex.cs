@@ -91,6 +91,13 @@ public sealed class DocumentIndex(AppPaths paths) : IDisposable {
     }
 
     /// <summary>
+    ///     Removes every document.
+    /// </summary>
+    public void Clear() {
+        _writer.Value.DeleteAll();
+    }
+
+    /// <summary>
     ///     Writes the pending changes to disk.
     /// </summary>
     public void Commit() {
