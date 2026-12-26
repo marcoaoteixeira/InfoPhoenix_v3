@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using Microsoft.Data.Sqlite;
@@ -182,6 +183,171 @@ public sealed class RealWebProcessTests : IDisposable {
         using var command = copy.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Collections'";
         Assert.Equal(1L, command.ExecuteScalar());
+    }
+
+    // The names of the two lists come from the real Web, and the files from the copies in the database.
+    [Fact]
+    public void Restore_WithTheRealWeb_ThenTheRowsAndTheFilesAreBack() {
+        // arrange
+        var paths = new AppPaths(_dataDirectory);
+        var chosen = Path.Combine(_dataDirectory, "chosen");
+        var desktop = new FakeDesktop {
+            ChooseFolderResult = _ => Directory.CreateDirectory(chosen).FullName,
+            ConfirmResult = _ => true
+        };
+        desktop.ChooseFileResult = () => Assert.Single(Directory.GetFiles(chosen));
+        using var context = new TrayApplicationContext(FindWebExecutable(), paths, desktop, Logger.None);
+        Click(context, "Abrir InfoPhoenix");
+        TrayApplicationContextTests.PumpUntil(() => desktop.Opened.Count == 1);
+
+        var folder = Path.Combine(_dataDirectory, "docs", "atas");
+        var blocked = Path.Combine(_dataDirectory, "blocked");
+        File.WriteAllText(blocked, "a file where a folder should be");
+        var date = new DateTime(2025, 3, 4, 5, 6, 7, DateTimeKind.Utc);
+        AddCollection(paths, "Atas", folder, "ata.txt", "the minutes");
+        AddCollection(paths, "Contratos", blocked, "contrato.txt", "the contract");
+        AddCollection(paths, "Antigas", Path.Combine(_dataDirectory, "docs", "antigas"), "antiga.txt", text: null);
+        Click(context, "Fazer backup do banco de dados");
+        TrayApplicationContextTests.PumpUntil(() => desktop.Opened.Count == 2);
+        Execute(paths.DatabasePath, """DELETE FROM "Collections";""");
+
+        // act
+        Click(context, "Restaurar banco de dados");
+        TrayApplicationContextTests.PumpUntil(() => desktop.Opened.Count == 3);
+
+        // assert
+        var message = desktop.Messages[^1].Text;
+        Assert.Contains("Restauração concluída.", message, StringComparison.Ordinal);
+        Assert.Contains("na pasta destas coleções:\n• Contratos\n\n", message, StringComparison.Ordinal);
+        Assert.Contains("não têm cópia no backup:\n• Antigas\n\n", message, StringComparison.Ordinal);
+        Assert.Equal("Antigas,Atas,Contratos", Names(paths));
+        Assert.Equal("the minutes", File.ReadAllText(Path.Combine(folder, "ata.txt")));
+        Assert.Equal(date, File.GetLastWriteTimeUtc(Path.Combine(folder, "ata.txt")));
+        Assert.False(File.Exists(paths.DatabasePath + ".previous"));
+        AssertServes(desktop.Opened[2]);
+    }
+
+    [Theory]
+    [InlineData("""CREATE TABLE "Documents" (Id TEXT);""", "o InfoPhoenix não funcionou com ele")]
+    [InlineData("""INSERT INTO "__EFMigrationsHistory" VALUES ('99990101000000_Later', '99');""",
+                "uma versão mais nova do InfoPhoenix")]
+    public void Restore_WhenTheRealWebDoesNotAcceptTheBackup_ThenThePreviousDatabaseIsBack(string problem, string text) {
+        // arrange
+        var paths = new AppPaths(_dataDirectory);
+        var backup = CreateOldBackup(problem);
+        var desktop = new FakeDesktop { ChooseFileResult = () => backup, ConfirmResult = _ => true };
+        using var context = new TrayApplicationContext(FindWebExecutable(), paths, desktop, Logger.None);
+        Click(context, "Abrir InfoPhoenix");
+        TrayApplicationContextTests.PumpUntil(() => desktop.Opened.Count == 1);
+        AddCollection(paths, "Atual", Path.Combine(_dataDirectory, "docs"), "a.txt", text: null);
+
+        // act
+        Click(context, "Restaurar banco de dados");
+        TrayApplicationContextTests.PumpUntil(() => desktop.Opened.Count == 2);
+
+        // assert
+        Assert.Contains(text, desktop.Messages[^1].Text, StringComparison.Ordinal);
+        Assert.Equal("Atual", Names(paths));
+        Assert.False(File.Exists(paths.DatabasePath + ".previous"));
+        AssertServes(desktop.Opened[1]);
+    }
+
+    [Fact]
+    public void Restore_WithABackupOfAnOlderVersion_ThenTheRealWebMigratesIt() {
+        // arrange: a new computer
+        var paths = new AppPaths(_dataDirectory);
+        var backup = CreateOldBackup("");
+        var desktop = new FakeDesktop { ChooseFileResult = () => backup, ConfirmResult = _ => true };
+        using var context = new TrayApplicationContext(FindWebExecutable(), paths, desktop, Logger.None);
+
+        // act
+        Click(context, "Restaurar banco de dados");
+        TrayApplicationContextTests.PumpUntil(() => desktop.Opened.Count == 1);
+
+        // assert
+        Assert.StartsWith("Restauração concluída.", Assert.Single(desktop.Messages).Text, StringComparison.Ordinal);
+        Assert.Equal("Antiga", Names(paths));
+        Assert.Equal(1L, Scalar(paths.DatabasePath, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'RawDocuments'"));
+        AssertServes(desktop.Opened[0]);
+    }
+
+    // A database as the first version left it, with one collection, and then whatever else the test asks for.
+    private string CreateOldBackup(string then) {
+        var path = Path.Combine(_dataDirectory, "old.bkp");
+        Directory.CreateDirectory(_dataDirectory);
+        Execute(path, $"""
+            CREATE TABLE "Collections" ("Id" TEXT NOT NULL CONSTRAINT "PK_Collections" PRIMARY KEY, "Name" TEXT NOT NULL,
+                "DirectoryPath" TEXT NOT NULL, "Position" INTEGER NOT NULL, "LastIndexedAt" TEXT NULL);
+            INSERT INTO "Collections" VALUES ('{NewId()}', 'Antiga', '{Path.Combine(_dataDirectory, "docs")}', 0, NULL);
+            CREATE TABLE "__EFMigrationsHistory" ("MigrationId" TEXT NOT NULL CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY,
+                "ProductVersion" TEXT NOT NULL);
+            INSERT INTO "__EFMigrationsHistory" VALUES ('20261222123547_InitialCreate', '11');
+            {then}
+            """);
+
+        return path;
+    }
+
+    // With one document, and a copy of its text when there is one.
+    private static void AddCollection(AppPaths paths, string name, string folder, string fileName, string? text) {
+        const string Date = "2025-03-04 05:06:07+00:00";
+        var collection = NewId();
+        var document = NewId();
+        var sql = $"""
+            INSERT INTO "Collections" VALUES ('{collection}', '{name}', '{folder}', 0, NULL);
+            INSERT INTO "Documents" ("Id", "CollectionId", "FileName", "FileNameKey", "FileModifiedAt")
+            VALUES ('{document}', '{collection}', '{fileName}', '{fileName.ToUpperInvariant()}', '{Date}');
+            """;
+
+        if (text is not null) {
+            using var content = new MemoryStream();
+
+            using (var compressed = new GZipStream(content, CompressionMode.Compress, leaveOpen: true)) {
+                compressed.Write(System.Text.Encoding.UTF8.GetBytes(text));
+            }
+
+            sql += $"""
+                INSERT INTO "RawDocuments" ("DocumentId", "FileModifiedAt", "Content")
+                VALUES ('{document}', '{Date}', X'{Convert.ToHexString(content.ToArray())}');
+                """;
+        }
+
+        Execute(paths.DatabasePath, sql);
+    }
+
+    // As the Web writes it.
+    private static string NewId() => Guid.NewGuid().ToString().ToUpperInvariant();
+
+    private static string Names(AppPaths paths) {
+        return (string)Scalar(paths.DatabasePath,
+                              """SELECT group_concat("Name") FROM (SELECT "Name" FROM "Collections" ORDER BY "Name")""")!;
+    }
+
+    private static void Execute(string path, string sql) {
+        Scalar(path, sql);
+    }
+
+    private static object? Scalar(string path, string sql) {
+        using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        return command.ExecuteScalar();
+    }
+
+    private static void Click(TrayApplicationContext context, string text) {
+        var icon = (NotifyIcon)typeof(TrayApplicationContext)
+                               .GetField("_notifyIcon", BindingFlags.Instance | BindingFlags.NonPublic)!
+                               .GetValue(context)!;
+        icon.ContextMenuStrip!.Items.Cast<ToolStripItem>().Single(item => item.Text == text).PerformClick();
+    }
+
+    private static void AssertServes(string url) {
+        using var client = new HttpClient();
+        var page = client.GetAsync(new Uri(url), TestContext.Current.CancellationToken);
+        TrayApplicationContextTests.PumpUntil(() => page.IsCompleted);
+        Assert.Equal(HttpStatusCode.OK, page.Result.StatusCode);
     }
 
     private async Task<string> ReadWebLogAsync() {

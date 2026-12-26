@@ -1,8 +1,15 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 
 namespace Nameless.InfoPhoenix.Tray.Web;
+
+/// <summary>
+///     The answer of "restore-files": the names of the collections whose files could not all be created, and of those
+///     with missing documents that have no copy.
+/// </summary>
+internal sealed record RestoredFiles(IReadOnlyList<string> NotRecreated, IReadOnlyList<string> WithoutCopy);
 
 /// <summary>
 ///     Owns the Web child process: starts it on demand, reads the URL it is listening on and stops it.
@@ -51,9 +58,7 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
             var url = await _url!;
 
             using var timeout = new CancellationTokenSource(_stopTimeout);
-            // No proxy: the call never leaves the machine.
-            using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _controlKey);
+            using var client = CreateControlClient();
 
             using var response = await client.PostAsync(new Uri($"{url}/api/control/shutdown"), content: null, timeout.Token);
             response.EnsureSuccessStatusCode();
@@ -65,8 +70,34 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
         }
     }
 
+    /// <summary>
+    ///     Asks the Web to create the missing files of the restored database. It throws
+    ///     <see cref="HttpRequestException" />, with the status, when the Web does not do it.
+    /// </summary>
+    public async Task<RestoredFiles> RestoreFilesAsync() {
+        var url = await GetUrlAsync();
+
+        using var client = CreateControlClient();
+        // It answers only when every file is written, which can take minutes with a large backup.
+        client.Timeout = Timeout.InfiniteTimeSpan;
+
+        using var response = await client.PostAsync(new Uri($"{url}/api/control/restore-files"), content: null);
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<RestoredFiles>()
+               ?? throw new InvalidOperationException("The Web answered without a body.");
+    }
+
     public void Dispose() {
         Stop();
+    }
+
+    private HttpClient CreateControlClient() {
+        // No proxy: the call never leaves the machine.
+        var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _controlKey);
+
+        return client;
     }
 
     private async Task<string> StartAsync() {

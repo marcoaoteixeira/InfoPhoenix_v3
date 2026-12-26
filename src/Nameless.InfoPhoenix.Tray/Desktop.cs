@@ -17,6 +17,27 @@ internal sealed class Desktop : IDesktop {
     }
 
     /// <inheritdoc />
+    public string? ChooseFile(string title, string filter, string initialFolder) {
+        using var dialog = new OpenFileDialog {
+            Title = title,
+            Filter = filter,
+            InitialDirectory = initialFolder,
+            RestoreDirectory = true
+        };
+
+        return dialog.ShowDialog() == DialogResult.OK ? dialog.FileName : null;
+    }
+
+    /// <inheritdoc />
+    public bool Confirm(string text) {
+        // Topmost, as ShowMessage. "Cancelar" is the default button: Enter changes nothing.
+        using var owner = new Form { TopMost = true };
+
+        return MessageBox.Show(owner, text, "InfoPhoenix", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning,
+                               MessageBoxDefaultButton.Button2) == DialogResult.OK;
+    }
+
+    /// <inheritdoc />
     public void ShowMessage(string text, MessageBoxIcon icon) {
         // Without a topmost owner it can open behind other windows: the click was long ago.
         using var owner = new Form { TopMost = true };

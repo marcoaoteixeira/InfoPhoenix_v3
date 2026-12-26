@@ -8,7 +8,7 @@ using Serilog.Core;
 
 namespace Nameless.InfoPhoenix.Tray;
 
-public sealed class TrayApplicationContextTests : IDisposable {
+public sealed partial class TrayApplicationContextTests : IDisposable {
     // Never the folders of the user, and never the real desktop.
     private const string NothingListens = "echo INFOPHOENIX_URL=http://127.0.0.1:1";
 
@@ -41,6 +41,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
     }
 
     public void Dispose() {
+        _stub.Dispose();
         _logger.Dispose();
 
         if (Directory.Exists(_directory)) {
@@ -77,6 +78,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
                           },
                           item => Assert.IsType<ToolStripSeparator>(item),
                           item => Assert.Equal("Fazer backup do banco de dados", item.Text),
+                          item => Assert.Equal("Restaurar banco de dados", item.Text),
                           item => Assert.IsType<ToolStripSeparator>(item),
                           item => Assert.Equal("Fechar", item.Text));
     }
@@ -264,6 +266,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
         Assert.Equal(string.Format(CultureInfo.InvariantCulture, SuccessText, path) + PagesReopenText,
                      Assert.Single(_desktop.Messages).Text);
         Assert.Equal(0, openedBeforeTheMessage);
+        PumpUntil(() => _desktop.Opened.Count == 1); // the page opens after the menu is enabled again
         Assert.Equal(["http://127.0.0.1:1"], _desktop.Opened);
         Assert.True(webProcess.IsRunning);
         PumpUntil(() => fake.Starts == 2);
@@ -303,6 +306,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
 
         // assert
         Assert.Equal([(FailureText + PagesReopenText, MessageBoxIcon.Error)], _desktop.Messages);
+        PumpUntil(() => _desktop.Opened.Count == 1); // the page opens after the menu is enabled again
         Assert.Equal(["http://127.0.0.1:1"], _desktop.Opened);
         Assert.True(webProcess.IsRunning);
         PumpUntil(() => fake.Starts == 2);
@@ -406,6 +410,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
         BackUp(context);
 
         // assert
+        PumpUntil(() => _desktop.Opened.Count == 1); // the page opens after the menu is enabled again
         Assert.Single(_desktop.Opened);
     }
 

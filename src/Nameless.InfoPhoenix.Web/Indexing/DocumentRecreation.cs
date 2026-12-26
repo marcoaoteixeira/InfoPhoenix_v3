@@ -68,6 +68,91 @@ public sealed class DocumentRecreation(
     }
 
     /// <summary>
+    ///     Creates the files of the documents that are missing in the folder, after a restore. A file that is there is
+    ///     never changed, and the folder is created only when there is something to write.
+    /// </summary>
+    /// <returns>
+    ///     Whether a file or the folder could not be created, and whether a missing document has no usable copy.
+    /// </returns>
+    public async Task<(bool IsFailed, bool HasMissingCopy)> CreateMissingAsync(Collection collection) {
+        ArgumentNullException.ThrowIfNull(collection);
+
+        var folder = collection.DirectoryPath;
+        var rows = (await documents.ListAsync(collection.Id))
+                  .OrderBy(row => row.FileName, StringComparer.OrdinalIgnoreCase)
+                  .ToList();
+        var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var isFailed = false;
+
+        // A relative path would be of the folder of the Web.
+        if (!Path.IsPathFullyQualified(folder)) {
+            logger.LogFolderNotFullPath(folder);
+            isFailed = rows.Count > 0;
+        }
+        else {
+            try {
+                present.UnionWith(new DirectoryInfo(folder).EnumerateFiles().Select(file => file.Name));
+            }
+            catch (DirectoryNotFoundException) {
+                // It is created below.
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                logger.LogFolderUnavailable(ex, folder);
+                isFailed = rows.Count > 0;
+            }
+        }
+
+        var copyDates = await documents.ListCopyDatesAsync(collection.Id);
+        var missing = rows.Where(row => !present.Contains(row.FileName)).ToList();
+        // A name can come from a restored database.
+        var usable = missing.Where(row => copyDates.ContainsKey(row.Id) && readers.IsDocumentName(row.FileName)).ToList();
+        // Known before anything is written: the user is told also when the writing stops early.
+        var hasMissingCopy = usable.Count < missing.Count;
+
+        foreach (var row in isFailed ? [] : usable) {
+            var target = Path.Combine(folder, row.FileName);
+            // Not the name of "Recriar documentos": one that is left does not stop "Indexar".
+            var temporary = Path.Combine(folder, TemporaryName($"restore-{row.Id}"));
+
+            try {
+                var copy = (await documents.FindCopyAsync(row.Id))!;
+                Directory.CreateDirectory(folder);
+                await copy.WriteToAsync(temporary, CancellationToken.None);
+                // Never over a file that is there.
+                File.Move(temporary, target);
+            }
+            catch (InvalidDataException ex) {
+                logger.LogNotRecreated(ex, target);
+                hasMissingCopy = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                logger.LogNotRecreated(ex, target);
+                isFailed = true;
+            }
+            finally {
+                try {
+                    if (File.Exists(temporary)) {
+                        File.Delete(temporary);
+                    }
+                }
+                // Held for a moment by an antivirus or a sync program. What is left has not the name that stops
+                // "Indexar".
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                    logger.LogTemporaryFileLeft(ex, temporary);
+                    isFailed = true;
+                }
+            }
+
+            // The others would fail too, and on a full disk each one only after filling it again.
+            if (isFailed) {
+                break;
+            }
+        }
+
+        return (isFailed, hasMissingCopy);
+    }
+
+    /// <summary>
     ///     Changes nothing.
     /// </summary>
     public async Task<RecreationPreview> PreviewAsync(Guid collectionId, CancellationToken cancellationToken = default) {

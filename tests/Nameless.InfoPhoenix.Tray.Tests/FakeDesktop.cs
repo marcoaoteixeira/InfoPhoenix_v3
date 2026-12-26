@@ -6,6 +6,12 @@ namespace Nameless.InfoPhoenix.Tray;
 internal sealed class FakeDesktop : IDesktop {
     public Func<string, string?> ChooseFolderResult { get; set; } = _ => null;
 
+    public Func<string?> ChooseFileResult { get; set; } = () => null;
+
+    public Func<string, bool> ConfirmResult { get; set; } = _ => false;
+
+    public List<(string Title, string Filter, string InitialFolder)> FileRequests { get; } = [];
+
     public Action OnShowMessage { get; set; } = () => { };
 
     public List<(string Title, string InitialFolder)> FolderRequests { get; } = [];
@@ -20,6 +26,16 @@ internal sealed class FakeDesktop : IDesktop {
         FolderRequests.Add((title, initialFolder));
 
         return ChooseFolderResult(initialFolder);
+    }
+
+    public string? ChooseFile(string title, string filter, string initialFolder) {
+        FileRequests.Add((title, filter, initialFolder));
+
+        return ChooseFileResult();
+    }
+
+    public bool Confirm(string text) {
+        return ConfirmResult(text.ReplaceLineEndings("\n"));
     }
 
     public void ShowMessage(string text, MessageBoxIcon icon) {
