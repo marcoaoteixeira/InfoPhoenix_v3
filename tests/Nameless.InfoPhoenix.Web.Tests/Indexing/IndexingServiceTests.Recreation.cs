@@ -382,6 +382,26 @@ public sealed partial class IndexingServiceTests {
         Assert.Equal(new IndexingResult(id) { Indexed = 1, Skipped = 3 }, await RunAsync(id));
     }
 
+    // Windows can delete for good a file that it said it would keep: RecycleBin.Delete then throws with the file gone.
+    [Theory]
+    [InlineData(1, 0, RecreationError.Unfinished, "dois.txt")] // the first document
+    [InlineData(4, 3, RecreationError.Unfinished, "extra.txt")] // the file without a copy
+    public async Task WhenAFileIsGoneButDeleteFails_ThenTheRunStopsThere(int call, int recreated, RecreationError error,
+                                                                         string fileName) {
+        // arrange
+        var (id, folder) = await AddRecreatableAsync();
+        Write(folder, "extra.txt", "damasco");
+        Write(folder, "outro.txt", "embauba");
+        _bin.Fail = (number, moved) => number == call && moved;
+
+        // act
+        var result = await RecreateAsync(id, await PreviewAsync(id));
+
+        // assert
+        Assert.Equal(new RecreationResult(recreated) { Error = error, FileName = fileName }, result.Recreation);
+        Assert.Equal(call, _bin.Deleted.Count);
+    }
+
     [Fact]
     public async Task WhenTheRecreationFailsUnexpectedly_ThenTheResultIsOfARecreation() {
         // arrange
