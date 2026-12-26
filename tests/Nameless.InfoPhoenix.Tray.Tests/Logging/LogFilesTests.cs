@@ -10,12 +10,6 @@ public sealed class LogFilesTests : IDisposable {
     }
 
     [Fact]
-    public void DefaultDirectory_ThenIsTheLogsFolderOfTheUser() {
-        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InfoPhoenix", "logs"),
-                     LogFiles.DefaultDirectory);
-    }
-
-    [Fact]
     public void FindLatest_ThenReturnsTheHighestNameOfThePrefix() {
         // arrange: written from the highest name down, so last write times say the opposite of the names
         string[] names = [

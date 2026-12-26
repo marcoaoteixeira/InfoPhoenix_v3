@@ -22,6 +22,11 @@ internal sealed class WebProcess(string executablePath, TimeSpan? startupTimeout
     private Task<string>? _url;
 
     /// <summary>
+    ///     Whether the Web is starting or running; not after it exited by itself.
+    /// </summary>
+    public bool IsRunning => _process is { HasExited: false };
+
+    /// <summary>
     ///     Returns the URL of the running Web, starting it first if it is neither starting nor running.
     /// </summary>
     public Task<string> GetUrlAsync() {

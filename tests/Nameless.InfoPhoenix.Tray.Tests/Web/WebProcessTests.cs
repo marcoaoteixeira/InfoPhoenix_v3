@@ -194,6 +194,45 @@ public class WebProcessTests {
         Assert.Null(exception);
     }
 
+    [Fact]
+    public async Task IsRunning_FromTheStartUntilTheStop() {
+        // arrange: nothing listens on port 1, so the stop kills the fake
+        using var fake = new FakeWeb("echo INFOPHOENIX_URL=http://127.0.0.1:1", FakeWeb.Wait);
+        using var webProcess = new WebProcess(fake.ExecutablePath);
+        var neverStarted = webProcess.IsRunning;
+
+        // act
+        var start = webProcess.GetUrlAsync();
+        var starting = webProcess.IsRunning;
+        await start;
+        var running = webProcess.IsRunning;
+        await Assert.ThrowsAsync<HttpRequestException>(webProcess.StopAsync);
+
+        // assert
+        Assert.False(neverStarted);
+        Assert.True(starting);
+        Assert.True(running);
+        Assert.False(webProcess.IsRunning);
+    }
+
+    [Fact]
+    public async Task IsRunning_WhenTheWebExitedByItself_ThenIsFalse() {
+        // arrange
+        using var fake = new FakeWeb(PrintUrl);
+        using var webProcess = new WebProcess(fake.ExecutablePath);
+        await webProcess.GetUrlAsync();
+
+        // act: the fake may take a moment to exit
+        var elapsed = Stopwatch.StartNew();
+
+        while (webProcess.IsRunning && elapsed.Elapsed < TimeSpan.FromSeconds(10)) {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        // assert
+        Assert.False(webProcess.IsRunning);
+    }
+
     // Waits for the file to be closed: child processes of a killed fake may take a moment to die.
     internal static async Task AssertReleasedAsync(string path) {
         Assert.True(File.Exists(path), "The fake never opened the file.");
