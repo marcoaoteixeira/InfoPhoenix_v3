@@ -156,6 +156,7 @@
   <data name="Collections_Recreate_Error_FileInUse" xml:space="preserve"><value>Não foi possível usar “{0}”. Se ele estiver aberto em outro programa, feche-o e tente de novo. Nada foi excluído.</value></data>
   <data name="Collections_Recreate_Error_Unfinished" xml:space="preserve"><value>A recriação parou em “{0}” e pode haver documentos faltando na pasta. As cópias continuam no banco de dados. Feche o arquivo, se estiver aberto, e clique em "Recriar documentos" de novo antes de indexar.</value></data>
   <data name="Collections_Recreate_Error_NotDeleted" xml:space="preserve"><value>Os documentos foram recriados, mas não foi possível excluir “{0}”, que não tem cópia no banco de dados. Clique em "Recriar documentos" de novo ou exclua o arquivo você mesmo.</value></data>
+  <data name="Collections_Recreate_Error_DeletedForGood" xml:space="preserve"><value>Os documentos foram recriados, mas o Windows excluiu “{0}” para sempre, e não há cópia dele no banco de dados. Para guardar uma cópia dos outros arquivos, clique em "Indexar".</value></data>
   <data name="Collections_Recreate_Error_Unexpected" xml:space="preserve"><value>A recriação dos documentos falhou. As cópias continuam no banco de dados. Tente de novo; os detalhes estão em "Ver logs da aplicação" &gt; "Web".</value></data>
   <data name="Collections_Index_Preparing" xml:space="preserve"><value>Verificando a pasta…</value></data>
   <data name="Collections_Index_Progress" xml:space="preserve"><value>Indexando {0} de {1}</value></data>

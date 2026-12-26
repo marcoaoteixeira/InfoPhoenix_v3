@@ -16,6 +16,7 @@ public enum RecreationError {
     FileInUse,
     Unfinished,
     NotDeleted,
+    DeletedForGood,
     Unexpected
 }
 
@@ -156,7 +157,7 @@ public sealed class DocumentRecreation(
                 logger.LogNotDeleted(ex, file.FullName);
 
                 // Gone all the same: Windows deleted it for good, and "could not delete it" would not be true.
-                var problem = File.Exists(file.FullName) ? RecreationError.NotDeleted : RecreationError.Unfinished;
+                var problem = File.Exists(file.FullName) ? RecreationError.NotDeleted : RecreationError.DeletedForGood;
 
                 return new RecreationResult(done) { Error = problem, FileName = file.Name };
             }

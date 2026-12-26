@@ -385,7 +385,7 @@ public sealed partial class IndexingServiceTests {
     // Windows can delete for good a file that it said it would keep: RecycleBin.Delete then throws with the file gone.
     [Theory]
     [InlineData(1, 0, RecreationError.Unfinished, "dois.txt")] // the first document
-    [InlineData(4, 3, RecreationError.Unfinished, "extra.txt")] // the file without a copy
+    [InlineData(4, 3, RecreationError.DeletedForGood, "extra.txt")] // the file without a copy
     public async Task WhenAFileIsGoneButDeleteFails_ThenTheRunStopsThere(int call, int recreated, RecreationError error,
                                                                          string fileName) {
         // arrange
@@ -400,6 +400,25 @@ public sealed partial class IndexingServiceTests {
         // assert
         Assert.Equal(new RecreationResult(recreated) { Error = error, FileName = fileName }, result.Recreation);
         Assert.Equal(call, _bin.Deleted.Count);
+    }
+
+    // Or each run would stop at the next file, and delete again what the one before it wrote.
+    [Fact]
+    public async Task WhenWindowsDeletesForGoodWhatItWouldRecycle_ThenTheNextDialogSaysSoAndItsRunEnds() {
+        // arrange
+        var (id, folder) = await AddRecreatableAsync();
+        _bin.DeletesForGood = true;
+        var stopped = await RecreateAsync(id, await PreviewAsync(id));
+
+        // act
+        var preview = await PreviewAsync(id);
+        var completed = await RecreateAsync(id, preview);
+
+        // assert
+        Assert.Equal(RecreationError.Unfinished, stopped.Recreation!.Error);
+        Assert.False(preview.UsesRecycleBin);
+        Assert.Equal(new RecreationResult(3), completed.Recreation);
+        Assert.Empty(TemporaryFiles(folder));
     }
 
     [Fact]
@@ -515,7 +534,12 @@ public sealed partial class IndexingServiceTests {
         // Whether this call (from 1) fails, asked before and after the file is moved.
         public Func<int, bool, bool>? Fail { get; set; }
 
-        public override bool Accepts(string path) => Accepted(path);
+        // As a Windows that says it recycles and does not; like RecycleBin, it then stops saying it.
+        public bool DeletesForGood { get; set; }
+
+        private bool _deletedForGood;
+
+        public override bool Accepts(string path) => !_deletedForGood && Accepted(path);
 
         public override void Delete(string path, bool allowForGood) {
             Deleted.Add((path, allowForGood));
@@ -524,6 +548,12 @@ public sealed partial class IndexingServiceTests {
             File.SetAttributes(path, FileAttributes.Normal); // or the folder of the test cannot be removed
             File.Move(path, System.IO.Path.Combine(folder, $"{Guid.NewGuid():N}-{System.IO.Path.GetFileName(path)}"));
             ThrowIfFailing(moved: true);
+
+            if (DeletesForGood && !allowForGood) {
+                _deletedForGood = true;
+
+                throw new IOException("Deleted for good.");
+            }
         }
 
         private void ThrowIfFailing(bool moved) {
