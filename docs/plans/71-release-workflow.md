@@ -11,16 +11,22 @@ Pushing the tag `v1.2.3` builds, tests, packs and publishes a GitHub release wit
 "Verified" means tried on this machine, in a throwaway clone with the code below, or read in the generated `.msi`. "Source" means read in the
 code of Velopack 1.2.161 or of the GitHub CLI. Nothing was installed, and no workflow ran.
 
-## Two problems found
+## Three problems found
 
 **1. The `.msi` of Velopack 1.2.161 can delete the data.** On uninstall it deletes `%LOCALAPPDATA%\<RustAppId>`, and it writes the *title* there
 instead of the package id (source). With the title `InfoPhoenix`, the generated `.msi` has `RustAppId = InfoPhoenix` (verified): the folder with the
 database and the backups. An upgrade first removes the previous version, so it runs the same action. Velopack has already changed this for a later
 version, but 1.2.161 is the latest stable one.
-`pack.ps1` corrects the value in the `.msi`, reads it back, and fails if it is wrong (verified).
+`pack.ps1` corrects the value in the `.msi`, reads it back, and, if it is wrong, deletes the `.msi` and fails (verified).
 **Never install an `.msi` with the title `InfoPhoenix` that was not made by `pack.ps1`.**
 
-**2. The Tray does not close when Windows asks.** An `.msi` closes running programs with the Restart Manager of Windows. With a small WinForms
+**2. The same `.msi` deletes `<drive>:\InfoPhoenix`.** The cleanup action also deletes `[INSTALLFOLDER]`, which the `.msi` only sets when it
+installs (`NOT Installed AND ...`). On uninstall the folder resolves to `{ROOTDRIVE}\InfoPhoenix`: whatever the user has there would be deleted
+(source, and costing of the `.msi` on this machine: `C:\InfoPhoenix\`). `pack.ps1` changes the condition to
+`NOT VELOPACK_INSTALLDIR AND (Installed OR UILevel<5)`, so the uninstall gets `%LOCALAPPDATA%\Nameless.InfoPhoenix` (verified by costing,
+not by an uninstall). Found during the implementation.
+
+**3. The Tray does not close when Windows asks.** An `.msi` closes running programs with the Restart Manager of Windows. With a small WinForms
 program that has only a tray icon, as ours, it waited 30 seconds and failed; with the "force" option it waited 30 seconds and killed the program.
 With a handler for `SystemEvents.SessionEnding`, the program closed cleanly in 0.2 seconds, and its child process too (verified).
 
@@ -92,16 +98,35 @@ dotnet vpk pack --packId Nameless.InfoPhoenix --packTitle InfoPhoenix --packAuth
 Assert-Success
 
 # Velopack 1.2.161 writes the title in "RustAppId", and the .msi deletes %LOCALAPPDATA%\<RustAppId> on uninstall and on
-# upgrade: that is the data folder. The shortcuts would also show "[MsiDesktopShortcutDescription]" as their description.
-$installer = New-Object -ComObject WindowsInstaller.Installer
-$database = $installer.OpenDatabase("$PWD\artifacts\releases\Nameless.InfoPhoenix-win.msi", 1)
-$database.OpenView("UPDATE ``Property`` SET ``Value`` = 'Nameless.InfoPhoenix' WHERE ``Property`` = 'RustAppId'").Execute()
-$database.OpenView("UPDATE ``Shortcut`` SET ``Description`` = 'InfoPhoenix'").Execute()
-$database.Commit()
+# upgrade: that is the data folder. It also deletes [INSTALLFOLDER], which is only set on installation: on uninstall it
+# would be <drive>:\InfoPhoenix, whatever is in it. The shortcuts would show "[MsiDesktopShortcutDescription]" as their
+# description.
+$msi = "$PWD\artifacts\releases\Nameless.InfoPhoenix-win.msi"
+try {
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $database = $installer.OpenDatabase($msi, 1)
+    $database.OpenView("UPDATE ``Property`` SET ``Value`` = 'Nameless.InfoPhoenix' WHERE ``Property`` = 'RustAppId'").Execute()
+    $database.OpenView("UPDATE ``Shortcut`` SET ``Description`` = 'InfoPhoenix'").Execute()
+    $database.OpenView("UPDATE ``InstallExecuteSequence`` SET ``Condition`` = 'NOT VELOPACK_INSTALLDIR AND (Installed OR UILevel<5)' WHERE ``Action`` = 'SetQuietDefaultInstallFolder'").Execute()
+    $database.Commit()
 
-$view = $database.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = 'RustAppId' AND ``Value`` = 'Nameless.InfoPhoenix'")
-$view.Execute()
-if (-not $view.Fetch()) { throw 'Uninstalling with this .msi would delete the data of the user.' }
+    $view = $database.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = 'RustAppId' AND ``Value`` = 'Nameless.InfoPhoenix'")
+    $view.Execute()
+    if (-not $view.Fetch()) { throw 'Uninstalling with this .msi would delete the data of the user.' }
+
+    $view = $database.OpenView("SELECT ``Condition`` FROM ``InstallExecuteSequence`` WHERE ``Action`` = 'SetQuietDefaultInstallFolder'")
+    $view.Execute()
+    $row = $view.Fetch()
+    if (-not $row -or $row.StringData(1) -notlike '*Installed OR*') { throw 'Uninstalling with this .msi could delete a folder of the user.' }
+}
+catch {
+    # The database is still open: the file cannot be deleted before the COM objects are gone.
+    $row = $view = $database = $installer = $null
+    [GC]::Collect()
+    [GC]::WaitForPendingFinalizers()
+    Remove-Item $msi -Force
+    throw
+}
 ```
 
 `.github/workflows/release.yml` (passes `actionlint` 1.7.12):
@@ -247,15 +272,15 @@ On this machine, without installing:
 | # | AC | Check | Expected |
 |---|---|---|---|
 | 1 | AC6, AC10 | Build and tests, as in `ci.yml`. | Pass. A different `vpk` version makes the test fail. |
-| 2 | AC1, AC4 | `./build/pack.ps1 -Version 0.1.0`, then `0.2.0`. | `.msi`, full and delta. `Nameless.InfoPhoenix.Web.exe` and the Tray have the version. |
-| 3 | AC7 | The property `RustAppId` in the `.msi`. Change the `UPDATE` in the script to another value and run it again. | `Nameless.InfoPhoenix`. The script fails. |
+| 2 | AC1, AC4 | With no `artifacts/releases`: `./build/pack.ps1 -Version 0.1.0`, then `0.2.0`. | `.msi`, full and delta. `Nameless.InfoPhoenix.Web.exe` and the Tray have the version. |
+| 3 | AC7 | The property `RustAppId` in the `.msi`. Change the `UPDATE` in the script to another value, delete `artifacts/releases` (else `vpk` fails first, on the repeated version) and run it again. The same with the condition of `SetQuietDefaultInstallFolder`. | `Nameless.InfoPhoenix`. The script fails with "Uninstalling with this .msi would delete the data of the user." and leaves no `.msi`. |
 | 4 | AC3 | `./build/pack.ps1 -Version 0.1.0` after 0.2.0 (in a console, `vpk` asks; answer no). | Fails. |
 | 5 | AC2 | The script of "Check the tag" with `v1.2.3`, `1.2.3`, `V1.2.3`, `v1.2`, `v01.2.3`, `v1.2.3-beta`, and with a commit outside `main`. | Only the first passes. |
 | 6 | AC9 | `actionlint`. | No errors. |
 
 The design already did 2, 4, 5 and 6, and the first half of 3, with these results. The packing takes about one minute.
 
-After the merge, by the owner, with the tag `v0.1.0` and a VM without .NET and without administrator rights:
+After the merge, by the owner, with the tags `v0.1.0` and `v0.1.1` and a VM without .NET and without administrator rights:
 
 | # | AC | Check | Expected |
 |---|---|---|---|
@@ -263,19 +288,22 @@ After the merge, by the owner, with the tag `v0.1.0` and a VM without .NET and w
 | 8 | AC5, AC6 | Install the `.msi`, finish with the box ticked, open from the Start menu, then from the tray icon. | The last page shows our text. The pages have styles and working buttons. "Configurações" shows 0.1.0. |
 | 9 | AC7 | Create a collection. **Copy `%LOCALAPPDATA%\InfoPhoenix` to another folder.** With the Web open, uninstall in the Windows settings. | Windows offers to close InfoPhoenix and does it in seconds. The applications are gone; `data`, `logs` and `backups` are still there. |
 | 10 | AC7 | Install again. | The same collection. |
-| 11 | AC4 | Later, install `v1.0.0` over `v0.1.0`, with InfoPhoenix open. | One entry in the installed programs, the same collections, and the release has a delta. |
+| 11 | AC4 | In the same VM session, with a second tag such as `v0.1.1`: install it over `v0.1.0`, with InfoPhoenix open. | One entry in the installed programs, the same collections, and the release has a delta. |
 | 12 | AC2 | Optional: a tag `teste`; delete it after. | The run fails and there is no release. |
 
 ## Risks and accepted behaviour
 
 - **Not known until check 9**: what the uninstall shows while InfoPhoenix is open. The clean exit was tried with the Restart Manager, not with an `.msi`.
+- With Velopack 1.2.161, installing a newer `.msi` over an older one can leave a ghost entry in the installed programs after a later uninstall
+  (velopack#1004). velopack#1012 corrects it, but only in the pre-release 1.3.39. Check 11 looks for it.
 - Unsigned: Windows warns when the `.msi` is opened.
 - Do not install the `.msi` over an installation made with a `Setup.exe` of the exploration: both use the same folder and have separate entries to
   uninstall. Uninstall that one first. No release ever has a `Setup.exe`.
 - Do not use a version twice: two `.msi` with the same version are installed side by side. For a bad release, publish the next patch version.
 - If the job `release` fails, "Re-run failed jobs" creates the release from the same files.
 - Installing an older `.msi` over a newer one is refused, with a message in English.
-- When Velopack is updated, check if `RustAppId` is right by itself, and remove the correction. With code signing, the correction must come before the signature.
+- When Velopack is updated, check if `RustAppId` and `INSTALLFOLDER` are right by themselves, and remove the corrections. With code signing, the correction must come before the signature.
+- For #73: update with `UpdateManager`, which does not run the `.msi` (so no velopack#1004); do not download and run the `.msi`.
 - For #73: an installation from the `.msi` has no local full package, so its first update downloads the full one (81 MB). Deltas work after that (source).
 
 No ADR: this project keeps its decisions in `CLAUDE.md`.

@@ -44,14 +44,16 @@ Logs: both Tray and Web.
 - Tray: WinForms.
 - **No `Nameless.*` packages**: everything is built from scratch inside this solution, only as needed.
   Packages come from nuget.org only (`nuget.config`, committed).
-- Web is published **self-contained** (win-x64).
+- Web and Tray are published **self-contained** (win-x64), into one folder.
 
 ## Physical structure
 
 ```
 src/        application projects (.csproj)
 tests/      mirrored test projects (<Project>.Tests)
-.github/    GitHub Actions workflows (`ci.yml`: build and test each PR that changes a relevant file)
+.github/    GitHub Actions workflows (`ci.yml`: build and test each PR that changes a relevant file;
+            `release.yml`: publish a release from a tag)
+build/      `pack.ps1`: publishes and packs the installer
 resources/  icons, images, libs, sample documents
 docs/       specs, plans, ADRs and other documents Claude creates
 poc/        POCs and experiments (not part of the main solution)
@@ -85,6 +87,7 @@ dotnet run --project src/Nameless.InfoPhoenix.Web   # use the launch profile (De
                                                     # (MudBlazor, blazor.web.js) are only served in Development or after publish
 dotnet run --project src/Nameless.InfoPhoenix.Tray  # build the solution first: the Tray does not reference the Web.
                                                     # INFOPHOENIX_WEB_PATH overrides the Web exe path (set by the launch profile)
+./build/pack.ps1 -Version 1.2.3                     # publishes and packs the installer into artifacts/releases
 ```
 
 ## POC lessons (`poc/README.md`)
@@ -111,27 +114,29 @@ two projects, but the lessons still apply:
   (32 bytes) and passes it to the Web via `INFOPHOENIX_CONTROL_KEY`, an environment variable of the child process only. Control calls
   send `Authorization: Bearer <key>`; Web compares in constant time. No `/connect/token` endpoint, no JWT.
   Applies to the control API only (`POST /api/control/shutdown`); the Blazor UI is not covered.
-- **Updates**: the Tray queries the GitHub API for the repository's latest release. Release version
-  (semver tag) greater than the installed one → update available.
-- **Applying updates – Web only**: the Tray downloads the Web release asset, stops the Web, replaces its
-  binaries, then starts it again. The Tray itself has **no auto-updater**; when it needs a new version, the
-  user updates it manually. Consequences:
-  - Releases ship the Web as its own asset (separate from the Tray).
-  - The control API (Tray ↔ Web) must stay backward compatible, since an older Tray may drive a newer Web.
-  - The version compared against the latest release is the installed **Web** version.
-- **Update safety**: the downloaded asset is verified against a SHA-256 checksum published with the release;
-  the previous Web version is kept so the Tray can roll back if the new one fails to start.
-- **Install layout** – everything under `%LOCALAPPDATA%\InfoPhoenix\`:
+- **Releases**: pushing a tag `v<major>.<minor>.<patch>` whose commit is in `main` runs `release.yml`, which builds,
+  tests, packs with [Velopack](https://velopack.io/) and creates the GitHub release. The tag gives the version of the
+  installer and of both applications. The only installer offered is the `.msi` (per user, no administrator rights);
+  there are no pre-release versions and no code signing. Never use a version twice.
+- **Updates** (#73): Velopack updates the Tray and the Web together, from the GitHub releases, so both always have the
+  same version and share one copy of .NET. Use `UpdateManager`; do not download and run the `.msi`: with Velopack
+  1.2.161, a newer `.msi` over an older one can leave a ghost entry in the installed programs after a later uninstall
+  (velopack#1004).
+- **Install layout**:
 
   ```
+  %LOCALAPPDATA%\Nameless.InfoPhoenix\current\   Tray and Web (replaced by the installer and by updates)
   %LOCALAPPDATA%\InfoPhoenix\
-  ├─ Nameless.InfoPhoenix.Tray.exe  Tray (root, updated manually)
-  ├─ web\                           Web binaries (replaced by updates)
-  ├─ web.previous\                  previous Web version (rollback)
-  ├─ data\                          SQLite database, Lucene index, ui-preferences.json
-  ├─ logs\                          daily logs (Serilog): tray-*.log (Tray), web-*.log (Web)
-  └─ backups\                       database backups
+  ├─ data\      SQLite database, Lucene index, ui-preferences.json
+  ├─ logs\      daily logs (Serilog): tray-*.log (Tray), web-*.log (Web)
+  └─ backups\   database backups
   ```
+
+- **The package id is never `InfoPhoenix`**: uninstalling deletes `%LOCALAPPDATA%\<package id>`, and that folder has
+  the data and the backups.
+- **The `.msi` is only made by `build/pack.ps1`**: the one that `vpk` 1.2.161 writes deletes, on uninstall and on
+  upgrade, `%LOCALAPPDATA%\<title>` (the data folder) and `<drive>:\InfoPhoenix`. The script corrects both, and deletes
+  the `.msi` if it cannot. Check this when Velopack is updated.
 
 ## Open decisions
 
