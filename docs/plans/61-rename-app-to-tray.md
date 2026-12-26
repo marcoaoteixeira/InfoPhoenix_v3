@@ -1,6 +1,6 @@
 # #61 – Rename the App project to Tray – plan
 
-Ticket: [#61](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/61) ·
+Ticket: [#61](https://github.com/marcoaoteixeira/InfoPhoenix/issues/61) ·
 Stack: .NET 11 (WinForms tray, ASP.NET Core Web) · Split: **BACKEND-ONLY** · UX spec: not needed · ADR: none.
 
 ## Goal
@@ -48,7 +48,7 @@ Then, in this order:
 
 | File | Occurrences | What |
 |---|---|---|
-| `InfoPhoenix_v3.slnx` | 4 | Both project paths |
+| `InfoPhoenix.slnx` | 4 | Both project paths |
 | `S/Nameless.InfoPhoenix.Tray.csproj` | 3 | `RootNamespace`, `LogicalName` of the icon, `InternalsVisibleTo` |
 | `S/Program.cs` | 4 | Two `using`, namespace, mutex |
 | `S/TrayApplicationContext.cs` | 4 | Three `using`, `IconResourceName` |
@@ -99,7 +99,7 @@ Comments only:
 
 | AC | Check | Expected |
 |---|---|---|
-| AC1 | `dotnet build InfoPhoenix_v3.slnx` after each commit; `dotnet test --solution InfoPhoenix_v3.slnx` at the end. | No warnings; all tests pass. They cover the icon name too. |
+| AC1 | `dotnet build InfoPhoenix.slnx` after each commit; `dotnet test --solution InfoPhoenix.slnx` at the end. | No warnings; all tests pass. They cover the icon name too. |
 | AC2 | `git grep -nF "Nameless.InfoPhoenix.App" -- ":!docs/plans" ":!poc"` and `git ls-files \| grep -F "Nameless.InfoPhoenix.App" \| grep -vE "^(docs/plans\|poc)/"` | Nothing. The new names cannot match. |
 | AC2 | `git grep -nE "\bApp\b\|AppLog\|\bwin-\|ViewLogsWin\|\"Win\"" -- ":!docs/plans" ":!poc" ":!resources"` | Only `MapRazorComponents<App>` and `win-x64`. |
 | AC3 | `git grep -nF "InfoPhoenix.Tray.Tray" -- ":!docs/plans"` and `git ls-files "src/Nameless.InfoPhoenix.Tray/Tray/"` | Nothing. The first may only match `Nameless.InfoPhoenix.Tray.TrayApplicationContext`, and nothing writes that today. |

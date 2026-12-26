@@ -1,6 +1,6 @@
 # Epic: Search the index
 
-**Type:** Epic · **Key:** [#48](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/48) · **Repo:** `marcoaoteixeira/InfoPhoenix_v3`
+**Type:** Epic · **Key:** [#48](https://github.com/marcoaoteixeira/InfoPhoenix/issues/48) · **Repo:** `marcoaoteixeira/InfoPhoenix`
 **Source:** brainstorming doc `Search-Index-Epic.md` (decisions D1–D40)
 
 ---

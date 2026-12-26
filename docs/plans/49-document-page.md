@@ -1,6 +1,6 @@
 # #49 – Document page – plan
 
-Ticket: [#49](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/49) (epic #48 "Search the index") ·
+Ticket: [#49](https://github.com/marcoaoteixeira/InfoPhoenix/issues/49) (epic #48 "Search the index") ·
 Stack: .NET 11, Blazor Server + MudBlazor (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (notes below) · ADR: none.
 

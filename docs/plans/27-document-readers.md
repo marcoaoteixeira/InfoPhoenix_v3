@@ -1,6 +1,6 @@
 # #27 – Document readers and .txt support – plan
 
-Ticket: [#27](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/27) (epic #24 "Document indexing with Lucene") · Stack:
+Ticket: [#27](https://github.com/marcoaoteixeira/InfoPhoenix/issues/27) (epic #24 "Document indexing with Lucene") · Stack:
 .NET 11 (`src/Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer) · UX spec: not needed · ADR: none.
 
 ## Goal

@@ -1,6 +1,6 @@
 # #95 – Settings page – plan
 
-Ticket: [#95](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/95) (epic #93 "UI redesign") ·
+Ticket: [#95](https://github.com/marcoaoteixeira/InfoPhoenix/issues/95) (epic #93 "UI redesign") ·
 Stack: .NET 11, Blazor Server + MudBlazor 9.16 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (the design is the spec, and the texts are below) · ADR: none.
 

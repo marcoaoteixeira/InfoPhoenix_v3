@@ -1,7 +1,7 @@
 # #31 and #35 – .docx and .xps documents – plan
 
-Tickets: [#31](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/31) and
-[#35](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/35) (epic #24 "Document indexing with Lucene") · Stack: .NET 11
+Tickets: [#31](https://github.com/marcoaoteixeira/InfoPhoenix/issues/31) and
+[#35](https://github.com/marcoaoteixeira/InfoPhoenix/issues/35) (epic #24 "Document indexing with Lucene") · Stack: .NET 11
 (`src/Nameless.InfoPhoenix.Web`) · UX spec: not needed · ADR: none.
 
 ## Goal

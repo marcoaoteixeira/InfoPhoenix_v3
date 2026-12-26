@@ -1,6 +1,6 @@
 # #98 – Results with a reading panel – plan
 
-Ticket: [#98](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/98) (epic #93 "UI redesign") ·
+Ticket: [#98](https://github.com/marcoaoteixeira/InfoPhoenix/issues/98) (epic #93 "UI redesign") ·
 Stack: .NET 11, Blazor Server + MudBlazor 9.16 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (the design is the spec, and the texts are below) · ADR: none.
 

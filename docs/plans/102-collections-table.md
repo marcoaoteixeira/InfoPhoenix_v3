@@ -1,6 +1,6 @@
 # #102 – Collections as a table, with "Indexar todas" – plan
 
-Ticket: [#102](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/102) (epic #93 "UI redesign") ·
+Ticket: [#102](https://github.com/marcoaoteixeira/InfoPhoenix/issues/102) (epic #93 "UI redesign") ·
 Stack: .NET 11, Blazor Server + MudBlazor 9.16 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (the design is the spec, and the texts are below) · ADR: none.
 

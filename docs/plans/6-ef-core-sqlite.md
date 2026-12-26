@@ -1,6 +1,6 @@
 # #6 – Database foundation with EF Core and SQLite – plan
 
-Ticket: [#6](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/6) (epic #5 "Document collections") · Stack: .NET 11,
+Ticket: [#6](https://github.com/marcoaoteixeira/InfoPhoenix/issues/6) (epic #5 "Document collections") · Stack: .NET 11,
 ASP.NET Core + Blazor Server (`src/Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer) ·
 UX spec: not needed · ADR: none (EF Core + SQLite was already chosen in CLAUDE.md / epic #5; add "EF Core" to the CLAUDE.md
 Stack line instead).

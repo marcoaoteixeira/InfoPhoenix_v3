@@ -1,6 +1,6 @@
 # #81 – CI workflow without scripts, with coverage and a file filter – plan
 
-Ticket: [#81](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/81) ·
+Ticket: [#81](https://github.com/marcoaoteixeira/InfoPhoenix/issues/81) ·
 Stack: GitHub Actions around the .NET 11 build · Split: **BACKEND-ONLY** · UX spec: not needed · ADR: none.
 
 ## Goal
@@ -73,7 +73,7 @@ jobs:
             resources/sample_docs \
             src \
             tests \
-            InfoPhoenix_v3.slnx \
+            InfoPhoenix.slnx \
             Directory.Build.props \
             Directory.Packages.props \
             global.json \
@@ -102,14 +102,14 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore InfoPhoenix_v3.slnx
+        run: dotnet restore InfoPhoenix.slnx
 
       - name: Build
-        run: dotnet build InfoPhoenix_v3.slnx -c Release --no-restore
+        run: dotnet build InfoPhoenix.slnx -c Release --no-restore
 
       - name: Test with coverage
         run: >
-          dotnet test --solution InfoPhoenix_v3.slnx -c Release --no-build
+          dotnet test --solution InfoPhoenix.slnx -c Release --no-build
           --results-directory TestResults --report-xunit-trx
           --coverage --coverage-output-format cobertura
 

@@ -1,6 +1,6 @@
 # #52 – Show results as a list or grouped by collection – plan
 
-Ticket: [#52](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/52) (epic #48 "Search the index").
+Ticket: [#52](https://github.com/marcoaoteixeira/InfoPhoenix/issues/52) (epic #48 "Search the index").
 
 ## Goal
 

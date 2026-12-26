@@ -1,6 +1,6 @@
 # #12 – Open the web application from the tray – plan
 
-Ticket: [#12](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/12) · Epic: #11 · Stack: .NET 11
+Ticket: [#12](https://github.com/marcoaoteixeira/InfoPhoenix/issues/12) · Epic: #11 · Stack: .NET 11
 (`Nameless.InfoPhoenix.Web`, `Nameless.InfoPhoenix.App`) · Split: **BACKEND-ONLY** (one .NET developer) ·
 UX spec: not needed · ADR: none.
 
@@ -45,7 +45,7 @@ Static assets are served from `bin` only in `Development`; in `Production` they 
 - `ASPNETCORE_ENVIRONMENT=Development` (inherited by the child process)
 - `INFOPHOENIX_WEB_PATH=..\..\..\..\Nameless.InfoPhoenix.Web\bin\Debug\net11.0\win-x64\Nameless.InfoPhoenix.Web.exe`
 
-Then `dotnet build InfoPhoenix_v3.slnx` and `dotnet run --project src/Nameless.InfoPhoenix.App` work from any folder. The App
+Then `dotnet build InfoPhoenix.slnx` and `dotnet run --project src/Nameless.InfoPhoenix.App` work from any folder. The App
 project does not reference the Web, so build the solution first.
 
 ## Developer tasks (build order)

@@ -1,6 +1,6 @@
 # #14 – "Fechar" stops the Web and the tray – plan
 
-Ticket: [#14](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/14) · Epic: #11 · Stack: .NET 11
+Ticket: [#14](https://github.com/marcoaoteixeira/InfoPhoenix/issues/14) · Epic: #11 · Stack: .NET 11
 (`Nameless.InfoPhoenix.Web`, `Nameless.InfoPhoenix.App`) · Split: **BACKEND-ONLY** (one .NET developer) ·
 UX spec: not needed · ADR: none.
 

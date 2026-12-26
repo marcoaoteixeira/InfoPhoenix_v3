@@ -164,7 +164,7 @@ public sealed class RealWebProcessTests : IDisposable {
                                                        .Configuration;
         var root = new DirectoryInfo(AppContext.BaseDirectory);
 
-        while (!File.Exists(Path.Combine(root.FullName, "InfoPhoenix_v3.slnx"))) {
+        while (!File.Exists(Path.Combine(root.FullName, "InfoPhoenix.slnx"))) {
             root = root.Parent ?? throw new InvalidOperationException("Solution folder not found.");
         }
 

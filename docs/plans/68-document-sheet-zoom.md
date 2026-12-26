@@ -1,6 +1,6 @@
 # #68 – Document sheet with zoom – plan
 
-Ticket: [#68](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/68) (epic #48 "Search the index") ·
+Ticket: [#68](https://github.com/marcoaoteixeira/InfoPhoenix/issues/68) (epic #48 "Search the index") ·
 Stack: .NET 11, Blazor Server + MudBlazor 9.16 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (layout and texts are below) · ADR: none.
 

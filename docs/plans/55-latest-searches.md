@@ -1,6 +1,6 @@
 # #55 – Latest searches in the search box – plan
 
-Ticket: [#55](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/55) (epic #48 "Search the index", D3, D19, D20, F14, F15) ·
+Ticket: [#55](https://github.com/marcoaoteixeira/InfoPhoenix/issues/55) (epic #48 "Search the index", D3, D19, D20, F14, F15) ·
 Stack: .NET 11, Blazor Server + MudBlazor 9.16 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (a native list on an existing field, and one field on "Configurações") · ADR: none.
 

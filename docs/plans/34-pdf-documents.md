@@ -1,6 +1,6 @@
 # #34 – PDF documents – plan
 
-Ticket: [#34](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/34) (epic #24 "Document indexing with Lucene") · Stack:
+Ticket: [#34](https://github.com/marcoaoteixeira/InfoPhoenix/issues/34) (epic #24 "Document indexing with Lucene") · Stack:
 .NET 11 (`src/Nameless.InfoPhoenix.Web`) · UX spec: not needed · ADR: none.
 
 ## Goal

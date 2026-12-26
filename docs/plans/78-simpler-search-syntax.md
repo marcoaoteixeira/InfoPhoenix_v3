@@ -1,6 +1,6 @@
 # #78 – Simpler search syntax: any term, quotes, `%` and `-` – plan
 
-Ticket: [#78](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/78) (epic #48 "Search the index") ·
+Ticket: [#78](https://github.com/marcoaoteixeira/InfoPhoenix/issues/78) (epic #48 "Search the index") ·
 Stack: .NET 11, Lucene.NET 4.8 beta 18, Blazor Server + MudBlazor (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET
 developer builds the UI) · UX spec: not needed (four texts, and a percentage that is sometimes hidden) · ADR: none.
 

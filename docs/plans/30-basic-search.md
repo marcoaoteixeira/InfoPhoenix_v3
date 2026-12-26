@@ -1,6 +1,6 @@
 # #30 – Basic search – plan
 
-Ticket: [#30](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/30) (epic #24 "Document indexing with Lucene") ·
+Ticket: [#30](https://github.com/marcoaoteixeira/InfoPhoenix/issues/30) (epic #24 "Document indexing with Lucene") ·
 Stack: .NET 11, Blazor Server + MudBlazor (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (interaction notes below) · ADR: none.
 

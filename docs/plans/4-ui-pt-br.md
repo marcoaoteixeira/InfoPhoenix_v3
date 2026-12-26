@@ -1,6 +1,6 @@
 # #4 – UI in Brazilian Portuguese (pt-BR) – plan
 
-Ticket: [#4](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/4) · Stack: .NET 11, Blazor Server + MudBlazor 9.16.0
+Ticket: [#4](https://github.com/marcoaoteixeira/InfoPhoenix/issues/4) · Stack: .NET 11, Blazor Server + MudBlazor 9.16.0
 (`src/Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer) · UX spec: not needed · ADR: none.
 
 ## Goal

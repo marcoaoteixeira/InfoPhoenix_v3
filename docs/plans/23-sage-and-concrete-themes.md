@@ -1,6 +1,6 @@
 # #23 – Quiet Sage and Warm Concrete themes – plan
 
-Ticket: [#23](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/23) · Stack: .NET 11, Blazor Server + MudBlazor 9.16.0
+Ticket: [#23](https://github.com/marcoaoteixeira/InfoPhoenix/issues/23) · Stack: .NET 11, Blazor Server + MudBlazor 9.16.0
 (`src/Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer, UI included) · UX spec: not needed · ADR: none.
 
 ## Goal
