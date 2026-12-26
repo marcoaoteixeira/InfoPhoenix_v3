@@ -12,7 +12,7 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 /// </summary>
 public sealed class IndexingService(
     CollectionStore collections, DocumentStore documents, DocumentIndex index, DocumentReaders readers,
-    ILogger<IndexingService> logger) : IHostedService {
+    DocumentRecreation recreation, ILogger<IndexingService> logger) : IHostedService {
     private const int BatchSize = 50;
     private static readonly TimeSpan ReportInterval = TimeSpan.FromMilliseconds(250);
 
@@ -66,6 +66,25 @@ public sealed class IndexingService(
             if (Current is null) {
                 StartNext();
             }
+        }
+    }
+
+    /// <summary>
+    ///     Starts "Recriar documentos" for a collection and returns at once. <see langword="false" />, and nothing
+    ///     happens, when a run is in progress: what the user confirmed could change while it waits.
+    /// </summary>
+    public bool Recreate(Guid collectionId, RecreationPreview confirmed) {
+        ArgumentNullException.ThrowIfNull(confirmed);
+
+        lock (_lock) {
+            if (Current is not null) {
+                return false;
+            }
+
+            Results = Results.Remove(collectionId);
+            Begin(new IndexingProgress(collectionId, Done: 0, Total: 0, IsRecreation: true), confirmed);
+
+            return true;
         }
     }
 
@@ -150,24 +169,33 @@ public sealed class IndexingService(
 
         var collectionId = Waiting[0];
         Waiting = Waiting.RemoveAt(0);
-        Current = new IndexingProgress(collectionId, Done: 0, Total: 0);
+        Begin(new IndexingProgress(collectionId, Done: 0, Total: 0), confirmed: null);
+    }
+
+    // Only inside the lock. With "confirmed" the run is a recreation.
+    private void Begin(IndexingProgress progress, RecreationPreview? confirmed) {
+        Current = progress;
         _cancellation = new CancellationTokenSource();
 
         var token = _cancellation.Token;
-        Running = Task.Run(() => RunAsync(collectionId, token), CancellationToken.None);
+        Running = Task.Run(() => RunAsync(progress.CollectionId, confirmed, token), CancellationToken.None);
     }
 
-    private async Task RunAsync(Guid collectionId, CancellationToken cancellationToken) {
+    private async Task RunAsync(Guid collectionId, RecreationPreview? confirmed, CancellationToken cancellationToken) {
         IndexingResult result;
 
         try {
             Changed?.Invoke(null);
-            result = await IndexAsync(collectionId, cancellationToken);
+            result = confirmed is null
+                ? await IndexAsync(collectionId, cancellationToken)
+                : await RecreateAsync(collectionId, confirmed, cancellationToken);
             logger.LogRunEnded(result);
         }
         catch (Exception ex) {
             logger.LogRunFailed(ex, collectionId);
-            result = new IndexingResult(collectionId) { Error = IndexingError.Unexpected };
+            result = confirmed is null
+                ? new IndexingResult(collectionId) { Error = IndexingError.Unexpected }
+                : new IndexingResult(collectionId) { Recreation = new RecreationResult(0) { Error = RecreationError.Unexpected } };
         }
 
         readers.Close();
@@ -179,6 +207,23 @@ public sealed class IndexingService(
         }
 
         Changed?.Invoke(result);
+    }
+
+    private async Task<IndexingResult> RecreateAsync(Guid collectionId, RecreationPreview confirmed,
+                                                     CancellationToken cancellationToken) {
+        var sinceReport = Stopwatch.StartNew();
+
+        var outcome = await recreation.RunAsync(collectionId, confirmed, (done, total) => {
+            Current = new IndexingProgress(collectionId, done, total, IsRecreation: true);
+
+            // The first one too: it ends the "preparing".
+            if (done == 0 || sinceReport.Elapsed >= ReportInterval) {
+                Changed?.Invoke(null);
+                sinceReport.Restart();
+            }
+        }, cancellationToken);
+
+        return new IndexingResult(collectionId) { Recreation = outcome };
     }
 
     // Only the reads receive the token: a cancel must never leave a batch half saved.
@@ -208,6 +253,12 @@ public sealed class IndexingService(
         var filesByName = files.ToDictionary(file => file.Name, StringComparer.OrdinalIgnoreCase);
         var rows = (await documents.ListAsync(collectionId, CancellationToken.None))
            .ToDictionary(row => row.FileName, StringComparer.OrdinalIgnoreCase);
+
+        // Before anything is removed: the copies of the files that are missing must stay.
+        if (DocumentRecreation.IsUnfinished(collection.DirectoryPath, rows.Values.Select(row => row.Id))) {
+            return new IndexingResult(collectionId) { Error = IndexingError.RecreationUnfinished };
+        }
+
         var entries = index.ListDocumentIds(collectionId);
 
         var missing = rows.Values.Where(row => !filesByName.ContainsKey(row.FileName)).Select(row => row.Id).ToList();

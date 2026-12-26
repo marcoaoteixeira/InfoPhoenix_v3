@@ -10,7 +10,8 @@ Ticket: [#65](https://github.com/marcoaoteixeira/InfoPhoenix/issues/65) (epic #6
 0. **Check again**: compute the preview again. If it is not equal to the one the user confirmed, stop. Then check the file names and create the folder.
 1. **Prepare**: write every copy as `~$InfoPhoenix-<document id>.tmp` in the folder, with its bytes and date. Then open every file that will be deleted with
    `FileShare.None`. A bad copy, a full disk, no permission or a file open in Word all stop the run here, **with nothing deleted**.
-2. **Replace**, one document at a time: old file to the Recycle Bin, then rename the temporary file. About 30 ms for each file (verified).
+2. **Replace**, one document at a time, in the order of the names: old file to the Recycle Bin, then rename the temporary file. About 30 ms for each file (verified).
+   Only a file that the folder had at the start is deleted: one that appears meanwhile under the name of a missing document is not overwritten, and the run stops.
 3. **Clean**: delete the files without a copy.
 
 **The temporary files are the mark of an unfinished run.** While the folder has one **of a document of this collection**, "Indexar" refuses the collection and asks for

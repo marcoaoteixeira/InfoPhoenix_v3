@@ -25,6 +25,7 @@ public sealed class RecycleBinTests : IDisposable {
         Assert.True(File.Exists(tooLong));
 
         using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None)) {
+            Assert.True(sut.Accepts(locked)); // the preview must not take an open file for one without Recycle Bin
             Assert.Throws<IOException>(() => sut.Delete(locked, allowForGood: false));
         }
 

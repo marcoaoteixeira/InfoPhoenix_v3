@@ -75,6 +75,8 @@ public sealed class Program {
         builder.Services.AddSingleton<DocumentIndex>();
         builder.Services.AddSingleton<DocumentStore>();
         builder.Services.AddSingleton<SearchService>();
+        builder.Services.AddSingleton<RecycleBin>();
+        builder.Services.AddSingleton<DocumentRecreation>();
         builder.Services.AddSingleton<IndexingService>();
         // Stops a run before the index closes.
         builder.Services.AddHostedService(sp => sp.GetRequiredService<IndexingService>());
