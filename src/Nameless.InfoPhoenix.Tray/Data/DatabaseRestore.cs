@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Serilog;
 
 namespace Nameless.InfoPhoenix.Tray.Data;
 
@@ -71,8 +72,15 @@ internal static class DatabaseRestore {
     ///     Puts the previous database back when a restore did not finish, and returns whether it did. It only renames
     ///     and deletes, so it needs no disk space. It also deletes a copy that <see cref="Prepare" /> left.
     /// </summary>
-    public static bool Undo(string databasePath) {
-        DeleteDatabase(databasePath + ".restore");
+    public static bool Undo(string databasePath, ILogger? logger = null) {
+        try {
+            DeleteDatabase(databasePath + ".restore");
+        }
+        // Held by another program: it stands in the way of nothing, and the next Prepare deletes it first.
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            logger?.Warning(exception, "Could not delete the prepared copy {Path}.", databasePath + ".restore");
+        }
+
         var previous = databasePath + ".previous";
 
         if (!File.Exists(previous)) {

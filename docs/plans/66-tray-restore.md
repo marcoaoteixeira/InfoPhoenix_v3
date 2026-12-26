@@ -49,9 +49,9 @@ still in the `.bkp`, which nobody changed. The user repeats the restore; files t
 | Block against indexing | None. The Web of step 4 has a new port that only the Tray knows, no page is opened before step 7, and nothing indexes by itself. | The guard of #65: another kind of run, for a case that cannot happen. |
 | Missing files | One at a time: temporary file in the folder, then a rename without overwriting. | The two steps of #65: they exist because it deletes files. |
 | First file that cannot be created | The collection stops there and the next one goes on. | Trying the others: on a full disk, each one fails after filling it again. |
-| "Mark" of #65 on failure | Not used. It would refuse "Indexar" also when "Recriar documentos" cannot run, and after an undo it would block a collection of the old database. The temporary name is `~$InfoPhoenix-restore-<id>.tmp`, which is not a mark. The message warns, and the `.bkp` still has every document. | |
+| "Mark" of #65 on failure | Not used. It would refuse "Indexar" also after the folder is corrected, and after an undo it would block a collection of the old database. The temporary name is `~$InfoPhoenix-restore-<id>.tmp`, which is not a mark. The message warns, and the `.bkp` still has every document. | |
 | Folder | Created only when there is something to write. A missing folder makes "Indexar" refuse the collection; an empty one would let it remove the documents. | |
-| Document without a copy | Backup made after the update to #63 and before "Indexar", a file above 1 GB, or one that could not be read. Listed apart: "Recriar documentos" does not help. A damaged copy and a `FileName` refused by `IsDocumentName` count the same. | |
+| Document without a copy | Backup made after the update to #63 and before "Indexar", a file above 1 GB, or one that could not be read. Listed apart: restoring again does not bring it back. A damaged copy and a `FileName` refused by `IsDocumentName` count the same. | |
 | Search index | Cleared last. During the restore nobody searches, and an undone restore keeps the index of the old database. A kill between the clearing and step 6 leaves it empty with the old database: the next "Indexar" reads everything again, and the message of `Undo` says so. | Clearing first: every undo would lose it. |
 | `Collection.LastIndexedAt` | Set to `null`: the page says "Nunca" until the collection is indexed again, which shows what is left to do. The date of the backup would say that a collection that no search finds is indexed. | Keeping it. |
 | Many collections in the message | The first 10 names of each list, then "e mais {0}". All of them go to the log. | |
@@ -83,7 +83,7 @@ internal static class DatabaseRestore {
     public static void Prepare(string backupPath, string databasePath);      // InvalidDataException: not usable. Deletes the copy when it throws
     public static void Replace(string databasePath);
     public static void Complete(string databasePath);
-    public static bool Undo(string databasePath);                            // true: there was an unfinished restore. Also deletes a ".restore"
+    public static bool Undo(string databasePath, ILogger? logger = null);    // true: there was an unfinished restore. Also deletes a ".restore"
 }
 
 IDesktop:    string? ChooseFile(string title, string filter, string initialFolder);   // OpenFileDialog, RestoreDirectory = true
@@ -93,11 +93,10 @@ internal sealed record RestoredFiles(IReadOnlyList<string> NotRecreated, IReadOn
 ```
 
 - `CreateMissingAsync`: refuse a `DirectoryPath` that is not `Path.IsPathFullyQualified`; list the names in the folder once; first, for **every** missing document, no copy or a refused name → `HasMissingCopy`
-  (also when the folder cannot be used: a collection in both lists must be told apart); then for the others
+  (also when the folder cannot be used, or the writing stops early); then for the others
   `CreateDirectory`, `WriteToAsync`, `File.Move`. `InvalidDataException` → `HasMissingCopy` and go on. `IOException` or `UnauthorizedAccessException` → log, `IsFailed`, stop. Delete the temporary file in `finally`; when even that fails (a file held by an antivirus or a sync program),
   log it, `IsFailed`, stop. What stays is `~$InfoPhoenix-restore-<id>.tmp`, not the mark of #65: "Indexar" is not refused.
-  When `IsFailed`, **any** document without a copy sets `HasMissingCopy`, also one whose file is there: "Recriar documentos" refuses that collection, so it must be in both lists.
-  A collection that was recreated lists only missing documents.
+  A document whose file is there is in no list, also in a collection that failed.
 - Handler: check the version, `CreateMissingAsync` for each collection, `ClearLastIndexedAtAsync`, `Clear`, `Commit`, 200. Any other exception goes up (500), and the Tray undoes.
 - `Prepare` creates the `data` folder, which does not exist on a new computer. A `SqliteException` of the check becomes `InvalidDataException`.
 - `WebProcess`: `StopAsync` and `RestoreFilesAsync` share the code that makes the client with the key.
@@ -109,7 +108,7 @@ internal sealed record RestoredFiles(IReadOnlyList<string> NotRecreated, IReadOn
 - "Abrir InfoPhoenix" also disables the menu while the message of `Undo` is open: without that, a restore chosen there would have the Web started in the middle of it.
 
 After a success the page always opens, and `Backup_PagesReopen` is added only if the Web was running before. After a failure in step 1 nothing opens: the pages still work.
-When the save of step 2 fails and `.restore` cannot be deleted, that is logged and the Web starts again all the same: nothing was replaced, and the next `Undo` deletes the copy.
+A `.restore` that `Undo` cannot delete (held by another program) is logged and left: it blocks nothing, and the next `Prepare` deletes it first.
 
 If `Undo` fails, the Web does not start and the message is `Restore_UndoFailed`; the next "Abrir InfoPhoenix" tries again.
 
@@ -124,9 +123,8 @@ If `Undo` fails, the Web does not start and the message is `Restore_UndoFailed`;
 | `Restore_InProgress` (balloon) | Restaurando o banco de dados. Isto pode levar alguns minutos. Uma mensagem avisará quando terminar. |
 | `Restore_InProgressIcon` | InfoPhoenix – restaurando backup |
 | `Restore_Succeeded` | Restauração concluída. As coleções e os documentos são os do backup.⏎⏎Indexe as coleções de novo: até lá, a pesquisa não encontra os documentos. |
-| `Restore_NotRecreated` | Não foi possível criar todos os documentos na pasta destas coleções:⏎{0}⏎⏎Antes de indexar cada uma delas, corrija a pasta e clique em "Recriar documentos". Só depois clique em "Indexar": indexar antes remove do banco de dados os documentos que faltam na pasta. |
-| `Restore_WithoutCopy` | Estas coleções têm documentos que não têm cópia no backup:⏎{0}⏎⏎Se você ainda tiver esses arquivos, coloque-os na pasta logo antes de clicar em "Indexar". |
-| `Restore_InBothLists` (end of `Restore_WithoutCopy`, only when a collection is in both lists) | As que estão nas duas listas não aceitam "Recriar documentos": corrija a pasta delas e restaure este backup outra vez, antes de indexar. |
+| `Restore_NotRecreated` | Não foi possível criar todos os documentos na pasta destas coleções:⏎{0}⏎⏎Antes de indexar cada uma delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Indexar antes remove do banco de dados os documentos que faltam na pasta. |
+| `Restore_WithoutCopy` | Estas coleções têm documentos que faltam na pasta e não têm cópia no backup:⏎{0}⏎⏎Se você ainda tiver esses arquivos, coloque-os na pasta logo antes de clicar em "Indexar". |
 | `Restore_More` | e mais {0} |
 | `Restore_NotUsable` | O arquivo escolhido não é um banco de dados do InfoPhoenix ou está danificado. Nada foi alterado. |
 | `Restore_NotCopied` | Não foi possível copiar o backup escolhido. Nada foi alterado.⏎⏎Verifique se há espaço livre e se você tem acesso ao arquivo. Os detalhes estão em "Ver logs da aplicação", "Tray". |
@@ -175,13 +173,14 @@ hundreds of documents, then open it; cancel; double-click meanwhile; "Indexar to
 - **Disk space**: the backup and the current database once more each, plus the documents.
 - **Start limit of 30 s** in `WebProcess`: a future migration that rewrites a large database would end as `Restore_Failed`. Nothing is lost.
 - **"Indexar todas" right after a restore with failures**: in a folder that exists but could not be written, it removes the copies of the missing documents. The message says so, and the `.bkp` still has them.
-- **A document without a copy blocks "Recriar documentos" of its whole collection** (#65), whose message says to index first. After a restore with a folder to correct, that would remove the copies of all the others.
-  The owner keeps #65 as in its ticket, so for a collection in both lists the message says to restore the same backup again (`Restore_InBothLists`). A document without a copy whose file is there counts only
-  when the collection could not be recreated; in a recreated collection nothing sends the user to "Recriar documentos".
+- **"Recriar documentos" after a restore with failures**: when the folder comes back with its files, it would replace those changed since the backup and delete those that are not in it. So the message does not
+  send the user there; it says to restore the same backup again, which only creates the missing files.
 - Each restore leaves one more `.bkp` in `backups`. Automatic removal is out of the scope of the epic.
 
 ## Decisions of the owner and of QA
 
 - "Recriar documentos" (#65) does not change: a document that has neither a copy nor a file still makes it refuse the collection.
+- The message for the collections that could not be recreated says to correct the folder and restore the same backup again, before indexing. This replaces the acceptance criterion of the ticket, "click
+  Recriar documentos and only then Indexar".
 
 No ADR: no new package, schema or external system. The project records its decisions in the plans.

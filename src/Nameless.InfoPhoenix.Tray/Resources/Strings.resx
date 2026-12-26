@@ -46,12 +46,11 @@ Indexe as coleções de novo: até lá, a pesquisa não encontra os documentos.<
   <data name="Restore_NotRecreated" xml:space="preserve"><value>Não foi possível criar todos os documentos na pasta destas coleções:
 {0}
 
-Antes de indexar cada uma delas, corrija a pasta e clique em "Recriar documentos". Só depois clique em "Indexar": indexar antes remove do banco de dados os documentos que faltam na pasta.</value></data>
-  <data name="Restore_WithoutCopy" xml:space="preserve"><value>Estas coleções têm documentos que não têm cópia no backup:
+Antes de indexar cada uma delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Indexar antes remove do banco de dados os documentos que faltam na pasta.</value></data>
+  <data name="Restore_WithoutCopy" xml:space="preserve"><value>Estas coleções têm documentos que faltam na pasta e não têm cópia no backup:
 {0}
 
 Se você ainda tiver esses arquivos, coloque-os na pasta logo antes de clicar em "Indexar".</value></data>
-  <data name="Restore_InBothLists" xml:space="preserve"><value>As que estão nas duas listas não aceitam "Recriar documentos": corrija a pasta delas e restaure este backup outra vez, antes de indexar.</value></data>
   <data name="Restore_More" xml:space="preserve"><value>e mais {0}</value></data>
   <data name="Restore_NotUsable" xml:space="preserve"><value>O arquivo escolhido não é um banco de dados do InfoPhoenix ou está danificado. Nada foi alterado.</value></data>
   <data name="Restore_NotCopied" xml:space="preserve"><value>Não foi possível copiar o backup escolhido. Nada foi alterado.

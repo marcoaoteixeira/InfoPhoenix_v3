@@ -135,7 +135,7 @@ public sealed class RestoreFilesTests : IAsyncDisposable {
             await AddDocumentAsync(name, "b.txt", "banana");
         }
 
-        // After the file that fails: still reported, because "Recriar documentos" will refuse the collection.
+        // After the file that fails: it is reported all the same.
         await AddDocumentAsync("bloqueada", "c.txt", text: null);
 
         // act
@@ -153,9 +153,8 @@ public sealed class RestoreFilesTests : IAsyncDisposable {
         }
     }
 
-    // "Recriar documentos" refuses such a collection, so the message must not only send the user to it.
     [Fact]
-    public async Task WhenACollectionFails_ThenADocumentWithoutACopyCountsAlsoWithItsFileThere() {
+    public async Task WhenACollectionFails_ThenADocumentWithItsFileThereIsNotListedAsWithoutACopy() {
         // arrange
         var (_, folder) = await AddCollectionAsync("a");
         Directory.CreateDirectory(Path.Combine(folder, "um.txt")); // a folder has the name of the file
@@ -167,7 +166,24 @@ public sealed class RestoreFilesTests : IAsyncDisposable {
         var result = await RestoreAsync();
 
         // assert
-        Assert.Equal(("a", "a"), result);
+        Assert.Equal(("a", ""), result);
+    }
+
+    [Fact]
+    public async Task WhenTheOnlyProblemIsADamagedCopy_ThenTheCollectionIsListedAsWithoutACopy() {
+        // arrange
+        var (_, folder) = await AddCollectionAsync("a");
+        var document = await AddDocumentAsync("a", "um.txt", "abacaxi");
+        var copy = (await _documents.FindCopyAsync(document, Ct))!;
+        copy.Content = "not GZip"u8.ToArray();
+        await _documents.SaveCopyAsync(copy, Ct);
+
+        // act
+        var result = await RestoreAsync();
+
+        // assert
+        Assert.Equal(("", "a"), result);
+        Assert.Empty(Directory.GetFiles(folder));
     }
 
     // As an antivirus or a sync program does for a moment: the file can then be neither renamed nor deleted.

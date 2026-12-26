@@ -133,7 +133,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
     // False: the previous database is not back yet, and the Web must not start on the new one.
     private bool UndoUnfinishedRestore() {
         try {
-            if (DatabaseRestore.Undo(_paths.DatabasePath)) {
+            if (DatabaseRestore.Undo(_paths.DatabasePath, _logger)) {
                 _logger.Warning("An unfinished restore was undone.");
                 _desktop.ShowMessage(Strings.RestoreUndone, MessageBoxIcon.Information);
             }
@@ -240,13 +240,8 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         }
         catch (Exception exception) {
             _logger.Error(exception, "Could not save the database before the restore.");
-            // Only the prepared copy: nothing was replaced, so a copy that stays does not keep the Web stopped.
-            try {
-                DatabaseRestore.Undo(database);
-            }
-            catch (Exception deleteException) {
-                _logger.Warning(deleteException, "Could not delete the prepared copy of the database.");
-            }
+            // Only the prepared copy: nothing was replaced.
+            DatabaseRestore.Undo(database, _logger);
 
             return await RestartWebAsync(wasRunning, Strings.RestoreNotSaved, MessageBoxIcon.Error, "restore");
         }
@@ -264,7 +259,7 @@ internal sealed class TrayApplicationContext : ApplicationContext {
             await StopWebAsync();
 
             try {
-                DatabaseRestore.Undo(database);
+                DatabaseRestore.Undo(database, _logger);
             }
             catch (Exception undoException) {
                 _logger.Error(undoException, "Could not undo the unfinished restore of {Path}.", database);
@@ -301,11 +296,6 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         if (files.WithoutCopy.Count > 0) {
             parts.Add(string.Format(CultureInfo.CurrentCulture, Strings.RestoreWithoutCopy, Listed(files.WithoutCopy)));
             icon = MessageBoxIcon.Warning;
-        }
-
-        // "Recriar documentos" refuses these, so what the two parts above say does not work for them.
-        if (files.NotRecreated.Intersect(files.WithoutCopy).Any()) {
-            parts.Add(Strings.RestoreInBothLists);
         }
 
         if (wasRunning) {

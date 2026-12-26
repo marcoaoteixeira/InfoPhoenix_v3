@@ -12,16 +12,12 @@ public sealed partial class TrayApplicationContextTests {
 
     private const string NotRecreatedText =
         "\n\nNão foi possível criar todos os documentos na pasta destas coleções:\n{0}\n\nAntes de indexar cada uma " +
-        "delas, corrija a pasta e clique em \"Recriar documentos\". Só depois clique em \"Indexar\": indexar antes " +
-        "remove do banco de dados os documentos que faltam na pasta.";
+        "delas, corrija a pasta e restaure este backup outra vez: só os arquivos que faltam serão criados. Indexar " +
+        "antes remove do banco de dados os documentos que faltam na pasta.";
 
     private const string WithoutCopyText =
-        "\n\nEstas coleções têm documentos que não têm cópia no backup:\n{0}\n\nSe você ainda tiver " +
+        "\n\nEstas coleções têm documentos que faltam na pasta e não têm cópia no backup:\n{0}\n\nSe você ainda tiver " +
         "esses arquivos, coloque-os na pasta logo antes de clicar em \"Indexar\".";
-
-    private const string InBothListsText =
-        "\n\nAs que estão nas duas listas não aceitam \"Recriar documentos\": corrija a pasta delas e restaure este " +
-        "backup outra vez, antes de indexar.";
 
     private const string NotUsableText =
         "O arquivo escolhido não é um banco de dados do InfoPhoenix ou está danificado. Nada foi alterado.";
@@ -142,11 +138,11 @@ public sealed partial class TrayApplicationContextTests {
         Assert.Contains($"\"c{count}\"", ReadTrayLog(), StringComparison.Ordinal);
     }
 
+    // Nothing else is added for a collection that is in both lists: what the two parts say works for it too.
     [Theory]
-    [InlineData("Atas", "")]
-    [InlineData("Contratos", InBothListsText)]
-    public void Restore_WhenDocumentsHaveNoCopy_ThenTheMessageSaysWhatWorksForTheCollection(string withoutCopy,
-                                                                                            string inBothLists) {
+    [InlineData("Atas")]
+    [InlineData("Contratos")]
+    public void Restore_WhenDocumentsHaveNoCopy_ThenTheyAreListedApart(string withoutCopy) {
         // arrange
         using var fake = CreateRestoreWeb();
         using var context = CreateContext(fake.ExecutablePath);
@@ -158,7 +154,7 @@ public sealed partial class TrayApplicationContextTests {
 
         // assert
         Assert.Equal(SucceededText + string.Format(CultureInfo.InvariantCulture, NotRecreatedText, "• Contratos") +
-                     string.Format(CultureInfo.InvariantCulture, WithoutCopyText, "• " + withoutCopy) + inBothLists,
+                     string.Format(CultureInfo.InvariantCulture, WithoutCopyText, "• " + withoutCopy),
                      Assert.Single(_desktop.Messages).Text);
     }
 
@@ -334,6 +330,26 @@ public sealed partial class TrayApplicationContextTests {
         Assert.All(opened, marker => Assert.Equal("previous", marker));
         Assert.False(File.Exists(Path.Combine(fake.Folder, "unfinished")));
         AssertNoLeftovers();
+    }
+
+    [Fact]
+    public void Open_WhenACopyThatWasLeftCannotBeDeleted_ThenTheWebOpensAllTheSame() {
+        // arrange
+        using var fake = CreateRestoreWeb();
+        using var context = CreateContext(fake.ExecutablePath);
+        var copy = _paths.DatabasePath + ".restore";
+        File.WriteAllText(copy, "half a copy");
+
+        using (new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+            // act
+            Click(context, "Abrir InfoPhoenix");
+            PumpUntil(() => _desktop.Opened.Count == 1 || _desktop.Messages.Count > 0);
+        }
+
+        // assert
+        Assert.Empty(_desktop.Messages);
+        Assert.Single(_desktop.Opened);
+        Assert.Contains("[WRN] Could not delete the prepared copy", ReadTrayLog(), StringComparison.Ordinal);
     }
 
     [Theory]

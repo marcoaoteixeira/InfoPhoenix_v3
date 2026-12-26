@@ -62,8 +62,6 @@ internal static class Strings {
 
     public static string RestoreWithoutCopy => Manager.GetString("Restore_WithoutCopy")!;
 
-    public static string RestoreInBothLists => Manager.GetString("Restore_InBothLists")!;
-
     public static string RestoreMore => Manager.GetString("Restore_More")!;
 
     public static string RestoreNotUsable => Manager.GetString("Restore_NotUsable")!;
