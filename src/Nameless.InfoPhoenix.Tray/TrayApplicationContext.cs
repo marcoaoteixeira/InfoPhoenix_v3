@@ -90,7 +90,10 @@ internal sealed class TrayApplicationContext : ApplicationContext {
 
     // Also raised when the installer asks the Tray to close: without it, Windows waits 30 seconds for the Tray.
     private void OnSessionEnding(object sender, SessionEndingEventArgs e) {
-        Close();
+        // Not when already closing, with the icon hidden: a second Close() could kill the Web during its clean exit.
+        if (_notifyIcon.Visible) {
+            Close();
+        }
     }
 
     // Event handler: nothing awaits it, and the Tray must end whatever happens to the Web.
