@@ -47,7 +47,7 @@ internal static class Program {
     /// </summary>
     internal static string ResolveWebPath(string? configuredPath) {
         return string.IsNullOrWhiteSpace(configuredPath)
-            ? Path.Combine(AppContext.BaseDirectory, "web", "Nameless.InfoPhoenix.Web.exe")
+            ? Path.Combine(AppContext.BaseDirectory, "Nameless.InfoPhoenix.Web.exe")
             : Path.GetFullPath(configuredPath, AppContext.BaseDirectory);
     }
 }

@@ -4,8 +4,8 @@ public class ProgramTests {
     [Theory]
     [InlineData(null)]
     [InlineData(" ")]
-    public void ResolveWebPath_WhenNotConfigured_ThenUsesTheWebFolderNextToTheTray(string? configuredPath) {
-        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "web", "Nameless.InfoPhoenix.Web.exe"),
+    public void ResolveWebPath_WhenNotConfigured_ThenUsesTheWebNextToTheTray(string? configuredPath) {
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "Nameless.InfoPhoenix.Web.exe"),
                      Program.ResolveWebPath(configuredPath));
     }
 
