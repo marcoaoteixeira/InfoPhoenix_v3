@@ -11,7 +11,7 @@ namespace Nameless.InfoPhoenix.Web.Components.Pages;
 internal static class IndexingMessage {
     public static Severity GetSeverity(IndexingResult result) {
         return result switch {
-            { Error: not null } => Severity.Error,
+            { Error: not null } or { Recreation.Error: not null } => Severity.Error,
             { Failed: > 0 } => Severity.Warning,
             { Cancelled: true } => Severity.Info,
             _ => Severity.Success
@@ -21,6 +21,12 @@ internal static class IndexingMessage {
     public static string Format(IndexingResult result, IStringLocalizer<Strings> localizer) {
         if (result.Error is { } error) {
             return localizer[$"Collections_Index_Error_{error}"];
+        }
+
+        if (result.Recreation is { } recreation) {
+            return recreation.Error is { } problem
+                ? localizer[$"Collections_Recreate_Error_{problem}", recreation.FileName ?? string.Empty]
+                : localizer[$"Collections_Recreate_Done_{(recreation.Recreated == 1 ? "One" : "Many")}", recreation.Recreated];
         }
 
         // Nothing for zero.

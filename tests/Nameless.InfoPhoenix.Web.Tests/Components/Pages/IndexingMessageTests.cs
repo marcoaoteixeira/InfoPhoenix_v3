@@ -84,4 +84,43 @@ public class IndexingMessageTests(InfoPhoenixWebFactory factory) : IClassFixture
         Assert.Equal(text, message);
         Assert.Equal(Severity.Error, IndexingMessage.GetSeverity(result));
     }
+
+    [Theory]
+    [InlineData(1, null, Severity.Success, "1 documento recriado na pasta.")]
+    [InlineData(3, null, Severity.Success, "3 documentos recriados na pasta.")]
+    [InlineData(0, RecreationError.CollectionNotFound, Severity.Error,
+                "A coleção não foi encontrada. Ela pode ter sido removida.")]
+    [InlineData(0, RecreationError.NotIndexed, Severity.Error,
+                "Há documentos sem cópia no banco de dados, ou a coleção ainda não foi indexada. Clique em \"Indexar\" primeiro. Nada foi excluído.")]
+    [InlineData(0, RecreationError.FolderUnavailable, Severity.Error,
+                "Não foi possível abrir ou criar a pasta. Verifique se a unidade está conectada e se você tem acesso. Nada foi excluído.")]
+    [InlineData(0, RecreationError.Outdated, Severity.Error,
+                "A pasta ou a coleção mudou depois da confirmação. Nada foi excluído. Tente de novo.")]
+    [InlineData(0, RecreationError.CopyUnusable, Severity.Error,
+                "A cópia de “um.txt” no banco de dados não pode ser usada. Nada foi excluído.")]
+    [InlineData(0, RecreationError.NotWritten, Severity.Error,
+                "Não foi possível gravar “um.txt” na pasta. Verifique se há espaço no disco e se você tem permissão. Nada foi excluído.")]
+    [InlineData(0, RecreationError.FileInUse, Severity.Error,
+                "Não foi possível usar “um.txt”. Se ele estiver aberto em outro programa, feche-o e tente de novo. Nada foi excluído.")]
+    [InlineData(0, RecreationError.Unfinished, Severity.Error,
+                "A recriação parou em “um.txt” e pode haver documentos faltando na pasta. As cópias continuam no banco de dados. Feche o arquivo, se estiver aberto, e clique em \"Recriar documentos\" de novo antes de indexar.")]
+    [InlineData(3, RecreationError.NotDeleted, Severity.Error,
+                "Os documentos foram recriados, mas não foi possível excluir “um.txt”, que não tem cópia no banco de dados. Clique em \"Recriar documentos\" de novo ou exclua o arquivo você mesmo.")]
+    [InlineData(3, RecreationError.DeletedForGood, Severity.Error,
+                "Os documentos foram recriados, mas o Windows excluiu “um.txt” para sempre, e não há cópia dele no banco de dados. Para guardar uma cópia dos outros arquivos, clique em \"Indexar\".")]
+    [InlineData(0, RecreationError.Unexpected, Severity.Error,
+                "A recriação dos documentos falhou. As cópias continuam no banco de dados. Tente de novo; os detalhes estão em \"Ver logs da aplicação\" > \"Web\".")]
+    public void WhenARecreationEnds_ThenTheMessageSaysHow(int recreated, RecreationError? error, Severity severity, string text) {
+        // arrange
+        var result = new IndexingResult(Guid.NewGuid()) {
+            Recreation = new RecreationResult(recreated) { Error = error, FileName = "um.txt" }
+        };
+
+        // act
+        var message = IndexingMessage.Format(result, Localizer);
+
+        // assert
+        Assert.Equal(text, message);
+        Assert.Equal(severity, IndexingMessage.GetSeverity(result));
+    }
 }

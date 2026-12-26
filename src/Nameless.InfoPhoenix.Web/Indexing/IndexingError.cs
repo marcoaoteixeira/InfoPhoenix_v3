@@ -6,5 +6,6 @@ namespace Nameless.InfoPhoenix.Web.Indexing;
 public enum IndexingError {
     CollectionNotFound,
     FolderUnavailable,
-    Unexpected
+    Unexpected,
+    RecreationUnfinished
 }

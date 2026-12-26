@@ -15,6 +15,14 @@ public sealed class DocumentReaders(IEnumerable<IDocumentReader> readers) {
     }
 
     /// <summary>
+    ///     Whether this is the name of a file that can be a document: without a path or a stream, and of a supported
+    ///     type.
+    /// </summary>
+    public bool IsDocumentName(string fileName) {
+        return fileName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && Find(fileName) is not null;
+    }
+
+    /// <summary>
     ///     Frees what the readers keep open between files.
     /// </summary>
     public void Close() {
