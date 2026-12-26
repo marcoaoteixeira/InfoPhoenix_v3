@@ -91,6 +91,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
 
         // assert
         Assert.Contains("Win32Exception", ReadTrayLog(), StringComparison.Ordinal);
+        Assert.Equal([("Não foi possível abrir o InfoPhoenix.", ToolTipIcon.Error)], _desktop.Balloons);
     }
 
     [Theory]
@@ -107,6 +108,7 @@ public sealed class TrayApplicationContextTests : IDisposable {
 
         // assert
         Assert.Contains($"No log file with prefix {prefix} to open.", ReadTrayLog(), StringComparison.Ordinal);
+        Assert.Equal([("Ainda não há arquivo de log.", ToolTipIcon.Info)], _desktop.Balloons);
     }
 
     [Fact]
@@ -236,6 +238,8 @@ public sealed class TrayApplicationContextTests : IDisposable {
                      _desktop.Messages);
         Assert.Equal(0, fake.Starts);
         Assert.Empty(_desktop.Opened);
+        Assert.Equal([("Fazendo backup do banco de dados. Uma mensagem avisará quando terminar.", ToolTipIcon.Info)],
+                     _desktop.Balloons);
         Assert.Contains($"Database backed up to {path}", ReadTrayLog(), StringComparison.Ordinal);
         AssertIdle(context);
     }

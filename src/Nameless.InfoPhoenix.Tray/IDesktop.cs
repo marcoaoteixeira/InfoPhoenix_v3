@@ -15,6 +15,11 @@ internal interface IDesktop {
     void ShowMessage(string text, MessageBoxIcon icon);
 
     /// <summary>
+    ///     Shows a balloon of the tray icon.
+    /// </summary>
+    void Notify(NotifyIcon icon, string text, ToolTipIcon kind);
+
+    /// <summary>
     ///     Opens a URL or a file with the program the user chose for it.
     /// </summary>
     void Open(string target);

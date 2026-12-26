@@ -75,6 +75,7 @@ internal static class DatabaseBackup {
 internal interface IDesktop {
     string? ChooseFolder(string title, string initialFolder);          // null: cancelled
     void ShowMessage(string text, MessageBoxIcon icon);
+    void Notify(NotifyIcon icon, string text, ToolTipIcon kind);       // balloon; no test shows a real one
     void Open(string target);                                          // today's Process.Start with UseShellExecute: browser and logs
 }
 

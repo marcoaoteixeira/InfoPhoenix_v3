@@ -25,6 +25,11 @@ internal sealed class Desktop : IDesktop {
     }
 
     /// <inheritdoc />
+    public void Notify(NotifyIcon icon, string text, ToolTipIcon kind) {
+        icon.ShowBalloonTip(timeout: 5000, "InfoPhoenix", text, kind);
+    }
+
+    /// <inheritdoc />
     public void Open(string target) {
         using var program = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
     }

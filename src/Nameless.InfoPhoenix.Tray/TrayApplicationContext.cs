@@ -212,6 +212,6 @@ internal sealed class TrayApplicationContext : ApplicationContext {
     }
 
     private void Notify(string text, ToolTipIcon icon) {
-        _notifyIcon.ShowBalloonTip(timeout: 5000, "InfoPhoenix", text, icon);
+        _desktop.Notify(_notifyIcon, text, icon);
     }
 }
