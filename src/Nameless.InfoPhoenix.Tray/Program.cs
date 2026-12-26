@@ -22,8 +22,9 @@ internal static class Program {
             return;
         }
 
-        var logsDirectory = LogFiles.DefaultDirectory;
-        using var logger = LogFiles.CreateLogger(logsDirectory);
+        // The Web started by the Tray inherits the variable, so one value moves both.
+        var paths = new AppPaths(Environment.GetEnvironmentVariable("InfoPhoenix__DataDirectory"));
+        using var logger = LogFiles.CreateLogger(paths.LogsDirectory);
         logger.Information("InfoPhoenix Tray {Version} started.", Application.ProductVersion);
 
         // An exception on the UI thread is logged instead of shown in the WinForms dialog; the Tray keeps running.
@@ -32,7 +33,7 @@ internal static class Program {
             logger.Fatal(e.ExceptionObject as Exception, "The Tray crashed.");
 
         using var context = new TrayApplicationContext(
-            ResolveWebPath(Environment.GetEnvironmentVariable("INFOPHOENIX_WEB_PATH")), logsDirectory, logger);
+            ResolveWebPath(Environment.GetEnvironmentVariable("INFOPHOENIX_WEB_PATH")), paths, new Desktop(), logger);
 
         Application.Run(context);
     }

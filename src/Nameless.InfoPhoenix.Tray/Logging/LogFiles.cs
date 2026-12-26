@@ -9,12 +9,6 @@ namespace Nameless.InfoPhoenix.Tray.Logging;
 /// </summary>
 internal static class LogFiles {
     /// <summary>
-    ///     Logs folder of the user; the Web writes there too.
-    /// </summary>
-    public static string DefaultDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InfoPhoenix", "logs");
-
-    /// <summary>
     ///     Logger of the Tray: <c>tray-&lt;yyyyMMdd&gt;.log</c> in <paramref name="directory"/>.
     /// </summary>
     public static Logger CreateLogger(string directory) {

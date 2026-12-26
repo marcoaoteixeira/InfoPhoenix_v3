@@ -13,4 +13,19 @@
   <data name="Tray_LogNotFound" xml:space="preserve"><value>Ainda não há arquivo de log.</value></data>
   <data name="Tray_LogOpenFailed" xml:space="preserve"><value>Não foi possível abrir o arquivo de log.</value></data>
   <data name="App_AlreadyRunning" xml:space="preserve"><value>O InfoPhoenix já está em execução. Veja o ícone na bandeja do sistema.</value></data>
+  <data name="Tray_Backup" xml:space="preserve"><value>Fazer backup do banco de dados</value></data>
+  <data name="Backup_ChooseFolder" xml:space="preserve"><value>Escolha a pasta para o backup</value></data>
+  <data name="Backup_InProgress" xml:space="preserve"><value>Fazendo backup do banco de dados. Uma mensagem avisará quando terminar.</value></data>
+  <data name="Backup_InProgressIcon" xml:space="preserve"><value>InfoPhoenix – fazendo backup</value></data>
+  <data name="Backup_Succeeded" xml:space="preserve"><value>Backup concluído.
+
+{0}
+
+Este arquivo contém os seus documentos, sem proteção: quem tiver acesso a ele pode ler todos. Guarde-o em um lugar seguro.</value></data>
+  <data name="Backup_Failed" xml:space="preserve"><value>Não foi possível fazer o backup do banco de dados. Os seus dados não foram alterados.
+
+Verifique se há espaço livre e se você tem permissão para gravar na pasta escolhida. Os detalhes estão em "Ver logs da aplicação", "Tray".</value></data>
+  <data name="Backup_NothingToBackUp" xml:space="preserve"><value>Ainda não há banco de dados para fazer backup.</value></data>
+  <data name="Backup_PagesReopen" xml:space="preserve"><value>As páginas do InfoPhoenix que estavam abertas pararam de funcionar. Uma nova página será aberta ao fechar esta mensagem.</value></data>
+  <data name="Backup_WebNotRestarted" xml:space="preserve"><value>O InfoPhoenix não pôde ser iniciado novamente. Use "Abrir InfoPhoenix" para tentar de novo.</value></data>
 </root>
