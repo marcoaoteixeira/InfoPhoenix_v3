@@ -1,6 +1,6 @@
 # #9 – Reorder collections by drag and drop – plan
 
-Ticket: [#9](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/9) (epic #5 "Document collections") · Stack: .NET 11,
+Ticket: [#9](https://github.com/marcoaoteixeira/InfoPhoenix/issues/9) (epic #5 "Document collections") · Stack: .NET 11,
 Blazor Server + MudBlazor 9.16.0 (`src/Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer, UI included) ·
 UX spec: not needed · ADR: none.
 

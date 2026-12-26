@@ -1,6 +1,6 @@
 # #54 – Search pattern: contains – plan
 
-Ticket: [#54](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/54) (epic #48 "Search the index") ·
+Ticket: [#54](https://github.com/marcoaoteixeira/InfoPhoenix/issues/54) (epic #48 "Search the index") ·
 Stack: .NET 11, Lucene.NET 4.8, Blazor Server + MudBlazor (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer
 builds the UI) · UX spec: not needed (two texts) · ADR: none.
 

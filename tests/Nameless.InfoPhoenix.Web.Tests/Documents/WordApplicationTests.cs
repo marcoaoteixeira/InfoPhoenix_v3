@@ -183,7 +183,7 @@ public sealed partial class WordApplicationTests : IDisposable {
     private static string SamplePath(string folder, string fileName) {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
-        while (!File.Exists(Path.Combine(directory!.FullName, "InfoPhoenix_v3.slnx"))) {
+        while (!File.Exists(Path.Combine(directory!.FullName, "InfoPhoenix.slnx"))) {
             directory = directory.Parent;
         }
 

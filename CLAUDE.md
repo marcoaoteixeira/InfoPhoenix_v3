@@ -1,4 +1,4 @@
-# InfoPhoenix v3
+# InfoPhoenix
 
 Local document manager (single user, one instance per user). Replaces the previous WPF version.
 The user points to folders (collections); documents are indexed with Lucene and can be searched
@@ -55,14 +55,14 @@ tests/      mirrored test projects (<Project>.Tests)
 resources/  icons, images, libs, sample documents
 docs/       specs, plans, ADRs and other documents Claude creates
 poc/        POCs and experiments (not part of the main solution)
-InfoPhoenix_v3.slnx   solution (slnx format)
+InfoPhoenix.slnx      solution (slnx format)
 ```
 
 ## Conventions
 
 - **Central Package Management**: versions only in `Directory.Packages.props`; `PackageReference` without `Version`.
   Shared properties in `Directory.Build.props`.
-- New projects must be added to `InfoPhoenix_v3.slnx` (`dotnet sln add`).
+- New projects must be added to `InfoPhoenix.slnx` (`dotnet sln add`).
 - Tests: xUnit v3 on Microsoft.Testing.Platform (opted in via `global.json`). Write tests alongside the change.
 - `Directory.Build.props` enables analyzers with `TreatWarningsAsErrors`; code style comes from `.editorconfig`
   (K&R braces, `Program.Main` style – no top-level statements).
@@ -73,14 +73,14 @@ InfoPhoenix_v3.slnx   solution (slnx format)
   `feat/collections-crud`) pushed to `origin`, then a pull request into `main`.
 - **Every commit message follows [Conventional Commits](https://www.conventionalcommits.org/)**
   (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `build:`, `ci:` …, optional scope, e.g. `feat(web): …`).
-- **Work tracking**: features are tracked in the GitHub Project **"InfoPhoenix v3"**
-  (owner `marcoaoteixeira`, repository `InfoPhoenix_v3`).
+- **Work tracking**: features are tracked in the GitHub Project **"InfoPhoenix"**
+  (owner `marcoaoteixeira`, repository `InfoPhoenix`).
 
 ## Commands
 
 ```powershell
-dotnet build InfoPhoenix_v3.slnx
-dotnet test --solution InfoPhoenix_v3.slnx
+dotnet build InfoPhoenix.slnx
+dotnet test --solution InfoPhoenix.slnx
 dotnet run --project src/Nameless.InfoPhoenix.Web   # use the launch profile (Development): package static assets
                                                     # (MudBlazor, blazor.web.js) are only served in Development or after publish
 dotnet run --project src/Nameless.InfoPhoenix.Tray  # build the solution first: the Tray does not reference the Web.
@@ -89,8 +89,8 @@ dotnet run --project src/Nameless.InfoPhoenix.Tray  # build the solution first: 
 
 ## POC lessons (`poc/README.md`)
 
-The POC hosted Web and tray **in the same process** (.NET 10, single-file). v3 splits them into two
-projects, but the lessons still apply:
+The POC hosted Web and tray **in the same process** (.NET 10, single-file). This version splits them into
+two projects, but the lessons still apply:
 
 - Blazor in a `WinExe` project: `blazor.web.js` is not registered (SDK target requires `OutputType=Exe`).
   See `poc/src/InfoPhoenix.Poc/build/SingleFileStaticAssets.targets`.

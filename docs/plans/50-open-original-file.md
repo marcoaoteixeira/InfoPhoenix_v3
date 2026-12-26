@@ -1,6 +1,6 @@
 # #50 – Document page: open the original file and warn when it changed – plan
 
-Ticket: [#50](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/50) (epic #48 "Search the index").
+Ticket: [#50](https://github.com/marcoaoteixeira/InfoPhoenix/issues/50) (epic #48 "Search the index").
 
 ## Goal
 

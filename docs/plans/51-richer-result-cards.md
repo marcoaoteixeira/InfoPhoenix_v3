@@ -1,6 +1,6 @@
 # #51 – Richer result cards, up to 200 results – plan
 
-Ticket: [#51](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/51) (epic #48 "Search the index") ·
+Ticket: [#51](https://github.com/marcoaoteixeira/InfoPhoenix/issues/51) (epic #48 "Search the index") ·
 Stack: .NET 11, Blazor Server + MudBlazor (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (the card is drawn in the epic) · ADR: none.
 

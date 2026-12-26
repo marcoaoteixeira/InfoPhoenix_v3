@@ -1,6 +1,6 @@
 # #25 – Lucene index foundation – plan
 
-Ticket: [#25](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/25) (epic #24 "Document indexing with Lucene") ·
+Ticket: [#25](https://github.com/marcoaoteixeira/InfoPhoenix/issues/25) (epic #24 "Document indexing with Lucene") ·
 Stack: .NET 11 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer) · UX spec: not needed (no UI) · ADR: none.
 
 ## Goal

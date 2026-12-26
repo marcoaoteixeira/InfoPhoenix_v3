@@ -133,10 +133,10 @@ public partial class StringsTests {
     private static string FindRepositoryRoot() {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "InfoPhoenix_v3.slnx"))) {
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "InfoPhoenix.slnx"))) {
             directory = directory.Parent;
         }
 
-        return directory?.FullName ?? throw new InvalidOperationException("InfoPhoenix_v3.slnx not found above the test output directory.");
+        return directory?.FullName ?? throw new InvalidOperationException("InfoPhoenix.slnx not found above the test output directory.");
     }
 }

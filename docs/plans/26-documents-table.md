@@ -1,6 +1,6 @@
 # #26 – Documents table – plan
 
-Ticket: [#26](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/26) (epic #24 "Document indexing with Lucene") ·
+Ticket: [#26](https://github.com/marcoaoteixeira/InfoPhoenix/issues/26) (epic #24 "Document indexing with Lucene") ·
 Stack: .NET 11 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer) · UX spec: not needed (no UI) · ADR: none.
 
 ## Goal

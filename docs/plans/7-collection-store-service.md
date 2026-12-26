@@ -1,6 +1,6 @@
 # #7 – Collection store and service – plan
 
-Ticket: [#7](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/7) (epic #5 "Document collections") · Stack: .NET 11,
+Ticket: [#7](https://github.com/marcoaoteixeira/InfoPhoenix/issues/7) (epic #5 "Document collections") · Stack: .NET 11,
 ASP.NET Core + Blazor Server (`src/Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer) ·
 UX spec: not needed (no UI; #8 builds the page) · ADR: none (no schema change, no new framework or external API).
 

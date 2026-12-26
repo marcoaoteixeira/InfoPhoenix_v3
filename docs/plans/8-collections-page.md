@@ -1,6 +1,6 @@
 # #8 – Collections page: list, create, edit, delete – plan
 
-Ticket: [#8](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/8) (epic #5 "Document collections") · Stack: .NET 11,
+Ticket: [#8](https://github.com/marcoaoteixeira/InfoPhoenix/issues/8) (epic #5 "Document collections") · Stack: .NET 11,
 Blazor Server + MudBlazor 9.16.0 (`src/Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer builds the UI) ·
 UX spec: not needed (interaction notes below) · ADR: none.
 

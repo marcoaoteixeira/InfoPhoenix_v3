@@ -1,6 +1,6 @@
 # #60 – Balance the weight of the file name in the relevance – plan
 
-Ticket: [#60](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/60) (epic #48 "Search the index") ·
+Ticket: [#60](https://github.com/marcoaoteixeira/InfoPhoenix/issues/60) (epic #48 "Search the index") ·
 Stack: .NET 11, Lucene.NET 4.8 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** · UX spec: not needed (the card is unchanged) ·
 ADR: none.
 

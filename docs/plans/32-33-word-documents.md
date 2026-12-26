@@ -1,7 +1,7 @@
 # #32 and #33 – .doc and .rtf documents – plan
 
-Tickets: [#32](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/32) and
-[#33](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/33) (epic #24 "Document indexing with Lucene") · Stack: .NET 11
+Tickets: [#32](https://github.com/marcoaoteixeira/InfoPhoenix/issues/32) and
+[#33](https://github.com/marcoaoteixeira/InfoPhoenix/issues/33) (epic #24 "Document indexing with Lucene") · Stack: .NET 11
 (`src/Nameless.InfoPhoenix.Web`) · UX spec: not needed · ADR: none.
 
 ## Goal

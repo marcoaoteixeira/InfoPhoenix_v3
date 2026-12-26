@@ -1,6 +1,6 @@
 # #22 – Start again after being killed during a migration – plan
 
-Ticket: [#22](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/22) · Stack: .NET 11 (`Nameless.InfoPhoenix.Web`) ·
+Ticket: [#22](https://github.com/marcoaoteixeira/InfoPhoenix/issues/22) · Stack: .NET 11 (`Nameless.InfoPhoenix.Web`) ·
 Split: **BACKEND-ONLY** (one .NET developer) · UX spec: not needed · ADR: none.
 
 ## Goal

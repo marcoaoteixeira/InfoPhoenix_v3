@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Tracker | [#48](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/48) |
-| Project/Repo | GitHub `marcoaoteixeira/InfoPhoenix_v3` |
+| Tracker | [#48](https://github.com/marcoaoteixeira/InfoPhoenix/issues/48) |
+| Project/Repo | GitHub `marcoaoteixeira/InfoPhoenix` |
 | Owner | marcoaoteixeira |
 | Status | Refined into tickets #49–#56. The syntax was replaced by #78. |
 | Updated | 2026-12-25 |
@@ -67,7 +67,7 @@ D1–D12 come from the owner's request, the others from the questions named.
 
 ## 3. Background (what exists today)
 
-**[#30 Basic search](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/30)** (`docs/plans/30-basic-search.md`), closed:
+**[#30 Basic search](https://github.com/marcoaoteixeira/InfoPhoenix/issues/30)** (`docs/plans/30-basic-search.md`), closed:
 - The search page is at `/` and starts with Enter or the button, so D1 and D2 already work.
 - All words are required, in the text or in the file name. Case, accents and most word endings are ignored: "contratos" finds "contrato".
 - Only whole words are found: "contr" does not find "contrato".

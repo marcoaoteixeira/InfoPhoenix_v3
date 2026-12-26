@@ -1,6 +1,6 @@
 # #29 – "Indexar" button on the collection card – plan
 
-Ticket: [#29](https://github.com/marcoaoteixeira/InfoPhoenix_v3/issues/29) (epic #24 "Document indexing with Lucene") ·
+Ticket: [#29](https://github.com/marcoaoteixeira/InfoPhoenix/issues/29) (epic #24 "Document indexing with Lucene") ·
 Stack: .NET 11, Blazor Server + MudBlazor 9.16.0 (`Nameless.InfoPhoenix.Web`) · Split: **BACKEND-ONLY** (one .NET developer, UI included) ·
 UX spec: not needed (one button on an existing card, described below) · ADR: none.
 
@@ -163,7 +163,7 @@ The owner follows only the list in "Owner only" below. **QA already did** checks
 
 ### Owner only
 
-`$repo` is the root folder of the repository, `C:\Workspace\InfoPhoenix_v3`, not a worktree, with `feat/29-index-button` (or `main`,
+`$repo` is the root folder of the repository, `C:\Workspace\InfoPhoenix`, not a worktree, with `feat/29-index-button` (or `main`,
 after the merge) checked out. If Git refuses because a worktree holds the branch, run `git switch --detach feat/29-index-button`.
 
 Use two normal PowerShell windows, not "Run as administrator". `dotnet run` keeps the **first** one busy, so every other command goes in
@@ -174,7 +174,7 @@ the **second**.
 Close the installed InfoPhoenix (tray icon > "Fechar"). First window:
 
 ```powershell
-$repo = 'C:\Workspace\InfoPhoenix_v3'
+$repo = 'C:\Workspace\InfoPhoenix'
 $t = 'C:\Temp\ip29'
 New-Item -ItemType Directory -Force "$t\data", "$t\grande", "$t\pequena" | Out-Null
 $text = 'contrato documento pesquisa ' * 1500
@@ -182,7 +182,7 @@ $text = 'contrato documento pesquisa ' * 1500
 1..3 | ForEach-Object { [IO.File]::WriteAllText("$t\pequena\$_.txt", "texto $_") }
 Set-Content "$t\pequena\a.pdf" 'x'
 cd $repo
-dotnet build InfoPhoenix_v3.slnx
+dotnet build InfoPhoenix.slnx
 $env:InfoPhoenix__DataDirectory = "$t\data"
 dotnet run --project src/Nameless.InfoPhoenix.App
 ```
@@ -230,7 +230,7 @@ growing.
 1. Touch. In the second window, run the process command. It must list **one** process.
 
    ```powershell
-   $repo = 'C:\Workspace\InfoPhoenix_v3'
+   $repo = 'C:\Workspace\InfoPhoenix'
    Get-Process Nameless.InfoPhoenix.Web -ErrorAction Ignore | Where-Object Path -like "$repo\src\*"
    ```
 
@@ -246,7 +246,7 @@ growing.
 1. Touch, "Indexar" on Grande and, at about 200 files, run in the second window:
 
    ```powershell
-   $repo = 'C:\Workspace\InfoPhoenix_v3'
+   $repo = 'C:\Workspace\InfoPhoenix'
    Get-Process Nameless.InfoPhoenix.Web | Where-Object Path -like "$repo\src\*" | Stop-Process -Force
    ```
 
@@ -278,9 +278,9 @@ $text = 'contrato documento pesquisa ' * 1500
 1..3 | ForEach-Object { [IO.File]::WriteAllText("$t\pequena\$_.txt", "texto $_"); [IO.File]::WriteAllText("$t\negada\$_.txt", "texto $_") }
 Set-Content "$t\pequena\a.pdf" 'x'
 
-$repo = 'C:\Workspace\InfoPhoenix_v3\.claude\worktrees\29'
+$repo = 'C:\Workspace\InfoPhoenix\.claude\worktrees\29'
 cd $repo
-dotnet build InfoPhoenix_v3.slnx
+dotnet build InfoPhoenix.slnx
 $env:InfoPhoenix__DataDirectory = "$t\data"      # only for this window; the App passes it on to the Web
 dotnet run --project src/Nameless.InfoPhoenix.App
 ```
@@ -321,7 +321,7 @@ Get-ChildItem C:\Temp\ip29\grande | ForEach-Object { $_.LastWriteTime = Get-Date
 7. **Kill the Web during a run** (pending from #28): touch the files, start Grande, and at about 200 files run, in another window:
 
    ```powershell
-   $repo = 'C:\Workspace\InfoPhoenix_v3\.claude\worktrees\29'
+   $repo = 'C:\Workspace\InfoPhoenix\.claude\worktrees\29'
    Get-Process Nameless.InfoPhoenix.Web | Where-Object Path -like "$repo\src\*" | Stop-Process -Force   # only the test one
    ```
 
