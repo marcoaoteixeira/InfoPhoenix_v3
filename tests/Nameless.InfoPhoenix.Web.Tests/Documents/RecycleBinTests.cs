@@ -42,16 +42,25 @@ public sealed class RecycleBinTests : IDisposable {
         AssertDeletedToTheRecycleBin(normal);
     }
 
-    // Looks in the Recycle Bin itself: a deleted file is there as "$R..." with the extension it had.
+    // Looks in the Recycle Bin itself. A deleted file is a "$R..." there, whose name and extension Windows chooses (it can
+    // be the short one), so it is found by its size and text.
     private void AssertDeletedToTheRecycleBin(string path) {
         var text = File.ReadAllText(path);
-        var recycleBin = Path.Combine(Path.GetPathRoot(path)!, "$Recycle.Bin", WindowsIdentity.GetCurrent().User!.Value);
+        var length = new FileInfo(path).Length;
+        var recycleBin = new DirectoryInfo(Path.Combine(Path.GetPathRoot(path)!, "$Recycle.Bin", WindowsIdentity.GetCurrent().User!.Value));
 
         _sut.Delete(path, allowForGood: false);
 
         Assert.False(File.Exists(path));
-        Assert.True(Directory.GetFiles(recycleBin, "$R*.infophoenix-teste").Any(file => File.ReadAllText(file) == text),
-                    $"'{path}' is not in the Recycle Bin, though Delete did not say so.");
+        // Only a file of exactly this size is read: any other is not the one.
+        var isThere = recycleBin.GetFiles("$R*").Any(file => file.Length == length && File.ReadAllText(file.FullName) == text);
+        // Names and sizes only: the Recycle Bin is the user's.
+        var lately = recycleBin.GetFiles("$*")
+                               .Where(file => file.LastWriteTimeUtc > DateTime.UtcNow.AddMinutes(-1))
+                               .Select(file => $"{file.Name} ({file.Length} bytes)");
+
+        Assert.True(isThere, $"'{path}' ({length} bytes) is not in the Recycle Bin, though Delete returned, so PostDeleteItem "
+                             + $"gave an item. Made there in the last minute: {string.Join(", ", lately)}");
     }
 
     // With a text of its own, to be found again.
