@@ -101,7 +101,7 @@ IndexingError:    RecreationUnfinished
 
 ## Page
 
-- `MudIconButton` with `Icons.Material.Filled.SettingsBackupRestore` and a tooltip, between edit and delete. Disabled when `deleting`, or when `Current` or `Waiting` is not empty.
+- `MudIconButton` with `Icons.Material.Filled.SettingsBackupRestore` and a tooltip, between edit and delete. Disabled when `deleting`, or while a run is in progress (`Current`; collections wait only then).
 - Click → `PreviewAsync` → snackbar for an error, or `RecreateDocumentsDialog` (like `DeleteCollectionDialog`: the focus and Esc are "Cancelar") → `Recreate`. If it returns `false`, a snackbar.
 - `IndexingMessage` formats and rates the new result (`Error` or `Success`). `_announcement` works as it is.
 
