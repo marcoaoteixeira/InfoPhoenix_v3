@@ -240,13 +240,18 @@ internal sealed class TrayApplicationContext : ApplicationContext {
         }
         catch (Exception exception) {
             _logger.Error(exception, "Could not save the database before the restore.");
-            // Only the prepared copy: nothing was replaced.
-            DatabaseRestore.Undo(database);
+            // Only the prepared copy: nothing was replaced, so a copy that stays does not keep the Web stopped.
+            try {
+                DatabaseRestore.Undo(database);
+            }
+            catch (Exception deleteException) {
+                _logger.Warning(deleteException, "Could not delete the prepared copy of the database.");
+            }
 
             return await RestartWebAsync(wasRunning, Strings.RestoreNotSaved, MessageBoxIcon.Error, "restore");
         }
 
-        RestoredFiles files;
+        RestoredFiles? files = null;
 
         try {
             DatabaseRestore.Replace(database);
@@ -270,6 +275,11 @@ internal sealed class TrayApplicationContext : ApplicationContext {
             var reason = exception is HttpRequestException { StatusCode: HttpStatusCode.Conflict }
                 ? Strings.RestoreNewerVersion
                 : Strings.RestoreFailed;
+
+            // The Web answered, so it had cleared the search index, which is not one of the files that come back.
+            if (files is not null) {
+                reason += "\n\n" + Strings.RestoreIndexAgain;
+            }
 
             return await RestartWebAsync(wasRunning, reason, MessageBoxIcon.Error, "restore");
         }

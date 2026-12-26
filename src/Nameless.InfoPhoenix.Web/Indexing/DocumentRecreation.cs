@@ -126,15 +126,25 @@ public sealed class DocumentRecreation(
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
                 logger.LogNotRecreated(ex, target);
-                // The others would fail too, and on a full disk each one only after filling it again.
                 isFailed = true;
-
-                break;
             }
             finally {
-                if (File.Exists(temporary)) {
-                    File.Delete(temporary);
+                try {
+                    if (File.Exists(temporary)) {
+                        File.Delete(temporary);
+                    }
                 }
+                // Held for a moment by an antivirus or a sync program. What is left has not the name that stops
+                // "Indexar".
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                    logger.LogTemporaryFileLeft(ex, temporary);
+                    isFailed = true;
+                }
+            }
+
+            // The others would fail too, and on a full disk each one only after filling it again.
+            if (isFailed) {
+                break;
             }
         }
 

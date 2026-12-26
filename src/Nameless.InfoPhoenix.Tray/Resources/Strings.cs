@@ -74,6 +74,8 @@ internal static class Strings {
 
     public static string RestoreNewerVersion => Manager.GetString("Restore_NewerVersion")!;
 
+    public static string RestoreIndexAgain => Manager.GetString("Restore_IndexAgain")!;
+
     public static string RestoreFailed => Manager.GetString("Restore_Failed")!;
 
     public static string RestoreUndone => Manager.GetString("Restore_Undone")!;

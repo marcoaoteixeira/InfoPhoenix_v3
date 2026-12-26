@@ -94,7 +94,8 @@ internal sealed record RestoredFiles(IReadOnlyList<string> NotRecreated, IReadOn
 
 - `CreateMissingAsync`: refuse a `DirectoryPath` that is not `Path.IsPathFullyQualified`; list the names in the folder once; first, for **every** missing document, no copy or a refused name → `HasMissingCopy`
   (also when the folder cannot be used: a collection in both lists must be told apart); then for the others
-  `CreateDirectory`, `WriteToAsync`, `File.Move`. `InvalidDataException` → `HasMissingCopy` and go on. `IOException` or `UnauthorizedAccessException` → log, `IsFailed`, stop. Delete the temporary file in `finally`.
+  `CreateDirectory`, `WriteToAsync`, `File.Move`. `InvalidDataException` → `HasMissingCopy` and go on. `IOException` or `UnauthorizedAccessException` → log, `IsFailed`, stop. Delete the temporary file in `finally`; when even that fails (a file held by an antivirus or a sync program),
+  log it, `IsFailed`, stop. What stays is `~$InfoPhoenix-restore-<id>.tmp`, not the mark of #65: "Indexar" is not refused.
   When `IsFailed`, **any** document without a copy sets `HasMissingCopy`, also one whose file is there: "Recriar documentos" refuses that collection, so it must be in both lists.
   A collection that was recreated lists only missing documents.
 - Handler: check the version, `CreateMissingAsync` for each collection, `ClearLastIndexedAtAsync`, `Clear`, `Commit`, 200. Any other exception goes up (500), and the Tray undoes.
@@ -108,6 +109,8 @@ internal sealed record RestoredFiles(IReadOnlyList<string> NotRecreated, IReadOn
 - "Abrir InfoPhoenix" also disables the menu while the message of `Undo` is open: without that, a restore chosen there would have the Web started in the middle of it.
 
 After a success the page always opens, and `Backup_PagesReopen` is added only if the Web was running before. After a failure in step 1 nothing opens: the pages still work.
+When the save of step 2 fails and `.restore` cannot be deleted, that is logged and the Web starts again all the same: nothing was replaced, and the next `Undo` deletes the copy.
+
 If `Undo` fails, the Web does not start and the message is `Restore_UndoFailed`; the next "Abrir InfoPhoenix" tries again.
 
 ## Texts (`Strings.resx` of the Tray)
@@ -130,6 +133,7 @@ If `Undo` fails, the Web does not start and the message is `Restore_UndoFailed`;
 | `Restore_NotSaved` | O backup não foi restaurado, porque não foi possível salvar antes uma cópia dos dados atuais na pasta "backups". Nada foi alterado.⏎⏎Verifique se há espaço livre. Os detalhes estão em "Ver logs da aplicação", "Tray". |
 | `Restore_NewerVersion` | Este backup foi feito por uma versão mais nova do InfoPhoenix. Atualize o InfoPhoenix e tente de novo.⏎⏎O InfoPhoenix voltou ao estado de antes da restauração. |
 | `Restore_Failed` | Não foi possível restaurar o backup: o InfoPhoenix não funcionou com ele.⏎⏎O InfoPhoenix voltou ao estado de antes da restauração. Os detalhes estão em "Ver logs da aplicação". |
+| `Restore_IndexAgain` (end of `Restore_Failed`, only when the Web had answered `restore-files` and `Complete` failed: the index is already empty) | Se a pesquisa não encontrar documentos, indexe as coleções de novo. |
 | `Restore_Undone` | A última restauração foi interrompida e desfeita: o InfoPhoenix voltou ao estado de antes dela. Os documentos que ela já tinha criado nas pastas continuam lá.⏎⏎Para restaurar, use "Restaurar banco de dados" outra vez. Se a pesquisa não encontrar documentos, indexe as coleções de novo. |
 | `Restore_UndoFailed` | A restauração falhou, e ainda não foi possível voltar aos dados de antes dela. O InfoPhoenix tentará de novo quando você clicar em "Abrir InfoPhoenix".⏎⏎Os detalhes estão em "Ver logs da aplicação", "Tray". |
 

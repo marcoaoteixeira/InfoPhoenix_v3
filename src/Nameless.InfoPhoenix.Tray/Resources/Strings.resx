@@ -66,6 +66,7 @@ O InfoPhoenix voltou ao estado de antes da restauração.</value></data>
   <data name="Restore_Failed" xml:space="preserve"><value>Não foi possível restaurar o backup: o InfoPhoenix não funcionou com ele.
 
 O InfoPhoenix voltou ao estado de antes da restauração. Os detalhes estão em "Ver logs da aplicação".</value></data>
+  <data name="Restore_IndexAgain" xml:space="preserve"><value>Se a pesquisa não encontrar documentos, indexe as coleções de novo.</value></data>
   <data name="Restore_Undone" xml:space="preserve"><value>A última restauração foi interrompida e desfeita: o InfoPhoenix voltou ao estado de antes dela. Os documentos que ela já tinha criado nas pastas continuam lá.
 
 Para restaurar, use "Restaurar banco de dados" outra vez. Se a pesquisa não encontrar documentos, indexe as coleções de novo.</value></data>

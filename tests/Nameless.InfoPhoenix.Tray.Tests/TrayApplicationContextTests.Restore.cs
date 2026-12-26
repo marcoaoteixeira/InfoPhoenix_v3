@@ -392,6 +392,68 @@ public sealed partial class TrayApplicationContextTests {
     }
 
     [Fact]
+    public void Restore_WhenNeitherTheSaveNorTheDeletionOfTheCopyWorks_ThenTheWebStillRunsAgain() {
+        // arrange
+        using var fake = CreateRestoreWeb();
+        using var context = CreateContext(fake.ExecutablePath);
+        var webProcess = StartWeb(context);
+        FileStream? held = null;
+        _ = Task.Run(() => _stub.ServeAsync(_ => {
+            // The stop of the Web: the copy is prepared, and the save comes next.
+            held ??= new FileStream(_paths.DatabasePath + ".restore", FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            return Task.FromResult(("500 Internal Server Error", "{}"));
+        }), TestContext.Current.CancellationToken);
+        _desktop.ConfirmResult = _ => {
+            Directory.Delete(_paths.BackupsDirectory);
+            File.WriteAllText(_paths.BackupsDirectory, "");
+
+            return true;
+        };
+        _desktop.OnShowMessage = () => held!.Dispose();
+
+        // act
+        Restore(context);
+
+        // assert
+        Assert.Equal([(NotSavedText + PagesReopenText, MessageBoxIcon.Error)], _desktop.Messages);
+        Assert.True(webProcess.IsRunning);
+        PumpUntil(() => _desktop.Opened.Count == 1);
+        Assert.Equal("previous", Marker(_paths.DatabasePath));
+    }
+
+    // The Web already cleared the search index of the database that comes back.
+    [Fact]
+    public void Restore_WhenItCannotBeCompleted_ThenTheMessageAlsoSaysToIndexAgain() {
+        // arrange
+        using var fake = CreateRestoreWeb();
+        using var context = CreateContext(fake.ExecutablePath);
+        FileStream? held = null;
+        _ = Task.Run(() => _stub.ServeAsync(line => {
+            if (line.Contains("restore-files", StringComparison.Ordinal)) {
+                held = new FileStream(Previous, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+                return Task.FromResult(("200 OK", NothingMissing));
+            }
+
+            // The stop of the Web, between the failure and the undo.
+            held?.Dispose();
+
+            return Task.FromResult(("500 Internal Server Error", "{}"));
+        }), TestContext.Current.CancellationToken);
+        _desktop.ConfirmResult = _ => true;
+
+        // act
+        Restore(context);
+
+        // assert
+        Assert.Equal([(RestoreFailedText + "\n\nSe a pesquisa não encontrar documentos, indexe as coleções de novo.",
+                       MessageBoxIcon.Error)], _desktop.Messages);
+        Assert.Equal("previous", Marker(_paths.DatabasePath));
+        AssertNoLeftovers();
+    }
+
+    [Fact]
     public void Restore_WhileItRuns_ThenNothingElseCanBeDone() {
         // arrange
         using var fake = CreateRestoreWeb();

@@ -170,6 +170,38 @@ public sealed class RestoreFilesTests : IAsyncDisposable {
         Assert.Equal(("a", "a"), result);
     }
 
+    // As an antivirus or a sync program does for a moment: the file can then be neither renamed nor deleted.
+    [Fact]
+    public async Task WhenATemporaryFileIsHeld_ThenItsCollectionFailsAndTheRestoreGoesOn() {
+        // arrange
+        var (id, folder) = await AddCollectionAsync("a");
+        var document = await AddDocumentAsync("a", "um.txt", "abacaxi");
+        var (_, good) = await AddCollectionAsync("b");
+        await AddDocumentAsync("b", "um.txt", "banana");
+        Directory.CreateDirectory(folder);
+        var temporary = Path.Combine(folder, $"~$InfoPhoenix-restore-{document}.tmp");
+        File.WriteAllText(temporary, "half");
+        var indexing = _web.Services.GetRequiredService<IndexingService>();
+        (string, string) result;
+
+        // act
+        using (new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) {
+            result = await RestoreAsync();
+        }
+
+        indexing.Start(id);
+
+        while (!indexing.Results.ContainsKey(id)) {
+            await Task.Delay(20, Ct);
+        }
+
+        // assert: what is left does not stop "Indexar"
+        Assert.Equal(("a", ""), result);
+        Assert.Equal("banana", File.ReadAllText(Path.Combine(good, "um.txt")));
+        Assert.True(File.Exists(temporary));
+        Assert.Null(indexing.Results[id].Error);
+    }
+
     [Fact]
     public async Task ThenTheSearchIsEmptyUntilTheCollectionsAreIndexedAgain() {
         // arrange
