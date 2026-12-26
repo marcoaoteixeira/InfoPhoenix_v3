@@ -25,4 +25,22 @@ internal static class Strings {
     public static string TrayLogOpenFailed => Manager.GetString("Tray_LogOpenFailed")!;
 
     public static string AppAlreadyRunning => Manager.GetString("App_AlreadyRunning")!;
+
+    public static string TrayBackup => Manager.GetString("Tray_Backup")!;
+
+    public static string BackupChooseFolder => Manager.GetString("Backup_ChooseFolder")!;
+
+    public static string BackupInProgress => Manager.GetString("Backup_InProgress")!;
+
+    public static string BackupInProgressIcon => Manager.GetString("Backup_InProgressIcon")!;
+
+    public static string BackupSucceeded => Manager.GetString("Backup_Succeeded")!;
+
+    public static string BackupFailed => Manager.GetString("Backup_Failed")!;
+
+    public static string BackupNothingToBackUp => Manager.GetString("Backup_NothingToBackUp")!;
+
+    public static string BackupPagesReopen => Manager.GetString("Backup_PagesReopen")!;
+
+    public static string BackupWebNotRestarted => Manager.GetString("Backup_WebNotRestarted")!;
 }

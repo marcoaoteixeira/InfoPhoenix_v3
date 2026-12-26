@@ -46,7 +46,7 @@ A 4.0 GB database, with the last 400 MB only in the `-wal` of a killed process (
 
 | Topic | Decision | Alternative (rejected) |
 |---|---|---|
-| No partial `.bkp` | Copy to `<name>.bkp.tmp` in the chosen folder, rename at the end, delete it on failure. A Tray killed in the middle leaves the `.tmp`; the database is not affected. | A temporary folder on another drive: the last step would be a copy again. |
+| No partial `.bkp` | Copy to `<name>.bkp.tmp` in the chosen folder, rename at the end, delete it on failure. A Tray killed in the middle leaves the `.tmp` and its `-journal`; the database is not affected. | A temporary folder on another drive: the last step would be a copy again. |
 | Was the Web running? | `WebProcess.IsRunning`, read after the folder is chosen. It includes a Web that is starting, and not one that crashed. | A flag in the tray context. |
 | Web that does not stop | `StopAsync` kills it and throws. Log the warning, as "Fechar" does, and go on: the copy includes the `-wal`. | Fail the backup: nothing is wrong with the data. |
 | Blocked menu | `ContextMenuStrip.Enabled = false` disables every item, also for `PerformClick` (verified). It is also the "busy" flag: `OpenWeb` returns when it is false, which covers the double click. | A flag and one `Enabled` for each item. |

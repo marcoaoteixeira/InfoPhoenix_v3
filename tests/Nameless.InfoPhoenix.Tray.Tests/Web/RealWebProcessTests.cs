@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using System.Reflection;
+using Microsoft.Data.Sqlite;
 using Nameless.InfoPhoenix.Tray.Logging;
+using Serilog.Core;
 
 namespace Nameless.InfoPhoenix.Tray.Web;
 
@@ -141,6 +143,45 @@ public sealed class RealWebProcessTests : IDisposable {
         using var response = await client.GetAsync(new Uri(await _webProcess.GetUrlAsync()),
                                                    TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    // Synchronous: the Tray's code after an await runs only while this thread pumps.
+    [Fact]
+    public void BackUp_WithTheRealWeb_ThenItIsStoppedCopiedAndStartedAgain() {
+        // arrange: the Tray's folders come from the value the Web receives in the variable
+        var paths = new AppPaths(_dataDirectory);
+        var desktop = new FakeDesktop { ChooseFolderResult = folder => folder };
+        using var context = new TrayApplicationContext(FindWebExecutable(), paths, desktop, Logger.None);
+        var menu = ((NotifyIcon)typeof(TrayApplicationContext)
+                                .GetField("_notifyIcon", BindingFlags.Instance | BindingFlags.NonPublic)!
+                                .GetValue(context)!).ContextMenuStrip!;
+        var items = menu.Items.Cast<ToolStripItem>().ToArray();
+        items.Single(item => item.Text == "Abrir InfoPhoenix").PerformClick();
+        TrayApplicationContextTests.PumpUntil(() => desktop.Opened.Count == 1);
+        Assert.True(File.Exists(paths.DatabasePath));
+        Assert.NotNull(LogFiles.FindLatest(paths.LogsDirectory, "web-"));
+
+        // act
+        items.Single(item => item.Text == "Fazer backup do banco de dados").PerformClick();
+        TrayApplicationContextTests.PumpUntil(() => desktop.Opened.Count == 2);
+
+        // assert
+        using var client = new HttpClient();
+        var page = client.GetAsync(new Uri(desktop.Opened[1]), TestContext.Current.CancellationToken);
+        TrayApplicationContextTests.PumpUntil(() => page.IsCompleted);
+        Assert.True(page.IsCompletedSuccessfully);
+
+        using var stream = new FileStream(LogFiles.FindLatest(paths.LogsDirectory, "web-")!, FileMode.Open,
+                                          FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream);
+        Assert.Contains(ShutdownMessage, reader.ReadToEnd(), StringComparison.Ordinal);
+
+        using var copy = new SqliteConnection(
+            $"Data Source={Assert.Single(Directory.GetFiles(paths.BackupsDirectory, "*.bkp"))};Pooling=False");
+        copy.Open();
+        using var command = copy.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Collections'";
+        Assert.Equal(1L, command.ExecuteScalar());
     }
 
     private async Task<string> ReadWebLogAsync() {

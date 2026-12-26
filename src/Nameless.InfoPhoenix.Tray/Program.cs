@@ -33,7 +33,7 @@ internal static class Program {
             logger.Fatal(e.ExceptionObject as Exception, "The Tray crashed.");
 
         using var context = new TrayApplicationContext(
-            ResolveWebPath(Environment.GetEnvironmentVariable("INFOPHOENIX_WEB_PATH")), paths.LogsDirectory, logger);
+            ResolveWebPath(Environment.GetEnvironmentVariable("INFOPHOENIX_WEB_PATH")), paths, new Desktop(), logger);
 
         Application.Run(context);
     }
